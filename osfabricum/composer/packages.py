@@ -81,16 +81,38 @@ def _install_ofpkg_bytes(data: bytes, stage_dir: Path) -> dict[str, Any]:
         files_tar_bytes = zf.read("files.tar.gz")
 
     with tarfile.open(fileobj=io.BytesIO(files_tar_bytes), mode="r:gz") as tar:
-        tar.extractall(path=str(stage_dir), filter="data")
+        _extractall_no_symlink_follow(tar, stage_dir)
 
     return manifest
+
+
+def _extractall_no_symlink_follow(tar: tarfile.TarFile, stage_dir: Path) -> None:
+    """Extract *tar* into *stage_dir*, removing pre-existing symlinks at paths
+    where regular files are about to land.
+
+    Python's tarfile (and the underlying open() call) follows symlinks when
+    writing extracted file content.  If a previous package left a symlink at
+    path X that points elsewhere, and a later package ships a regular file at
+    path X, tarfile would silently write the file data through the symlink and
+    corrupt the symlink target.  A common case: busybox installs
+    ``usr/bin/resize → ../../bin/busybox`` and xterm ships ``usr/bin/resize``
+    as a regular file, causing the real busybox binary to be overwritten.
+    """
+    members = tar.getmembers()
+    for member in members:
+        if member.isreg():
+            dest = stage_dir / member.name
+            if dest.is_symlink():
+                dest.unlink()
+    tar.extractall(path=str(stage_dir), filter="data")
 
 
 def _install_destdir_tarball(data: bytes, stage_dir: Path) -> None:
     """Install a raw destdir tar.gz into *stage_dir*, stripping ``destdir/``."""
     stage_dir.mkdir(parents=True, exist_ok=True)
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
-        for member in tar.getmembers():
+        members = tar.getmembers()
+        for member in members:
             # Strip leading destdir/ prefix
             if member.name.startswith("destdir/"):
                 member.name = member.name[len("destdir/") :]
@@ -98,6 +120,10 @@ def _install_destdir_tarball(data: bytes, stage_dir: Path) -> None:
                 continue
             if not member.name:
                 continue
+            if member.isreg():
+                dest = stage_dir / member.name
+                if dest.is_symlink():
+                    dest.unlink()
             tar.extract(member, path=str(stage_dir), filter="data")
 
 

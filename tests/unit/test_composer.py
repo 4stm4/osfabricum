@@ -195,6 +195,92 @@ def test_install_package_checksum_tamper_raises(
         install_package_into_rootfs(art.id, stage, store_root, db_url=db_url)
 
 
+def test_install_package_no_symlink_trampling(
+    tmp_path: Path, db_url: str, store_root: Path
+) -> None:
+    """Regression test: installing a later package must not overwrite a file from
+    an earlier package via a pre-existing symlink.
+
+    Scenario (mirrors the real busybox/xterm collision):
+    - pkg-a installs bin/real (2 bytes) and a symlink usr/bin/alias -> ../../bin/real
+    - pkg-b installs usr/bin/alias as a regular file (5 bytes)
+    - After both installs, bin/real must still contain the original 2 bytes, not 5.
+    """
+    stage = tmp_path / "rootfs"
+    stage.mkdir()
+
+    # pkg-a: bin/real + symlink usr/bin/alias -> ../../bin/real
+    tar_buf_a = io.BytesIO()
+    with tarfile.open(fileobj=tar_buf_a, mode="w:gz") as tar:
+        # directory entries
+        for dname in ("bin", "usr", "usr/bin"):
+            di = tarfile.TarInfo(name=dname)
+            di.type = tarfile.DIRTYPE
+            di.mode = 0o755
+            tar.addfile(di)
+        # real binary
+        fi = tarfile.TarInfo(name="bin/real")
+        fi.size = 2
+        fi.mode = 0o755
+        tar.addfile(fi, io.BytesIO(b"AA"))
+        # symlink alias -> ../../bin/real (relative, stays inside rootfs)
+        si = tarfile.TarInfo(name="usr/bin/alias")
+        si.type = tarfile.SYMTYPE
+        si.linkname = "../../bin/real"
+        tar.addfile(si)
+    files_tar_a = tar_buf_a.getvalue()
+
+    # pkg-b: usr/bin/alias as a regular file (different content)
+    tar_buf_b = io.BytesIO()
+    with tarfile.open(fileobj=tar_buf_b, mode="w:gz") as tar:
+        fi2 = tarfile.TarInfo(name="usr/bin/alias")
+        fi2.size = 5
+        fi2.mode = 0o755
+        tar.addfile(fi2, io.BytesIO(b"BBBBB"))
+    files_tar_b = tar_buf_b.getvalue()
+
+    import hashlib
+
+    def _ingest(files_tar: bytes, pkg_name: str) -> str:
+        manifest = {"name": pkg_name, "version": "1.0", "arch": "aarch64"}
+        manifest_bytes = json.dumps(manifest).encode()
+        checksums = (
+            f"{hashlib.sha256(manifest_bytes).hexdigest()}  manifest.json\n"
+            f"{hashlib.sha256(files_tar).hexdigest()}  files.tar.gz\n"
+        ).encode()
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            zf.writestr("manifest.json", manifest_bytes)
+            zf.writestr("files.tar.gz", files_tar)
+            zf.writestr("checksums.sha256", checksums)
+        art = ingest_blob(
+            data=buf.getvalue(),
+            store_root=store_root,
+            store_key=f"packages/{pkg_name}/1.0/aarch64",
+            kind="package",
+            name=pkg_name,
+            version="1.0",
+            arch="aarch64",
+            media_type="application/zip",
+            db_url=db_url,
+        )
+        return art.id
+
+    id_a = _ingest(files_tar_a, "pkg-a")
+    id_b = _ingest(files_tar_b, "pkg-b")
+
+    install_package_into_rootfs(id_a, stage, store_root, db_url=db_url)
+    install_package_into_rootfs(id_b, stage, store_root, db_url=db_url)
+
+    # bin/real must still hold the original pkg-a content
+    assert (stage / "bin" / "real").read_bytes() == b"AA", (
+        "bin/real was trampled through the usr/bin/alias symlink"
+    )
+    # usr/bin/alias must now be a regular file with pkg-b content
+    assert not (stage / "usr" / "bin" / "alias").is_symlink()
+    assert (stage / "usr" / "bin" / "alias").read_bytes() == b"BBBBB"
+
+
 # ---------------------------------------------------------------------------
 # install_service_into_rootfs
 # ---------------------------------------------------------------------------

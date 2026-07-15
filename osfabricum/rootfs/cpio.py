@@ -148,6 +148,12 @@ def pack_initramfs(src_dir: Path) -> bytes:
             devmajor=0, devminor=0, rdevmajor=1, rdevminor=3,
         )
         ino += 1
+    if "dev/tty" not in seen:
+        _add_entry(
+            buf, "dev/tty", b"", 0o020666, ino=ino,
+            devmajor=0, devminor=0, rdevmajor=5, rdevminor=0,
+        )
+        ino += 1
 
     # ---- TRAILER!!! ----
     _add_entry(buf, "TRAILER!!!", b"", 0, ino=0, nlink=1)
