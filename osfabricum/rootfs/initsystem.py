@@ -25,6 +25,9 @@ _INITTAB = """\
 # Primary console (always available, maps to whatever the kernel console is)
 console::respawn:/sbin/getty -L console 115200 vt100
 
+# HDMI framebuffer console — if Xorg fails or isn't running, user sees login prompt
+tty1::respawn:/sbin/getty -L tty1 0 vt100
+
 ::ctrlaltdel:/sbin/reboot
 ::shutdown:/sbin/swapoff -a
 ::shutdown:/bin/umount -a -r

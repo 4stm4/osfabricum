@@ -547,10 +547,13 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
         if spec.board == "rpi-zero-2w":
             _config_extra["hdmi_force_hotplug"] = "1"
             _config_extra["hdmi_drive"] = "2"
-            # vc4-kms-v3d requires overlays/vc4-kms-v3d.dtbo on the boot partition.
-            # Without the .dtbo file the RPi firmware disables the simple-framebuffer
-            # node expecting KMS to take over, but KMS never binds → black screen.
-            # Use firmware framebuffer (simpledrm) instead: Xorg fbdev works via /dev/fb0.
+            # Explicit framebuffer dimensions force the GPU firmware to allocate a
+            # framebuffer and add a simple-framebuffer node to the DT regardless of
+            # EDID negotiation.  Without these the firmware may skip the node entirely
+            # on Pi Zero 2W, leaving simplefb/fbcon with nothing to bind.
+            _config_extra["framebuffer_width"] = "1280"
+            _config_extra["framebuffer_height"] = "720"
+            _config_extra["framebuffer_depth"] = "16"
 
         image_spec = ImageSpec(
             distribution=spec.distribution,
