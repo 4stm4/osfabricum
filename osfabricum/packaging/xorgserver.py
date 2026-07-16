@@ -180,7 +180,8 @@ start)
         else
             XOPTS="-config /etc/X11/xorg.conf.d/20-fbdev.conf"
         fi
-        startx /root/.xinitrc -- :0 vt1 -nolisten tcp $XOPTS &
+        # Use xinit directly: startx is a generated wrapper that may be empty on some builds
+        xinit /root/.xinitrc -- :0 vt1 -nolisten tcp $XOPTS &
         echo "Desktop started on :0"
     fi
     ;;

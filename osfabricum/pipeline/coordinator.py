@@ -547,6 +547,8 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
         if spec.board == "rpi-zero-2w":
             _config_extra["hdmi_force_hotplug"] = "1"
             _config_extra["hdmi_drive"] = "2"
+            # Enable vc4 KMS/DRM display stack: required for HDMI kernel console and Xorg modesetting
+            _config_extra["dtoverlay"] = "vc4-kms-v3d"
 
         image_spec = ImageSpec(
             distribution=spec.distribution,
