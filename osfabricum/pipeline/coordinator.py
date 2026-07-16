@@ -547,8 +547,10 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
         if spec.board == "rpi-zero-2w":
             _config_extra["hdmi_force_hotplug"] = "1"
             _config_extra["hdmi_drive"] = "2"
-            # Enable vc4 KMS/DRM display stack: required for HDMI kernel console and Xorg modesetting
-            _config_extra["dtoverlay"] = "vc4-kms-v3d"
+            # vc4-kms-v3d requires overlays/vc4-kms-v3d.dtbo on the boot partition.
+            # Without the .dtbo file the RPi firmware disables the simple-framebuffer
+            # node expecting KMS to take over, but KMS never binds → black screen.
+            # Use firmware framebuffer (simpledrm) instead: Xorg fbdev works via /dev/fb0.
 
         image_spec = ImageSpec(
             distribution=spec.distribution,
