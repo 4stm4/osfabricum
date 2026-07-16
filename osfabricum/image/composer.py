@@ -105,6 +105,8 @@ class ImageSpec:
     arm64: bool = True
     use_initramfs: bool = True  # convert rootfs tar.gz → cpio.gz in boot partition
     config_extra: dict[str, str] = field(default_factory=dict)
+    cmdline_extra: list[str] = field(default_factory=list)
+    vt_console: str | None = "tty1"
 
     def store_key(self) -> str:
         return (
@@ -250,6 +252,8 @@ def compose_image(
             root_device=spec.root_device if not spec.use_initramfs else None,
             initramfs=initramfs_filename,
             config_extra=spec.config_extra or None,
+            cmdline_extra=spec.cmdline_extra or None,
+            vt_console=spec.vt_console,
         )
         logs.append(f"[image] boot files: {sorted(boot_files)}")
 

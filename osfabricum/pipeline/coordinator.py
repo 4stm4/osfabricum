@@ -544,6 +544,7 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
     image_artifact_id: str | None = None
     if not spec.skip_image:
         _config_extra: dict[str, str] = {}
+        _cmdline_extra: list[str] = []
         if spec.board == "rpi-zero-2w":
             _config_extra["hdmi_force_hotplug"] = "1"
             _config_extra["hdmi_drive"] = "2"
@@ -554,6 +555,13 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
             _config_extra["framebuffer_width"] = "1280"
             _config_extra["framebuffer_height"] = "720"
             _config_extra["framebuffer_depth"] = "16"
+            # Do NOT use console=tty1 — registering tty1 as a console before the
+            # framebuffer is ready can prevent fbcon from taking over the VT later.
+            # fbcon=map:0 explicitly binds fb0 to the VT framebuffer console instead.
+            _cmdline_extra = ["fbcon=map:0"]
+            _vt_console: str | None = None
+        else:
+            _vt_console = "tty1"
 
         image_spec = ImageSpec(
             distribution=spec.distribution,
@@ -569,6 +577,8 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
             rootfs_size_mb=512,
             use_initramfs=True,
             config_extra=_config_extra,
+            cmdline_extra=_cmdline_extra,
+            vt_console=_vt_console,
         )
 
         def _compose_image_step():

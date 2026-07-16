@@ -49,6 +49,20 @@ mount -t tmpfs    tmpfs    /run
 mkdir -p /dev/pts /dev/shm
 mount -t devpts devpts /dev/pts
 
+# Display diagnostic — visible on UART (helps debug blank HDMI)
+{
+  echo "[osfab] === display diag ==="
+  if find /sys/firmware/devicetree/base -name "compatible" -exec grep -ql "simple-framebuffer" {} \\; 2>/dev/null | grep -q .; then
+    echo "[osfab] simple-framebuffer: IN DT"
+  else
+    echo "[osfab] simple-framebuffer: NOT in DT"
+    ls /sys/firmware/devicetree/base/ 2>/dev/null | grep -i "frame\|fb\|display\|hdmi" || echo "[osfab] no display nodes"
+  fi
+  ls /dev/fb* 2>/dev/null && echo "[osfab] /dev/fb: OK" || echo "[osfab] /dev/fb: NONE"
+  dmesg 2>/dev/null | grep -i "simplefb\|simple-framebuffer\|framebuffer\|fbcon\|vc4\|drm" | tail -5
+  echo "[osfab] === end diag ==="
+} > /dev/console 2>&1
+
 # Set hostname
 if [ -f /etc/hostname ]; then
     hostname "$(cat /etc/hostname)"

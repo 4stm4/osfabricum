@@ -84,6 +84,7 @@ def make_cmdline_txt(
     root: str | None = None,
     rootfstype: str | None = None,
     console: str = "serial0,115200",
+    vt_console: str | None = "tty1",
     extra: list[str] | None = None,
 ) -> bytes:
     """Generate ``cmdline.txt`` kernel command line.
@@ -97,10 +98,9 @@ def make_cmdline_txt(
     bytes
         A single line of space-separated kernel parameters, UTF-8 encoded.
     """
-    params = [
-        f"console={console}",
-        "console=tty1",
-    ]
+    params = [f"console={console}"]
+    if vt_console:
+        params.append(f"console={vt_console}")
     if root:
         params.append(f"root={root}")
     if rootfstype:
@@ -147,6 +147,8 @@ def collect_boot_files(
     root_device: str | None = "/dev/mmcblk0p2",
     initramfs: str | None = None,
     config_extra: dict[str, str] | None = None,
+    cmdline_extra: list[str] | None = None,
+    vt_console: str | None = "tty1",
 ) -> dict[str, bytes]:
     """Collect all files that go into the FAT boot partition.
 
@@ -213,7 +215,7 @@ def collect_boot_files(
     )
 
     # cmdline.txt
-    files["cmdline.txt"] = make_cmdline_txt(root=root_device)
+    files["cmdline.txt"] = make_cmdline_txt(root=root_device, extra=cmdline_extra, vt_console=vt_console)
 
     # Extra files override everything
     files.update(extra_files or {})
