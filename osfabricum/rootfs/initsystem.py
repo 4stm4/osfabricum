@@ -22,13 +22,8 @@ _INITTAB = """\
 
 ::sysinit:/etc/init.d/rcS
 
-# Primary console
+# Primary console (always available, maps to whatever the kernel console is)
 console::respawn:/sbin/getty -L console 115200 vt100
-
-# Serial console (common on embedded boards)
-ttyAMA0::respawn:/sbin/getty -L ttyAMA0 115200 vt100
-ttyAMA1::respawn:/sbin/getty -L ttyAMA1 115200 vt100
-ttyS0::respawn:/sbin/getty -L ttyS0 115200 vt100
 
 ::ctrlaltdel:/sbin/reboot
 ::shutdown:/sbin/swapoff -a
