@@ -104,6 +104,7 @@ class ImageSpec:
     root_device: str = "/dev/mmcblk0p2"
     arm64: bool = True
     use_initramfs: bool = True  # convert rootfs tar.gz → cpio.gz in boot partition
+    config_extra: dict[str, str] = field(default_factory=dict)
 
     def store_key(self) -> str:
         return (
@@ -248,6 +249,7 @@ def compose_image(
             # In initramfs mode: no root= in cmdline
             root_device=spec.root_device if not spec.use_initramfs else None,
             initramfs=initramfs_filename,
+            config_extra=spec.config_extra or None,
         )
         logs.append(f"[image] boot files: {sorted(boot_files)}")
 

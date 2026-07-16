@@ -543,6 +543,11 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
     # ---- 8. Image compose ----
     image_artifact_id: str | None = None
     if not spec.skip_image:
+        _config_extra: dict[str, str] = {}
+        if spec.board == "rpi-zero-2w":
+            _config_extra["hdmi_force_hotplug"] = "1"
+            _config_extra["hdmi_drive"] = "2"
+
         image_spec = ImageSpec(
             distribution=spec.distribution,
             profile=spec.profile,
@@ -556,6 +561,7 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
             boot_size_mb=96,
             rootfs_size_mb=512,
             use_initramfs=True,
+            config_extra=_config_extra,
         )
 
         def _compose_image_step():

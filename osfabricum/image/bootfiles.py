@@ -146,6 +146,7 @@ def collect_boot_files(
     arm64: bool = True,
     root_device: str | None = "/dev/mmcblk0p2",
     initramfs: str | None = None,
+    config_extra: dict[str, str] | None = None,
 ) -> dict[str, bytes]:
     """Collect all files that go into the FAT boot partition.
 
@@ -208,6 +209,7 @@ def collect_boot_files(
         dtb=first_dtb or "bcm2710-rpi-zero-2-w.dtb",
         arm64=arm64,
         initramfs=initramfs,
+        extra=config_extra,
     )
 
     # cmdline.txt

@@ -117,8 +117,27 @@ Section "Screen"
 EndSection
 """
 
-# Fallback xorg.conf using fbdev (when KMS is not available)
+# Standalone xorg.conf for fbdev (boards without DRM/KMS, e.g. Pi Zero 2W).
+# Used via -config when /dev/dri/card0 is absent; not loaded as xorg.conf.d snippet.
 _XORG_CONF_FBDEV = """\
+Section "ServerFlags"
+    Option "AutoAddGPU"    "off"
+    Option "AutoEnableDevices" "on"
+EndSection
+
+Section "InputClass"
+    Identifier "libinput pointer"
+    MatchIsPointer "on"
+    Driver "libinput"
+EndSection
+
+Section "InputClass"
+    Identifier "libinput keyboard"
+    MatchIsKeyboard "on"
+    Driver "libinput"
+    Option "XkbLayout" "us"
+EndSection
+
 Section "Device"
     Identifier "fbdev"
     Driver "fbdev"
@@ -128,7 +147,7 @@ EndSection
 Section "Screen"
     Identifier "screen0"
     Device "fbdev"
-    DefaultDepth 24
+    DefaultDepth 16
 EndSection
 """
 
@@ -155,7 +174,13 @@ start)
         export DISPLAY=:0
         export HOME=/root
         export TERM=xterm
-        startx /root/.xinitrc -- :0 vt1 -nolisten tcp &
+        # Use fbdev config when no DRM device is present (e.g. Pi Zero 2W without vc4-kms overlay)
+        if [ -e /dev/dri/card0 ]; then
+            XOPTS=""
+        else
+            XOPTS="-config /etc/X11/xorg.conf.d/20-fbdev.conf"
+        fi
+        startx /root/.xinitrc -- :0 vt1 -nolisten tcp $XOPTS &
         echo "Desktop started on :0"
     fi
     ;;
@@ -179,7 +204,7 @@ class XorgBuildResult:
 
 
 def _store_key(arch: str) -> str:
-    return f"packages/xorg-server/{XORG_SERVER_VERSION}-v4/{arch}/xorg-server.ofpkg"
+    return f"packages/xorg-server/{XORG_SERVER_VERSION}-v5/{arch}/xorg-server.ofpkg"
 
 
 def _run(cmd: list[str], *, cwd: Path, logs: list[str],
@@ -444,7 +469,7 @@ def build_xorgserver(
 
         xorg_confd = x11_conf_dir / "xorg.conf.d"
         xorg_confd.mkdir(exist_ok=True)
-        (xorg_confd / "20-fbdev-fallback.conf").write_text(_XORG_CONF_FBDEV)
+        (xorg_confd / "20-fbdev.conf").write_text(_XORG_CONF_FBDEV)
 
         # /root/.xinitrc — desktop session startup
         root_dir = destdir / "root"
