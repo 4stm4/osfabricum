@@ -499,6 +499,10 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
                     )
                 ).all()
                 _disabled_services = [e.name for e in _disabled_entries]
+        # For rpi-zero-2w: disable desktop during HDMI testing so the tty1 getty
+        # is visible without Xorg racing to grab VT1 first.
+        if spec.board == "rpi-zero-2w" and "desktop" not in _disabled_services:
+            _disabled_services = list(_disabled_services) + ["desktop"]
         if _disabled_services:
             logs.append(f"[pipeline] disabled services: {_disabled_services}")
 
@@ -546,18 +550,11 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
         _config_extra: dict[str, str] = {}
         _cmdline_extra: list[str] = []
         if spec.board == "rpi-zero-2w":
-            _config_extra["hdmi_force_hotplug"] = "1"
-            _config_extra["hdmi_drive"] = "2"
-            # Explicit framebuffer dimensions force the GPU firmware to allocate a
-            # framebuffer and add a simple-framebuffer node to the DT regardless of
-            # EDID negotiation.  Without these the firmware may skip the node entirely
-            # on Pi Zero 2W, leaving simplefb/fbcon with nothing to bind.
-            _config_extra["framebuffer_width"] = "1280"
-            _config_extra["framebuffer_height"] = "720"
-            _config_extra["framebuffer_depth"] = "16"
-            # Do NOT use console=tty1 — registering tty1 as a console before the
-            # framebuffer is ready can prevent fbcon from taking over the VT later.
-            # fbcon=map:0 explicitly binds fb0 to the VT framebuffer console instead.
+            # hdmi_safe=1 forces 640x480@60Hz with signal boost — guaranteed to produce
+            # HDMI output on any display.  Replaces explicit mode/framebuffer settings.
+            _config_extra["hdmi_safe"] = "1"
+            # fbcon=map:0 explicitly binds fb0 to all VT consoles instead of relying
+            # on console=tty1 (which can race against late framebuffer init).
             _cmdline_extra = ["fbcon=map:0"]
             _vt_console: str | None = None
         else:
