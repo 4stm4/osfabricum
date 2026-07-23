@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
@@ -69,7 +69,7 @@ def analyze_size(
     session: "Session",
     build_id: str | None = None,
     profile_id: str | None = None,
-    size_data: dict | None = None,
+    size_data: dict[str, Any] | None = None,
 ) -> SizeReport:
     data = size_data or {}
     budgets: list[SizeBudget] = []

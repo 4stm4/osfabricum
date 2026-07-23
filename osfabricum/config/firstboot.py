@@ -12,6 +12,7 @@ Each task entry describes one shell script to write.
 from __future__ import annotations
 
 import stat
+from typing import Any
 from pathlib import Path
 
 _FIRSTBOOT_DIR = Path("etc") / "osfab-firstboot.d"
@@ -27,7 +28,7 @@ set -e
 
 def install_first_boot_tasks(
     *,
-    tasks: list[dict],
+    tasks: list[dict[str, Any]],
     target_dir: Path,
 ) -> list[Path]:
     """Write first-boot task scripts into the rootfs.

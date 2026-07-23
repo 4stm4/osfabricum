@@ -167,7 +167,7 @@ def cache_lookup(
         kernel_config_hash,
     )
     try:
-        result = pw.lookup_cache(db_url=db, **opts)  # type: ignore[arg-type]
+        result = pw.lookup_cache(db_url=db, **opts)
     except ValueError as exc:
         _fail(exc)
     if result["hit"]:

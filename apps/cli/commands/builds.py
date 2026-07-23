@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 from rich.console import Console
@@ -22,7 +22,7 @@ _DB_NOT_READY = (
 )
 
 
-def _resolve_names(build, db_url: str | None) -> tuple[str, str, str]:
+def _resolve_names(build: Any, db_url: str | None) -> tuple[str, str, str]:
     """Return (distribution_name, profile_name, board_name) for a Build row."""
     with sync_session(db_url) as session:
         dist = session.scalar(select(Distribution).where(Distribution.id == build.distribution_id))

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
@@ -66,7 +66,7 @@ def ingest_blob(
         ref.unlink()
     ref.symlink_to(dest)
 
-    metadata: dict | None = None
+    metadata: dict[str, Any] | None = None
     if repro_record is not None:
         metadata = {"repro": repro_record.to_dict()}
 

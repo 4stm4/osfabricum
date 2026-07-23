@@ -105,7 +105,7 @@ CONFIG_SCHEMA: dict[str, dict[str, Any]] = {
 def _v(vals: dict[str, str], key: str) -> str:
     """Return user-set value or default."""
     schema = CONFIG_SCHEMA.get(key, {})
-    return vals.get(key, schema.get("default", ""))
+    return str(vals.get(key, schema.get("default", "")))
 
 
 # ---------------------------------------------------------------------------

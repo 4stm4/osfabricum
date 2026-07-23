@@ -7,7 +7,7 @@ without starting any actual build.
 from __future__ import annotations
 
 import json
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 from rich.console import Console
@@ -120,7 +120,7 @@ def run_plan(
         )
 
 
-def make_plan_command() -> typer.main.CommandInfo:
+def make_plan_command() -> Any:
     """Return the ``plan`` command bound to :func:`run_plan`."""
 
     def plan(
@@ -138,4 +138,4 @@ def make_plan_command() -> typer.main.CommandInfo:
         """Resolve and display a build plan without building."""
         run_plan(target, board, db_url, output)
 
-    return plan  # type: ignore[return-value]
+    return plan

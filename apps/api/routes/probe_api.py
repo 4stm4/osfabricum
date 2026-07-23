@@ -1,7 +1,7 @@
 """M53 — Hardware probe import API."""
 
 from __future__ import annotations
-
+from typing import Any
 from fastapi import APIRouter, Request
 
 from osfabricum import probe
@@ -71,7 +71,7 @@ def delete_probe(req: Request, probe_id: str) -> dict:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-def _probe_dict(p: object) -> dict:
+def _probe_dict( p: Any) -> dict:
     return {
         "id": p.id, "name": p.name, "board_id": p.board_id,
         "probe_source": p.probe_source,

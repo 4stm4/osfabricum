@@ -8,7 +8,7 @@ GET    /v1/workers/{hostname}       — single worker detail
 """
 
 from __future__ import annotations
-
+from typing import Any
 import os
 import platform
 import re
@@ -16,7 +16,6 @@ import shutil
 import signal
 import subprocess
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel

@@ -71,7 +71,7 @@ class TokenAuthMiddleware(BaseHTTPMiddleware):
         # Only admin/internal paths are guarded here; reads are public and
         # writes are guarded per-endpoint (WriteAuthDep).
         if not request.url.path.startswith(_PROTECTED_PREFIXES):
-            return await call_next(request)  # type: ignore[operator]
+            return await call_next(request)  # type: ignore[operator, no-any-return]
 
         expected = _get_expected_token(self._settings)
         if expected is None:
@@ -97,4 +97,4 @@ class TokenAuthMiddleware(BaseHTTPMiddleware):
                 status_code=403,
             )
 
-        return await call_next(request)  # type: ignore[operator]
+        return await call_next(request)  # type: ignore[operator, no-any-return]

@@ -1,7 +1,7 @@
 """M51 — Cache / Mirror / Offline designer API."""
 
 from __future__ import annotations
-
+from typing import Any
 from fastapi import APIRouter, Request
 
 from osfabricum import mirror
@@ -199,7 +199,7 @@ def render(req: Request, profile_id: str) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def _profile_dict(p: object) -> dict:
+def _profile_dict( p: Any) -> dict:
     return {
         "id": p.id,
         "name": p.name,
@@ -215,7 +215,7 @@ def _profile_dict(p: object) -> dict:
     }
 
 
-def _endpoint_dict(e: object) -> dict:
+def _endpoint_dict( e: Any) -> dict:
     return {
         "id": e.id,
         "profile_id": e.profile_id,
@@ -227,7 +227,7 @@ def _endpoint_dict(e: object) -> dict:
     }
 
 
-def _rule_dict(r: object) -> dict:
+def _rule_dict( r: Any) -> dict:
     return {
         "id": r.id,
         "profile_id": r.profile_id,

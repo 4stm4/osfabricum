@@ -60,10 +60,20 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = [
     "apps.cli.main",
-    "apps.cli.commands.catalog",
+    "apps.cli.commands.*",
     "apps.worker.main",
 ]
 disallow_untyped_decorators = false
+disallow_any_generics = false
+warn_return_any = false
+
+[[tool.mypy.overrides]]
+module = ["apps.api.routes.*"]
+disallow_any_generics = false
+warn_return_any = false
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_calls = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

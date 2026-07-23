@@ -209,7 +209,7 @@ def _store_key(arch: str) -> str:
 
 
 def _run(cmd: list[str], *, cwd: Path, logs: list[str],
-         extra_env: dict | None = None, tag: str = "xorg") -> None:
+         extra_env: dict[str, str] | None = None, tag: str = "xorg") -> None:
     env = os.environ.copy()
     if extra_env:
         env.update(extra_env)
@@ -293,7 +293,7 @@ def _download(url: str, logs: list[str], tag: str = "xorg") -> bytes:
     logs.append(f"[{tag}] downloading {url}")
     req = urllib.request.Request(url, headers={"User-Agent": "osfabricum/1.0"})
     with urllib.request.urlopen(req, timeout=600) as resp:
-        data = resp.read()
+        data: bytes = resp.read()
     logs.append(f"[{tag}] downloaded {len(data)} bytes")
     return data
 

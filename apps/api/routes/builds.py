@@ -84,7 +84,7 @@ class LogLineItem(BaseModel):
 # ---------------------------------------------------------------------------
 
 
-def _get_db_url(request: Request) -> str | None:  # type: ignore[no-untyped-def]
+def _get_db_url(request: Request) -> str | None:
     """Extract db_url from app state (set by create_app)."""
     try:
         settings = request.app.state.settings
@@ -385,7 +385,7 @@ def _delete_builds(build_ids: list[str], db_url: str | None) -> int:
         s.execute(_del(BuildJob).where(BuildJob.build_id.in_(build_ids)))
         result = s.execute(_del(Build).where(Build.id.in_(build_ids)))
         s.commit()
-        return result.rowcount
+        return result.rowcount  # type: ignore[attr-defined]
 
 
 @router.delete("/{build_id}", status_code=200)

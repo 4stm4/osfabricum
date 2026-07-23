@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
@@ -42,7 +42,7 @@ def analyze_build(
     session: "Session",
     build_id: str | None,
     analysis_kind: str = "time",
-    input_data: dict | None = None,
+    input_data: dict[str, Any] | None = None,
 ) -> BuildAnalysis:
     if analysis_kind not in VALID_ANALYSIS_KINDS:
         raise ValueError(
@@ -57,7 +57,7 @@ def analyze_build(
         "",
         f"[{analysis_kind}]",
     ]
-    summary: dict = {"kind": analysis_kind, "build_id": build_id}
+    summary: dict[str, Any] = {"kind": analysis_kind, "build_id": build_id}
 
     if analysis_kind == "time":
         total_s = data.get("total_seconds", 0)

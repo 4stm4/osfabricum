@@ -7,7 +7,7 @@ Each function is stateless, idempotent, and takes an open SQLAlchemy session.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
@@ -197,7 +197,7 @@ def _packages_for_set(session: "Session", set_id: str) -> list[str]:
 
 def validate_reference_distribution(
     session: "Session", dist_name: str
-) -> dict[str, object]:
+) -> dict[str, Any]:
     """Validate that a reference distribution is fully seeded."""
     dist = session.scalars(
         select(Distribution).where(Distribution.name == dist_name)

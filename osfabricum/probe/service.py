@@ -89,7 +89,7 @@ def delete_hardware_probe(session: "Session", probe_id: str) -> None:
     session.flush()
 
 
-def _extract(data: dict, *keys: str) -> str | None:
+def _extract(data: dict[str, Any], *keys: str) -> str | None:
     for k in keys:
         v = data.get(k)
         if v is not None:
@@ -97,7 +97,7 @@ def _extract(data: dict, *keys: str) -> str | None:
     return None
 
 
-def _extract_int(data: dict, *keys: str) -> int | None:
+def _extract_int(data: dict[str, Any], *keys: str) -> int | None:
     for k in keys:
         v = data.get(k)
         if v is not None:
@@ -111,7 +111,7 @@ def _extract_int(data: dict, *keys: str) -> int | None:
 def _render_board_hints(
     name: str,
     source: str,
-    data: dict,
+    data: dict[str, Any],
     cpu_arch: str | None,
     cpu_model: str | None,
     mem_mb: int | None,

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
@@ -144,7 +144,7 @@ def render_lockfile(session: "Session", lockfile_id: str) -> Lockfile:
 
 def diff_lockfiles(
     session: "Session", lockfile_a_id: str, lockfile_b_id: str
-) -> dict:
+) -> dict[str, Any]:
     entries_a = {
         (e.entry_kind, e.entry_key): e
         for e in list_lockfile_entries(session, lockfile_a_id)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
@@ -55,7 +55,7 @@ def create_diff_report(
     entity_a_id: str,
     entity_b_id: str,
     diff_kind: str = "package",
-    context: dict | None = None,
+    context: dict[str, Any] | None = None,
 ) -> DiffReport:
     if entity_kind not in VALID_ENTITY_KINDS:
         raise ValueError(
@@ -79,8 +79,8 @@ def create_diff_report(
 def render_diff_report(
     session: "Session",
     report_id: str,
-    a_data: dict | None = None,
-    b_data: dict | None = None,
+    a_data: dict[str, Any] | None = None,
+    b_data: dict[str, Any] | None = None,
 ) -> DiffReport:
     report = get_diff_report(session, report_id)
     import json

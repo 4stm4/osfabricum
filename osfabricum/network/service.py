@@ -70,7 +70,8 @@ def _addrs(iface: NetInterface) -> list[str]:
     if not iface.static_addresses:
         return []
     try:
-        return json.loads(iface.static_addresses)
+        result: list[str] = json.loads(iface.static_addresses)
+        return result
     except (ValueError, TypeError):
         return []
 

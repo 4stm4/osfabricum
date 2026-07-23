@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+from typing import Any
 from abc import ABC, abstractmethod
 
 from osfabricum.builder.context import BuildContext
@@ -21,7 +22,7 @@ def _run_cmd(cmd: str | list[str], ctx: BuildContext) -> None:
 
     Raises :exc:`RuntimeError` if the process exits with a non-zero code.
     """
-    kwargs: dict = {
+    kwargs: dict[str, Any] = {
         "cwd": ctx.work_dir,
         "env": ctx.env,
         "stdout": subprocess.PIPE,

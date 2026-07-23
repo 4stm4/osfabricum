@@ -31,7 +31,7 @@ router = APIRouter(prefix="/v1/profiles", tags=["profiles"])
 
 def _db(req: Request) -> str | None:
     try:
-        return req.app.state.settings.database.url  # type: ignore[no-any-return]
+        return req.app.state.settings.database.url
     except AttributeError:
         return None
 

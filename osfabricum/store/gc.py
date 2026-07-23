@@ -22,6 +22,7 @@ references its SHA-256.  All deletions honour ``dry_run``.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 from datetime import datetime
 from pathlib import Path
 
@@ -123,7 +124,7 @@ def store_stats(store_root: Path, *, db_url: str | None = None) -> StoreStats:
 # ---------------------------------------------------------------------------
 
 
-def _blob_refcount(session, blob_sha256: str) -> int:
+def _blob_refcount(session: Any, blob_sha256: str) -> int:
     """Number of Artifact rows referencing *blob_sha256*."""
     return (
         session.scalar(

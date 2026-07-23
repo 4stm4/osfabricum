@@ -13,7 +13,6 @@ POST   /v1/boards/{id}/probe-profiles — add probe profile
 """
 
 from __future__ import annotations
-
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
@@ -27,7 +26,7 @@ router = APIRouter(prefix="/v1", tags=["boards"])
 
 def _db(req: Request) -> str | None:
     try:
-        return req.app.state.settings.database.url  # type: ignore[no-any-return]
+        return req.app.state.settings.database.url
     except AttributeError:
         return None
 

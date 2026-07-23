@@ -320,7 +320,7 @@ def compose_image(
         image[boot_offset : boot_offset + len(fat16_image)] = fat16_image
 
         if not spec.use_initramfs:
-            rootfs_offset = rootfs_lba_start * SECTOR_SIZE  # type: ignore[possibly-undefined]
+            rootfs_offset = rootfs_lba_start * SECTOR_SIZE
             rootfs_end = rootfs_offset + len(rootfs_data)
             if rootfs_end > len(image):
                 image.extend(b"\x00" * (rootfs_end - len(image)))

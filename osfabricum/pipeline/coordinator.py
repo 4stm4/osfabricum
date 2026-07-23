@@ -26,7 +26,7 @@ from __future__ import annotations
 import platform
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from sqlalchemy import update as _sa_update
 
@@ -149,10 +149,10 @@ def _link_package_version(
 def _run_step(
     build_id: str,
     step_kind: str,
-    fn,
+    fn: Callable[[], Any],
     logs: list[str],
     db_url: str | None,
-):
+) -> Any:
     """Run *fn()*, record a BuildJob + BuildLog lines, return result or raise."""
     job_id = create_build_job(build_id, step_kind, db_url=db_url)
     log_build_event(build_id, "step.start", {"step": step_kind}, job_id=job_id, db_url=db_url)
@@ -284,7 +284,7 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
     if plan.kernel is not None and plan.kernel.artifact_id is None and plan.toolchain is not None and not _native_build:
         logs.append(f"[pipeline] toolchain missing — fetching {plan.toolchain.name}")
 
-        def _toolchain_step():
+        def _toolchain_step() -> Any:
             from osfabricum.toolchain.fetch import fetch_and_extract_toolchain  # noqa: PLC0415
 
             class _R:
@@ -342,7 +342,7 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
         else:
             logs.append(f"[pipeline] kernel missing — building {plan.kernel.name}")
 
-            def _kernel_step():
+            def _kernel_step() -> Any:
                 from osfabricum.kernel.build import build_kernel as _bk  # noqa: PLC0415
 
                 return _bk(
@@ -446,7 +446,7 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
         hostname=spec.hostname,
     )
 
-    def _base_rootfs_step():
+    def _base_rootfs_step() -> Any:
         if plan.upstream_rootfs_url:
             logs.append(f"[pipeline] upstream rootfs URL: {plan.upstream_rootfs_url}")
             return fetch_upstream_rootfs(
@@ -512,7 +512,7 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
         profile=spec.profile,
         board=spec.board,
         arch=plan.arch,
-        base_artifact_id=base_rootfs_artifact_id,  # type: ignore[arg-type]
+        base_artifact_id=base_rootfs_artifact_id,
         package_artifact_ids=package_artifact_ids,
         overlay_artifact_ids=overlay_artifact_ids,
         init_system=spec.init_system,
@@ -520,7 +520,7 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
         disabled_services=_disabled_services,
     )
 
-    def _compose_rootfs_step():
+    def _compose_rootfs_step() -> Any:
         return compose_rootfs(compose_spec, store_root=spec.store_root, db_url=spec.db_url)
 
     step_name = "rootfs.compose"
@@ -565,7 +565,7 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
             profile=spec.profile,
             board=spec.board,
             arch=plan.arch,
-            rootfs_artifact_id=rootfs_artifact_id,  # type: ignore[arg-type]
+            rootfs_artifact_id=rootfs_artifact_id,
             kernel_artifact_id=kernel_artifact_id,
             firmware_artifact_ids=firmware_artifact_ids,
             dtb_artifact_ids=kernel_dtb_artifact_ids,
@@ -578,7 +578,7 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
             vt_console=_vt_console,
         )
 
-        def _compose_image_step():
+        def _compose_image_step() -> Any:
             return compose_image(image_spec, store_root=spec.store_root, db_url=spec.db_url)
 
         step_name = "image.compose"

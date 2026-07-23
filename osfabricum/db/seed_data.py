@@ -931,7 +931,7 @@ def seed_board_bsp_from_yaml(session: Session, yaml_path: Path | str) -> dict[st
 
     # Load probe profiles
     if "probe_profiles" in data:
-        existing = {
+        existing_profiles: set[tuple[str, str, str]] = {
             (p.board_id, p.probe_method, p.match_pattern or "")
             for p in session.scalars(select(BoardProbeProfile)).all()
         }
@@ -943,7 +943,7 @@ def seed_board_bsp_from_yaml(session: Session, yaml_path: Path | str) -> dict[st
             probe_method = item["probe_method"]
             match_pattern = item.get("match_pattern", "")
 
-            if (board_id, probe_method, match_pattern) in existing:
+            if (board_id, probe_method, match_pattern) in existing_profiles:
                 continue
 
             session.add(

@@ -117,10 +117,9 @@ def _spawn_qemu(cmd: list[str], timeout_s: int) -> tuple[int | None, str, bool]:
         return proc.returncode, proc.stdout or "", False
     except subprocess.TimeoutExpired as exc:
         # On timeout QEMU is killed; partial output is still useful
-        out = exc.stdout
-        if isinstance(out, bytes):
-            out = out.decode("utf-8", errors="replace")
-        return None, out or "", True
+        raw = exc.stdout
+        out: str = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else (raw or "")
+        return None, out, True
     except FileNotFoundError:
         return None, "", False
 

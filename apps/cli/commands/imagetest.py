@@ -29,9 +29,9 @@ def test_run(
     artifact_id: Annotated[str, typer.Argument(help="Image artifact ID to test")],
     suite: Annotated[str, typer.Option("--suite", help="Suite name (default: smoke)")] = "smoke",
     store_root: Annotated[
-        Path,
+        Path | None,
         typer.Option("--store-root", envvar="OSFABRICUM_STORE_ROOT", help="Artifact store root"),
-    ] = None,  # type: ignore[assignment]
+    ] = None,
     timeout: Annotated[
         int,
         typer.Option("--timeout", help="Boot timeout in seconds"),

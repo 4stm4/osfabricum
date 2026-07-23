@@ -132,7 +132,7 @@ def _store_key(arch: str) -> str:
     return f"packages/tinywifi-web/{TINYWIFI_VERSION}-v{_STORE_KEY_VERSION}/{arch}/tinywifi-web.ofpkg"
 
 
-def _run(cmd: list[str], *, cwd: Path, logs: list[str], extra_env: dict | None = None) -> None:
+def _run(cmd: list[str], *, cwd: Path, logs: list[str], extra_env: dict[str, str] | None = None) -> None:
     env = os.environ.copy()
     if extra_env:
         env.update(extra_env)

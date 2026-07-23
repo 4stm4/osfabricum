@@ -21,7 +21,6 @@ require auth (WriteAuthDep, G-24).
 """
 
 from __future__ import annotations
-
 from typing import Any
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
@@ -35,7 +34,7 @@ router = APIRouter(prefix="/v1", tags=["package-workspace"])
 
 def _db(req: Request) -> str | None:
     try:
-        return req.app.state.settings.database.url  # type: ignore[no-any-return]
+        return req.app.state.settings.database.url
     except AttributeError:
         return None
 
@@ -493,15 +492,15 @@ def list_packages(request: Request) -> list[dict[str, Any]]:
 
         pkg_versions: dict[str, list[dict]] = {}
         for pv in versions:
-            art = artifacts.get(pv.artifact_id) if pv.artifact_id else None
+            pv_art: Artifact | None = artifacts.get(pv.artifact_id) if pv.artifact_id else None
             pkg_versions.setdefault(pv.package_id, []).append({
                 "id": pv.id,
                 "version": pv.version,
                 "arch": arch_names.get(pv.arch_id, pv.arch_id),
                 "cached": pv.artifact_id is not None,
                 "artifact_id": pv.artifact_id,
-                "size_bytes": art.size_bytes if art else None,
-                "cached_at": art.created_at.isoformat() if art and art.created_at else None,
+                "size_bytes": pv_art.size_bytes if pv_art else None,
+                "cached_at": pv_art.created_at.isoformat() if pv_art and pv_art.created_at else None,
             })
 
         result = []

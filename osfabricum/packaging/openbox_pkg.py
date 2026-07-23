@@ -122,7 +122,7 @@ def _store_key(arch: str) -> str:
     return f"packages/openbox/{OPENBOX_VERSION}/{arch}/openbox.ofpkg"
 
 
-def _run(cmd: list[str], *, cwd: Path, logs: list[str], extra_env: dict | None = None) -> None:
+def _run(cmd: list[str], *, cwd: Path, logs: list[str], extra_env: dict[str, str] | None = None) -> None:
     env = os.environ.copy()
     if extra_env:
         env.update(extra_env)

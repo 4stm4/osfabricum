@@ -1,7 +1,7 @@
 """M54 — OS Composition Layers designer API."""
 
 from __future__ import annotations
-
+from typing import Any
 from fastapi import APIRouter, Request
 
 from osfabricum import layers
@@ -114,7 +114,7 @@ def render(req: Request, profile_id: str) -> dict:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-def _profile_dict(p: object) -> dict:
+def _profile_dict( p: Any) -> dict:
     return {"id": p.id, "name": p.name, "distribution_id": p.distribution_id,
             "description": p.description, "base_layer": p.base_layer,
             "content_hash": p.content_hash,
@@ -122,7 +122,7 @@ def _profile_dict(p: object) -> dict:
             "created_at": p.created_at.isoformat(), "updated_at": p.updated_at.isoformat()}
 
 
-def _entry_dict(e: object) -> dict:
+def _entry_dict( e: Any) -> dict:
     return {"id": e.id, "profile_id": e.profile_id, "name": e.name,
             "layer_kind": e.layer_kind, "source_url": e.source_url,
             "sha256_hint": e.sha256_hint, "priority": e.priority,

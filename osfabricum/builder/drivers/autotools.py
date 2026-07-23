@@ -32,7 +32,7 @@ class AutotoolsDriver(BuildDriver):
         ctx: BuildContext,
         default: str | None = None,
     ) -> None:
-        cmds: list[str] = ctx.steps.get(phase, _SENTINEL)  # type: ignore[arg-type]
+        cmds: list[str] = ctx.steps.get(phase, _SENTINEL)
         if cmds is _SENTINEL:
             if default is not None:
                 _run_cmd(default, ctx)

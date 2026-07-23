@@ -1,7 +1,7 @@
 """M55 — Override / Masking engine API."""
 
 from __future__ import annotations
-
+from typing import Any
 from fastapi import APIRouter, Request
 
 from osfabricum import overrides
@@ -113,14 +113,14 @@ def render(req: Request, profile_id: str) -> dict:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-def _profile_dict(p: object) -> dict:
+def _profile_dict( p: Any) -> dict:
     return {"id": p.id, "name": p.name, "distribution_id": p.distribution_id,
             "description": p.description, "content_hash": p.content_hash,
             "rendered_at": p.rendered_at.isoformat() if p.rendered_at else None,
             "created_at": p.created_at.isoformat(), "updated_at": p.updated_at.isoformat()}
 
 
-def _rule_dict(r: object) -> dict:
+def _rule_dict( r: Any) -> dict:
     return {"id": r.id, "profile_id": r.profile_id, "target_type": r.target_type,
             "target_key": r.target_key, "action": r.action, "value": r.value,
             "reason": r.reason, "priority": r.priority}

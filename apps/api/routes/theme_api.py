@@ -26,7 +26,7 @@ router = APIRouter(tags=["theme"])
 
 def _db(req: Request) -> str | None:
     try:
-        return req.app.state.settings.database.url  # type: ignore[no-any-return]
+        return req.app.state.settings.database.url
     except AttributeError:
         return None
 
@@ -80,7 +80,7 @@ class AddPackageRequest(BaseModel):
 
 
 class SetGsettingsRequest(BaseModel):
-    schema: str
+    schema: str  # type: ignore[assignment]
     key: str
     value: str
     description: str | None = None

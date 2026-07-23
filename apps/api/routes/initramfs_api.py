@@ -1,7 +1,6 @@
 """Initramfs REST API endpoints (M32)."""
 
 from __future__ import annotations
-
 from typing import Any
 
 from fastapi import APIRouter, Depends

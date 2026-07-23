@@ -74,7 +74,7 @@ def _store_key(arch: str) -> str:
     return f"packages/dropbear/{DROPBEAR_VERSION}/{arch}/dropbear.ofpkg"
 
 
-def _run(cmd: list[str], *, cwd: Path, logs: list[str], extra_env: dict | None = None) -> None:
+def _run(cmd: list[str], *, cwd: Path, logs: list[str], extra_env: dict[str, str] | None = None) -> None:
     import os
     env = os.environ.copy()
     if extra_env:

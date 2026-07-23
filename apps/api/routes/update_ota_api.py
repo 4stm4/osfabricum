@@ -17,7 +17,7 @@ Reads are public; mutations require auth (WriteAuthDep, G-24).
 """
 
 from __future__ import annotations
-
+from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
@@ -30,12 +30,12 @@ router = APIRouter(tags=["updates"])
 
 def _db(req: Request) -> str | None:
     try:
-        return req.app.state.settings.database.url  # type: ignore[no-any-return]
+        return req.app.state.settings.database.url
     except AttributeError:
         return None
 
 
-def _profile_dict(p: object) -> dict:
+def _profile_dict( p: Any) -> dict:
     return {
         "id": p.id,
         "name": p.name,

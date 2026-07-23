@@ -1,7 +1,7 @@
 """M50 — SDK / dev-shell export designer API."""
 
 from __future__ import annotations
-
+from typing import Any
 from fastapi import APIRouter, Request
 
 from osfabricum import sdk
@@ -156,7 +156,7 @@ def render(req: Request, profile_id: str) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def _profile_dict(p: object) -> dict:
+def _profile_dict( p: Any) -> dict:
     return {
         "id": p.id,
         "name": p.name,
@@ -172,7 +172,7 @@ def _profile_dict(p: object) -> dict:
     }
 
 
-def _var_dict(v: object) -> dict:
+def _var_dict(v: Any) -> dict:
     return {
         "id": v.id,
         "profile_id": v.profile_id,

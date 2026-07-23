@@ -1,7 +1,7 @@
 """M56 — Patch Queue / Source Patch Manager API."""
 
 from __future__ import annotations
-
+from typing import Any
 from fastapi import APIRouter, Request
 
 from osfabricum import patches
@@ -150,7 +150,7 @@ def list_results(req: Request, ps_id: str) -> list[dict]:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-def _ps_dict(ps: object) -> dict:
+def _ps_dict( ps: Any) -> dict:
     return {"id": ps.id, "name": ps.name, "distribution_id": ps.distribution_id,
             "description": ps.description, "target_kind": ps.target_kind,
             "content_hash": ps.content_hash,
@@ -158,14 +158,14 @@ def _ps_dict(ps: object) -> dict:
             "created_at": ps.created_at.isoformat(), "updated_at": ps.updated_at.isoformat()}
 
 
-def _patch_dict(p: object) -> dict:
+def _patch_dict( p: Any) -> dict:
     return {"id": p.id, "patch_set_id": p.patch_set_id, "sequence_num": p.sequence_num,
             "name": p.name, "patch_format": p.patch_format, "is_enabled": p.is_enabled,
             "description": p.description,
             "patch_content_length": len(p.patch_content)}
 
 
-def _result_dict(r: object) -> dict:
+def _result_dict( r: Any) -> dict:
     return {"id": r.id, "patch_set_id": r.patch_set_id,
             "applied_at": r.applied_at.isoformat(),
             "status": r.status, "applied_count": r.applied_count,

@@ -8,8 +8,10 @@ All outputs use ``\n`` line endings (UNIX).
 
 from __future__ import annotations
 
+from typing import Any
 
-def make_passwd(extra_users: list[dict] | None = None) -> bytes:
+
+def make_passwd(extra_users: list[dict[str, Any]] | None = None) -> bytes:
     """Generate ``/etc/passwd``.
 
     Includes root and nobody.  *extra_users* items must have keys:
@@ -35,7 +37,7 @@ def make_passwd(extra_users: list[dict] | None = None) -> bytes:
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
-def make_group(extra_groups: list[dict] | None = None) -> bytes:
+def make_group(extra_groups: list[dict[str, Any]] | None = None) -> bytes:
     """Generate ``/etc/group``."""
     lines = [
         "root:x:0:",
@@ -76,7 +78,7 @@ def make_hostname(hostname: str) -> bytes:
     return (hostname + "\n").encode("utf-8")
 
 
-def make_fstab(extra_mounts: list[dict] | None = None) -> bytes:
+def make_fstab(extra_mounts: list[dict[str, Any]] | None = None) -> bytes:
     """Generate ``/etc/fstab``.
 
     Standard proc/sys/devtmpfs entries are always included.

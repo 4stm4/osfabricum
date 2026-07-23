@@ -49,9 +49,9 @@ class FlashDevice:
     removable: bool = False
 
     def human_size(self) -> str:
-        n = self.size_bytes
-        if n is None:
+        if self.size_bytes is None:
             return "?"
+        n: float = float(self.size_bytes)
         for unit in ("B", "KB", "MB", "GB", "TB"):
             if n < 1024:
                 return f"{n:.1f}{unit}"

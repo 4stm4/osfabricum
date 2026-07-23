@@ -127,7 +127,7 @@ def _compute_package_graph(
     pkgs = {p.name for p in session.scalars(select(Package)).all()}
 
     nodes_set: set[str] = set(pkgs)
-    edges: list[dict] = []
+    edges: list[dict[str, Any]] = []
 
     for dep in deps:
         version = session.get(PackageVersion, dep.src_version_id)
@@ -161,7 +161,7 @@ def _compute_package_reverse(session: "Session", node: str) -> dict[str, Any]:
     ).all()
 
     nodes_set: set[str] = {node}
-    edges: list[dict] = []
+    edges: list[dict[str, Any]] = []
     for dep in deps:
         version = session.get(PackageVersion, dep.src_version_id)
         if version is None:
@@ -186,8 +186,8 @@ def _compute_layer_graph(
     q = select(LayerEntry).order_by(LayerEntry.priority, LayerEntry.name)
     entries = session.scalars(q).all()
 
-    nodes: list[dict] = []
-    edges: list[dict] = []
+    nodes: list[dict[str, Any]] = []
+    edges: list[dict[str, Any]] = []
     prev: str | None = None
     for e in entries:
         if not e.is_enabled:

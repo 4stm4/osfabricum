@@ -111,6 +111,7 @@ def render_config(
             if art is not None:
                 from osfabricum.store.layout import blob_path
 
+                assert store_root is not None
                 bp = blob_path(store_root, art.blob_sha256)
                 if bp.exists():
                     template_text = bp.read_text("utf-8")
