@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import sys
 import tarfile
 import zipfile
 from pathlib import Path
@@ -123,11 +124,14 @@ def install_ofpkg(path: Path, prefix: Path) -> None:
     prefix.mkdir(parents=True, exist_ok=True)
 
     with zipfile.ZipFile(path, "r") as zf:
-        files_tar_bytes = zf.read("files.tar.gz")
-
-    buf = io.BytesIO(files_tar_bytes)
-    with tarfile.open(fileobj=buf, mode="r:gz") as tar:
-        tar.extractall(path=str(prefix), filter="data")  # noqa: S202
+        # Stream the inner tar.gz to avoid loading large archives into memory
+        with zf.open("files.tar.gz") as tar_gz:
+            with tarfile.open(fileobj=tar_gz, mode="r:gz") as tar:
+                # Python 3.12+ supports filter="data"; older versions need manual validation
+                if sys.version_info >= (3, 12):
+                    tar.extractall(path=str(prefix), filter="data")  # noqa: S202
+                else:
+                    _safe_extractall(tar, prefix)
 
 
 # ---------------------------------------------------------------------------
@@ -171,3 +175,35 @@ def _validate_sbom(sbom: dict[str, Any]) -> None:
             raise ValueError(f"sbom.json missing required field: {field!r}")
     if not isinstance(sbom["components"], list):
         raise ValueError("sbom.json: 'components' must be a list")
+    # Validate specVersion is a known CycloneDX version
+    allowed_spec_versions = {"1.4", "1.5", "1.6"}
+    if sbom["specVersion"] not in allowed_spec_versions:
+        raise ValueError(
+            f"sbom.json: unsupported specVersion {sbom['specVersion']!r}, "
+            f"expected one of {sorted(allowed_spec_versions)}"
+        )
+    # Validate each component has required fields
+    for i, comp in enumerate(sbom["components"]):
+        if not isinstance(comp, dict):
+            raise ValueError(f"sbom.json: component {i} must be an object")
+        for req_field in ("type", "name", "version"):
+            if req_field not in comp:
+                raise ValueError(f"sbom.json: component {i} missing required field: {req_field!r}")
+
+
+def _safe_extractall(tar: tarfile.TarFile, prefix: Path) -> None:
+    """Extract tar members safely (Python <3.12 fallback).
+
+    Validates each member path to prevent directory traversal.
+    """
+    prefix = prefix.resolve()
+    for member in tar.getmembers():
+        # Resolve target path
+        target_path = (prefix / member.name).resolve()
+        # Ensure target is within prefix
+        try:
+            target_path.relative_to(prefix)
+        except ValueError:
+            raise ValueError(f"path traversal attempt in archive: {member.name!r}")
+        # Extract single member
+        tar.extract(member, path=str(prefix))
