@@ -1,0 +1,3 @@
+# Строка 113
+target = os.readlink(str(path))
+_add_entry(buf, rel, target.encode(), 0o120777, ino=ino)

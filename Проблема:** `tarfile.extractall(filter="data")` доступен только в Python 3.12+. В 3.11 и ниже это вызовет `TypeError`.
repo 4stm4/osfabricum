@@ -1,0 +1,2 @@
+# Строка 107
+tar.extractall(path=str(prefix), filter="data")  # noqa: S202
