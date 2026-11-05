@@ -172,8 +172,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok"}
 
     @app.get("/readyz")
-    def readyz() -> dict[str, object]:
-        return {"status": "ok", "checks": {"db": "skipped", "queue": "skipped"}}
+    def readyz(response: Response) -> dict[str, object]:
+        """Readiness probe: verify DB connectivity and queue-table access.
+
+        Returns 200 when both checks succeed, 503 otherwise.
+        """
+        checks: dict[str, str] = {}
+
+        try:
+            from sqlalchemy import text
+
+            from osfabricum.db.session import sync_session
+
+            with sync_session(settings.database.url) as session:
+                session.execute(text("SELECT 1"))
+            checks["db"] = "ok"
+        except Exception:  # noqa: BLE001
+            checks["db"] = "error"
+
+        try:
+            JobBackend(settings.database.url).status_counts()
+            checks["queue"] = "ok"
+        except Exception:  # noqa: BLE001
+            checks["queue"] = "error"
+
+        ready = all(state == "ok" for state in checks.values())
+        if not ready:
+            response.status_code = 503
+        return {"status": "ok" if ready else "unavailable", "checks": checks}
 
     @app.get("/metrics")
     def metrics() -> Response:
