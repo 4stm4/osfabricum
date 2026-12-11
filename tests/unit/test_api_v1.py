@@ -197,9 +197,10 @@ def test_workers_list(client: TestClient, seeded: dict) -> None:
     resp = client.get("/v1/workers")
     assert resp.status_code == 200
     data = resp.json()
-    assert len(data) == 1
-    assert data[0]["hostname"] == "worker-01"
-    assert "kernel.build" in data[0]["kinds"]
+    assert data["online_count"] == 1
+    assert len(data["workers"]) == 1
+    assert data["workers"][0]["hostname"] == "worker-01"
+    assert "kernel.build" in data["workers"][0]["kinds"]
 
 
 def test_workers_get_by_hostname(client: TestClient, seeded: dict) -> None:

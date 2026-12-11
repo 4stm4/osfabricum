@@ -9,17 +9,34 @@ Verifies that:
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 from fastapi.testclient import TestClient
+from pyjobkit.backends.sql.schema import metadata as queue_metadata
+from sqlalchemy import create_engine
+
+from osfabricum.db.models import Base
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
 
 
 @pytest.fixture
-def app_with_auth(monkeypatch: pytest.MonkeyPatch) -> FastAPI:
+def auth_db_url(tmp_path: Path) -> str:
+    url = f"sqlite:///{tmp_path / 'auth.db'}"
+    engine = create_engine(url)
+    try:
+        Base.metadata.create_all(engine)
+        queue_metadata.create_all(engine)
+    finally:
+        engine.dispose()
+    return url
+
+
+@pytest.fixture
+def app_with_auth(monkeypatch: pytest.MonkeyPatch, auth_db_url: str) -> FastAPI:
     """Create an app instance with auth enabled."""
     monkeypatch.setenv("OSFABRICUM_API_TOKEN", "test-secret-token")
 
@@ -27,6 +44,7 @@ def app_with_auth(monkeypatch: pytest.MonkeyPatch) -> FastAPI:
     from osfabricum.settings import Settings
 
     settings = Settings()
+    settings.database.url = auth_db_url
     settings.auth.enabled = True
     settings.auth.token = "test-secret-token"
 
@@ -34,12 +52,13 @@ def app_with_auth(monkeypatch: pytest.MonkeyPatch) -> FastAPI:
 
 
 @pytest.fixture
-def app_without_auth() -> FastAPI:
+def app_without_auth(auth_db_url: str) -> FastAPI:
     """Create an app instance with auth disabled."""
     from apps.api.app import create_app
     from osfabricum.settings import Settings
 
     settings = Settings()
+    settings.database.url = auth_db_url
     settings.auth.enabled = False
 
     return create_app(settings)
@@ -161,8 +180,11 @@ def test_all_write_endpoints_protected(app_with_auth: FastAPI) -> None:
         ("POST", "/v1/build-drafts", {"distribution": "test", "profile": "test", "board": "test"}),
         ("PATCH", "/v1/build-drafts/test", {"inputs": {}}),
         ("DELETE", "/v1/build-drafts/test", None),
+        ("POST", "/v1/workers/spawn", {}),
+        ("DELETE", "/v1/workers/test", None),
     ]
 
+    assert client.get("/v1/workers/install-command").status_code == 401
     for method, path, json_data in write_endpoints:
         if method == "POST":
             response = client.post(path, json=json_data)
@@ -174,6 +196,20 @@ def test_all_write_endpoints_protected(app_with_auth: FastAPI) -> None:
             continue
 
         assert response.status_code == 401, f"{method} {path} should require auth"
+
+
+def test_worker_install_command_excludes_database_credentials(app_with_auth: FastAPI) -> None:
+    app_with_auth.state.settings.database.url = "postgresql://worker:db-secret@database/osfabricum"
+    client = TestClient(app_with_auth)
+    response = client.get(
+        "/v1/workers/install-command",
+        headers={"Authorization": "Bearer test-secret-token"},
+    )
+    assert response.status_code == 200
+    command = response.json()["command"]
+    assert "-e OSFABRICUM_DB_URL" in command
+    assert "db-secret" not in command
+    assert "postgresql://" not in command
 
 
 def test_health_endpoints_always_public(app_with_auth: FastAPI) -> None:

@@ -180,6 +180,22 @@ async function api(path) {
   return r.json();
 }
 
+async function workerRequest(path, options = {}) {
+  const response = await fetch(path, options);
+  if (response.status !== 401) return response;
+  const token = prompt('Enter the OSFabricum API token');
+  if (!token?.trim()) return response;
+  const headers = new Headers(options.headers);
+  headers.set('Authorization', `Bearer ${token.trim()}`);
+  return fetch(path, {...options, headers});
+}
+
+function escapeWorkerText(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[char]);
+}
+
 function fmtDate(iso) {
   if (!iso) return '—';
   return iso.replace('T', ' ').slice(0, 19);
@@ -622,7 +638,9 @@ const simpleRenderers = {
   async workers() {
     const [data, cmdData] = await Promise.all([
       api('/v1/workers'),
-      api('/v1/workers/install-command').catch(() => ({command:null, warning:'Failed to load'})),
+      api('/v1/workers/install-command').catch(error => (
+        error.message === '401' ? null : {command: null, warning: 'Failed to load'}
+      )),
     ]);
     const { workers, online_count, max_local_workers } = data;
     const atMax = online_count >= max_local_workers;
@@ -635,12 +653,12 @@ const simpleRenderers = {
         ? `<span style="color:var(--muted);font-size:11px">${fmtDate(w.last_seen_at)}</span>`
         : '<span style="color:var(--muted)">—</span>';
       const stopBtn = w.pid
-        ? `<button class="cancel-btn" onclick="stopWorker('${w.hostname}')">Stop</button>`
+        ? `<button class="cancel-btn" data-worker="${escapeWorkerText(w.hostname)}" onclick="stopWorker(this.dataset.worker)">Stop</button>`
         : '';
-      const tags = (w.tags||[]).join(' ') || '—';
-      const kinds = (w.kinds||[]).map(k => `<code style="font-size:10px;background:var(--panel2);padding:1px 4px;border-radius:3px">${k}</code>`).join(' ');
+      const tags = escapeWorkerText((w.tags||[]).join(' ') || '—');
+      const kinds = (w.kinds||[]).map(k => `<code style="font-size:10px;background:var(--panel2);padding:1px 4px;border-radius:3px">${escapeWorkerText(k)}</code>`).join(' ');
       return `<tr>
-        <td class="mono" style="font-weight:600">${w.hostname}</td>
+        <td class="mono" style="font-weight:600">${escapeWorkerText(w.hostname)}</td>
         <td>${onlineDot}</td>
         <td><span style="font-size:12px">${tags}</span></td>
         <td>${kinds}</td>
@@ -648,13 +666,6 @@ const simpleRenderers = {
         <td style="text-align:right">${stopBtn}</td>
       </tr>`;
     }).join('') : '<tr><td colspan="6" class="empty">No workers registered yet.</td></tr>';
-
-    const remoteSection = cmdData.warning
-      ? `<div class="error-box" style="margin-top:0">${cmdData.warning}</div>`
-      : `<pre style="background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:12px;font-size:12px;overflow-x:auto;white-space:pre;margin:0">${cmdData.command}</pre>
-         <button class="act" style="margin-top:8px" onclick="copyInstallCmd()">Copy command</button>`;
-
-    window._installCmd = cmdData.command;
 
     return `
       <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px">
@@ -677,7 +688,7 @@ const simpleRenderers = {
         <div style="font-size:12px;text-transform:uppercase;color:var(--muted);letter-spacing:.05em;margin-bottom:12px">
           Remote worker
         </div>
-        ${remoteSection}
+        <div id="remote-worker-command">${renderRemoteWorkerCommand(cmdData)}</div>
       </div>`;
   },
 };
@@ -818,7 +829,7 @@ async function pkgUpload() {
 
 async function addWorker() {
   try {
-    const r = await fetch('/v1/workers/spawn', {
+    const r = await workerRequest('/v1/workers/spawn', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: '{}',
@@ -837,7 +848,7 @@ async function addWorker() {
 async function stopWorker(id) {
   if (!confirm(`Stop worker "${id}"? It will be terminated.`)) return;
   try {
-    const r = await fetch(`/v1/workers/${encodeURIComponent(id)}`, {method: 'DELETE'});
+    const r = await workerRequest(`/v1/workers/${encodeURIComponent(id)}`, {method: 'DELETE'});
     if (!r.ok) {
       const err = await r.json().catch(() => ({detail: r.status}));
       alert('Failed to stop worker: ' + (err.detail || r.status));
@@ -849,8 +860,28 @@ async function stopWorker(id) {
   }
 }
 
+function renderRemoteWorkerCommand(data) {
+  if (!data) return '<button class="act" onclick="loadWorkerCommand()">Load command</button>';
+  if (data.warning) return `<div class="error-box">${escapeWorkerText(data.warning)}</div>`;
+  return `<p>Export OSFABRICUM_DB_URL on the remote host using its database credentials.</p>
+    <pre id="worker-command" style="background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:12px;font-size:12px;overflow-x:auto;white-space:pre;margin:0">${escapeWorkerText(data.command)}</pre>
+    <button class="act" style="margin-top:8px" onclick="copyInstallCmd()">Copy command</button>`;
+}
+
+async function loadWorkerCommand() {
+  try {
+    const r = await workerRequest('/v1/workers/install-command');
+    if (!r.ok) throw new Error(r.status);
+    const data = await r.json();
+    const section = document.getElementById('remote-worker-command');
+    if (section) section.innerHTML = renderRemoteWorkerCommand(data);
+  } catch (error) {
+    alert('Failed to load the worker command: ' + error.message);
+  }
+}
+
 function copyInstallCmd() {
-  const cmd = window._installCmd;
+  const cmd = document.getElementById('worker-command')?.textContent;
   if (!cmd) return;
   navigator.clipboard.writeText(cmd).then(() => {
     const btn = document.querySelector('button[onclick="copyInstallCmd()"]');

@@ -8,14 +8,13 @@ GET    /v1/workers/{hostname}       — single worker detail
 """
 
 from __future__ import annotations
-from typing import Any
+
 import os
-import platform
-import re
 import shutil
 import signal
 import subprocess
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
@@ -23,6 +22,8 @@ from sqlalchemy import select
 
 from osfabricum.db.models import Worker
 from osfabricum.db.session import sync_session
+from osfabricum.queue.worker import default_worker_tags
+from osfabricum.security.auth_policy import WriteAuthDep
 
 router = APIRouter(prefix="/v1/workers", tags=["workers"])
 
@@ -41,11 +42,6 @@ def _max_workers(req: Request) -> int:
         return req.app.state.settings.worker.max_local_workers
     except AttributeError:
         return 4
-
-
-def _sync_db_url(url: str) -> str:
-    """Strip async driver suffix (+aiosqlite / +asyncpg) so the worker can use it."""
-    return url.replace("+aiosqlite", "").replace("+asyncpg", "")
 
 
 def _is_online(w: Worker) -> bool:
@@ -73,7 +69,7 @@ class WorkersListResponse(BaseModel):
 
 
 class SpawnRequest(BaseModel):
-    kinds: str = "build.run,package.build,rootfs.compose,image.compose"
+    kinds: str = "build.run"
     tags: str | None = None
 
 
@@ -105,7 +101,7 @@ def list_workers(request: Request) -> WorkersListResponse:
 
 
 @router.get("/install-command")
-def install_command(request: Request) -> dict[str, Any]:
+def install_command(request: Request, _auth: WriteAuthDep = None) -> dict[str, Any]:
     """Return a shell command to run a worker on a remote host."""
     try:
         raw_url = request.app.state.settings.database.url
@@ -122,27 +118,22 @@ def install_command(request: Request) -> dict[str, Any]:
             ),
         }
 
-    # Replace docker-internal hostname with the real host IP so the command
-    # works on a machine outside the Docker network.
-    api_host = request.url.hostname or "HOST"
-    db_url = _sync_db_url(re.sub(r"@([^@:/]+)([:/])", f"@{api_host}\\2", raw_url))
-
     cmd = (
         "docker run -d --name osfabricum-worker \\\n"
-        f"  -e OSFABRICUM_DB_URL='{db_url}' \\\n"
+        "  -e OSFABRICUM_DB_URL \\\n"
         "  osfabricum:latest \\\n"
         "  osfabricum-worker \\\n"
-        "    --worker-id \"remote-$(hostname)\" \\\n"
-        f"    --db-url '{db_url}' \\\n"
-        "    --kinds 'build.run,package.build,rootfs.compose,image.compose' \\\n"
-        "    --tags \"arch:$(uname -m)\""
+        "    --worker-id \"remote-$(hostname)\""
     )
     return {"command": cmd, "warning": None}
 
 
 @router.post("/spawn", response_model=WorkerItem)
-def spawn_worker(request: Request, body: SpawnRequest = SpawnRequest()) -> WorkerItem:
+def spawn_worker(
+    request: Request, body: SpawnRequest | None = None, _auth: WriteAuthDep = None
+) -> WorkerItem:
     """Spawn a new local worker subprocess."""
+    body = body or SpawnRequest()
     db_url = _db(request)
     max_w = _max_workers(request)
 
@@ -162,21 +153,16 @@ def spawn_worker(request: Request, body: SpawnRequest = SpawnRequest()) -> Worke
         n += 1
     worker_id = f"worker-{n:02d}"
 
-    # resolve db_url for the child process (must be sync)
-    try:
-        raw_db = request.app.state.settings.database.url
-    except AttributeError:
-        raw_db = ""
-    sync_url = _sync_db_url(raw_db) or os.environ.get("OSFABRICUM_DB_URL", "")
-    if not sync_url:
+    worker_db_url = db_url or os.environ.get("OSFABRICUM_DB_URL", "")
+    if not worker_db_url:
         raise HTTPException(status_code=503, detail="Cannot determine DB URL for new worker")
 
-    tags = body.tags or f"arch:{platform.machine()}"
+    tags = body.tags or ",".join(default_worker_tags())
     exe = shutil.which("osfabricum-worker") or "osfabricum-worker"
 
     proc = subprocess.Popen(
-        [exe, "--worker-id", worker_id, "--db-url", sync_url,
-         "--kinds", body.kinds, "--tags", tags],
+        [exe, "--worker-id", worker_id, "--kinds", body.kinds, "--tags", tags],
+        env={**os.environ, "OSFABRICUM_DB_URL": worker_db_url},
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         start_new_session=True,
@@ -188,7 +174,7 @@ def spawn_worker(request: Request, body: SpawnRequest = SpawnRequest()) -> Worke
         hostname=worker_id,
         enabled=True,
         kinds=body.kinds.split(","),
-        tags=tags.split(","),
+        tags=tags.split(",") if tags else [],
         last_seen_at=None,
         online=False,
         pid=proc.pid,
@@ -196,7 +182,7 @@ def spawn_worker(request: Request, body: SpawnRequest = SpawnRequest()) -> Worke
 
 
 @router.delete("/{worker_id}")
-def stop_worker(worker_id: str, request: Request) -> dict[str, Any]:
+def stop_worker(worker_id: str, request: Request, _auth: WriteAuthDep = None) -> dict[str, Any]:
     """Send SIGTERM to a local worker identified by its worker_id (hostname)."""
     db_url = _db(request)
     with sync_session(db_url) as session:
