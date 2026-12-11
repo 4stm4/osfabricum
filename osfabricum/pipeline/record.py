@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from osfabricum.db.models import Build, BuildEvent, BuildJob
 from osfabricum.db.session import sync_session
@@ -53,15 +53,23 @@ def update_build_status(
     status: str,
     *,
     db_url: str | None = None,
-) -> None:
-    """Update ``Build.status`` to *status*."""
+    event: tuple[str, dict[str, Any]] | None = None,
+) -> bool:
+    """Update the build status unless the build has already been cancelled."""
     with sync_session(db_url) as session:
-        build: Build | None = session.scalar(select(Build).where(Build.id == build_id))
-        if build is None:
+        result = session.execute(
+            update(Build)
+            .where(Build.id == build_id, Build.status != "cancelled")
+            .values(status=status, updated_at=_now())
+        )
+        changed = bool(result.rowcount == 1)  # type: ignore[attr-defined]
+        if not changed and session.get(Build, build_id) is None:
             raise ValueError(f"build not found: {build_id!r}")
-        build.status = status
-        build.updated_at = _now()
+        if changed and event is not None:
+            event_type, payload = event
+            session.add(BuildEvent(build_id=build_id, event_type=event_type, payload_json=payload))
         session.commit()
+        return changed
 
 
 def get_build(build_id: str, *, db_url: str | None = None) -> Build | None:

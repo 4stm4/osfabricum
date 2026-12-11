@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from typer.testing import CliRunner
@@ -28,6 +29,7 @@ from osfabricum.pipeline.record import (
     log_build_event,
     update_build_status,
 )
+from osfabricum.resolver.plan import BuildPlan, PackageRef
 
 runner = CliRunner()
 
@@ -186,6 +188,39 @@ def test_run_pipeline_succeeds(db_url: str, store_root: Path, base_data: dict) -
     assert result.success is True, result.error
     assert result.rootfs_artifact_id is not None
     assert result.image_artifact_id is not None
+
+
+def test_failed_package_build_does_not_publish_image(
+    db_url: str, store_root: Path, base_data: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan = BuildPlan(
+        distribution="tinywifi",
+        profile="default",
+        board="rpi-zero-2w",
+        arch="aarch64",
+        resolution_hash="test",
+        distribution_id=base_data["dist_id"],
+        profile_id=base_data["profile_id"],
+        board_id=base_data["board_id"],
+        packages=[PackageRef("desktop-package", "1", "aarch64", "pending")],
+    )
+    monkeypatch.setattr("osfabricum.pipeline.coordinator.resolve_plan", lambda *a, **kw: plan)
+    monkeypatch.setattr(
+        "osfabricum.pipeline.coordinator._get_builder",
+        lambda name: lambda **kwargs: SimpleNamespace(
+            success=False, error="compiler failed", logs=["compiler failed"]
+        ),
+    )
+
+    result = run_pipeline(_make_spec(base_data, store_root, db_url))
+
+    assert result.success is False
+    assert result.image_artifact_id is None
+    assert result.build_id is not None
+    jobs = list_build_jobs(result.build_id, db_url=db_url)
+    assert [(job.step_kind, job.status) for job in jobs] == [
+        ("package.build:desktop-package", "failed")
+    ]
 
 
 def test_run_pipeline_creates_build_record(db_url: str, store_root: Path, base_data: dict) -> None:

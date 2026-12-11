@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import platform
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
@@ -41,6 +42,7 @@ from osfabricum.pipeline.log import write_build_logs
 from osfabricum.pipeline.record import (
     create_build,
     create_build_job,
+    get_build,
     log_build_event,
     update_build_job,
     update_build_status,
@@ -97,6 +99,8 @@ class PipelineSpec:
     creating a new one. When set, the pipeline runs *that* build."""
     overrides: dict[str, Any] | None = None
     """Id-based resolver overrides (M29) applied during plan resolution."""
+    record_failure: bool = True
+    lease_lost: Callable[[], bool] | None = None
 
 
 @dataclass
@@ -163,6 +167,8 @@ def _run_step(
         step_logs: list[str] = getattr(result, "logs", [])
         if step_logs:
             write_build_logs(build_id, step_logs, job_id=job_id, db_url=db_url)
+        if getattr(result, "success", True) is False:
+            raise RuntimeError(getattr(result, "error", None) or f"{step_kind} failed")
         update_build_job(job_id, "success", db_url=db_url)
         log_build_event(build_id, "step.done", {"step": step_kind}, job_id=job_id, db_url=db_url)
         return result
@@ -183,7 +189,19 @@ def _run_step(
 # ---------------------------------------------------------------------------
 
 
+class _BuildInterrupted(Exception):
+    pass
+
+
 def run_pipeline(spec: PipelineSpec) -> PipelineResult:
+    """Execute the build until it finishes, fails, or is cancelled."""
+    try:
+        return _run_pipeline(spec)
+    except _BuildInterrupted as exc:
+        return PipelineResult(success=False, build_id=spec.build_id, error=str(exc))
+
+
+def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
     """Execute the full build pipeline for *spec*.
 
     Parameters
@@ -197,10 +215,19 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
         Result with artifact IDs and step history.
     """
     logs: list[str] = []
-    build_id: str | None = None
+    build_id = spec.build_id
     steps_completed: list[str] = []
     steps_failed: list[str] = []
 
+    def check_running() -> None:
+        if spec.lease_lost is not None and spec.lease_lost():
+            raise _BuildInterrupted("build job lease lost")
+        if build_id is not None:
+            current = get_build(build_id, db_url=spec.db_url)
+            if current is None or current.status == "cancelled":
+                raise _BuildInterrupted("build cancelled")
+
+    check_running()
     # ---- 1. Resolve plan ----
     try:
         logs.append(f"[pipeline] resolving plan: {spec.distribution}/{spec.profile} → {spec.board}")
@@ -224,16 +251,16 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
         )
 
     # ---- 2. Build record (reuse the API-created one, or create our own) ----
-    if spec.build_id is not None:
-        build_id = spec.build_id
-        try:
-            update_build_status(build_id, "running", db_url=spec.db_url)
-            log_build_event(
-                build_id, "build.start", {"plan": plan.resolution_hash}, db_url=spec.db_url
-            )
-            logs.append(f"[pipeline] build_id (existing): {build_id}")
-        except Exception as exc:
-            logs.append(f"[pipeline] WARNING: could not update Build record: {exc}")
+    if build_id is not None:
+        check_running()
+        if not update_build_status(
+            build_id,
+            "running",
+            db_url=spec.db_url,
+            event=("build.start", {"plan": plan.resolution_hash}),
+        ):
+            raise _BuildInterrupted("build cancelled")
+        logs.append(f"[pipeline] build_id (existing): {build_id}")
     elif spec.db_url is not None and plan.distribution_id and plan.profile_id and plan.board_id:
         try:
             build_id = create_build(
@@ -256,10 +283,11 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
     def _fail(msg: str, step: str | None = None) -> PipelineResult:
         if step:
             steps_failed.append(step)
-        if build_id is not None:
+        if build_id is not None and spec.record_failure:
             try:
-                update_build_status(build_id, "failed", db_url=spec.db_url)
-                log_build_event(build_id, "build.failed", {"error": msg}, db_url=spec.db_url)
+                update_build_status(
+                    build_id, "failed", db_url=spec.db_url, event=("build.failed", {"error": msg})
+                )
             except Exception:
                 pass
         return PipelineResult(
@@ -272,6 +300,7 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
             logs=logs,
         )
 
+    check_running()
     # ---- 3. Toolchain fetch + extract (if kernel build is needed) ----
     toolchain_root: Path | None = None
     _host_machine = platform.machine()
@@ -319,6 +348,7 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
         else:
             logs.append("[pipeline] no toolchain in plan — kernel build will use host PATH")
 
+    check_running()
     # ---- 4. Kernel build (if missing) ----
     kernel_artifact_id: str | None = None
     kernel_modules_artifact_id: str | None = None
@@ -403,13 +433,24 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
         if builder is None:
             logs.append(f"[pipeline] WARNING: no builder registered for {pkg.name} — skipping")
             continue
+        check_running()
         logs.append(f"[pipeline] building {pkg.name} ({pkg.arch})…")
-        result = builder(
+        build_package = partial(
+            builder,
             arch=pkg.arch,
             store_root=spec.store_root,
             db_url=spec.db_url,
             jobs=spec.jobs,
         )
+        step_name = f"package.build:{pkg.name}"
+        try:
+            result = (
+                _run_step(build_id, step_name, build_package, logs, spec.db_url)
+                if build_id is not None
+                else build_package()
+            )
+        except Exception as exc:
+            return _fail(f"{pkg.name} build failed: {exc}", step_name)
         for line in result.logs:
             logs.append(line)
         if result.success and result.artifact_id:
@@ -417,8 +458,9 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
             _link_package_version(pkg.package_version_id, result.artifact_id, spec.db_url)
             logs.append(f"[pipeline] {pkg.name} built: {result.artifact_id[:8]}")
         else:
-            logs.append(f"[pipeline] WARNING: {pkg.name} build failed: {result.error}")
+            return _fail(f"{pkg.name} build failed: {result.error}", step_name)
 
+    check_running()
     # ---- 5. Collect firmware (fetch missing ones from URL in metadata_json) ----
     firmware_artifact_ids = [fw.artifact_id for fw in plan.firmware if fw.artifact_id is not None]
     missing_fw = [fw for fw in plan.firmware if fw.artifact_id is None]
@@ -439,6 +481,7 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
 
     overlay_artifact_ids = [ov.artifact_id for ov in plan.overlays if ov.artifact_id is not None]
 
+    check_running()
     # ---- 6. Base rootfs ----
     base_rootfs_artifact_id: str | None = None
     rootfs_spec = RootfsSpec(
@@ -484,6 +527,7 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
 
     logs.append(f"[pipeline] base rootfs: {base_rootfs_artifact_id}")
 
+    check_running()
     # ---- 7. Rootfs compose ----
     # Resolve disabled services from the distribution's service profile.
     _disabled_services: list[str] = []
@@ -548,6 +592,7 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
 
     logs.append(f"[pipeline] composed rootfs: {rootfs_artifact_id}")
 
+    check_running()
     # ---- 8. Image compose ----
     image_artifact_id: str | None = None
     if not spec.skip_image:
@@ -612,13 +657,13 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
 
         logs.append(f"[pipeline] image: {image_artifact_id}")
 
+    check_running()
     # ---- 9. Mark build success ----
     if build_id is not None:
-        try:
-            update_build_status(build_id, "success", db_url=spec.db_url)
-            log_build_event(build_id, "build.success", {}, db_url=spec.db_url)
-        except Exception:
-            pass
+        if not update_build_status(
+            build_id, "success", db_url=spec.db_url, event=("build.success", {})
+        ):
+            raise _BuildInterrupted("build cancelled")
 
     # ---- 10. Link produced artifacts to this build ----
     if build_id is not None and spec.db_url is not None:

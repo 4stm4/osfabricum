@@ -6,7 +6,7 @@ Implements the ``/v1/builds`` surface from ROADMAP section 6:
     GET  /v1/builds/{id}         — build summary
     GET  /v1/builds/{id}/events  — event list
     GET  /v1/builds/{id}/logs    — paged log lines
-    POST /v1/builds/{id}/cancel  — cancel a running build (stub)
+    POST /v1/builds/{id}/cancel  — cancel a queued or running build
 """
 
 from __future__ import annotations
@@ -261,19 +261,17 @@ def get_build_logs_api(
 
 @router.post("/{build_id}/cancel")
 def cancel_build_api(build_id: str, request: Request, _auth: WriteAuthDep = None) -> dict[str, str]:
-    """Cancel a running build (stub — sets status to 'cancelled')."""
-    from osfabricum.pipeline.record import update_build_status  # noqa: PLC0415
+    """Cancel the build and its work in the job queue."""
+    from osfabricum.orchestrator.build import cancel_build
 
-    db_url = _get_db_url(request)
-    build = get_build(build_id, db_url=db_url)
-    if build is None:
+    status = cancel_build(build_id, db_url=_get_db_url(request))
+    if status is None:
         raise HTTPException(status_code=404, detail=f"Build {build_id!r} not found")
-    if build.status not in ("queued", "running"):
+    if status != "cancelled":
         raise HTTPException(
             status_code=409,
-            detail=f"Build is already in terminal state: {build.status!r}",
+            detail=f"Build is already in terminal state: {status!r}",
         )
-    update_build_status(build_id, "cancelled", db_url=db_url)
     return {"id": build_id, "status": "cancelled"}
 
 

@@ -9,6 +9,7 @@ and that rebuild / clone-as-profile / prefetch behave.
 from __future__ import annotations
 
 from pathlib import Path
+from threading import Event, Timer
 from types import SimpleNamespace
 from typing import Any
 
@@ -33,7 +34,10 @@ from osfabricum.db.models import (
 )
 from osfabricum.db.seed_data import seed_distribution_classes
 from osfabricum.db.session import sync_session
+from osfabricum.orchestrator.build import register_build_handler
+from osfabricum.pipeline.coordinator import PipelineResult, PipelineSpec, run_pipeline
 from osfabricum.queue.backend import JobBackend
+from osfabricum.queue.worker import WorkerLoop
 
 
 @pytest.fixture()
@@ -202,6 +206,68 @@ def test_claimed_job_runs_pipeline(db_url: str, monkeypatch: pytest.MonkeyPatch)
     assert len(captured) == 1
     assert captured[0].build_id == out["build_id"]
     assert captured[0].overrides and "package_set_id" in captured[0].overrides
+
+
+@pytest.mark.parametrize("claimed", [False, True])
+def test_cancel_build_cancels_its_queue_job(
+    client: TestClient, db_url: str, tmp_path: Path, claimed: bool
+) -> None:
+    build = orchestrator.create_build(
+        distribution="edge-os", profile="default", board="rpi", db_url=db_url
+    )
+    backend = JobBackend(db_url)
+    if claimed:
+        job = backend.claim_next(["build.run"], "worker", worker_tags=["arch:aarch64"])
+        assert job is not None
+
+    response = client.post(f"/v1/builds/{build['build_id']}/cancel")
+    assert response.status_code == 200
+    assert backend.status_counts() == {"cancelled": 1}
+    result = run_pipeline(
+        PipelineSpec(
+            distribution="edge-os",
+            profile="default",
+            board="rpi",
+            store_root=tmp_path,
+            db_url=db_url,
+            build_id=build["build_id"],
+        )
+    )
+    assert not result.success
+    assert result.error == "build cancelled"
+
+
+def test_failed_pipeline_exhausts_retries(db_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    build = orchestrator.create_build(
+        distribution="edge-os", profile="default", board="rpi", db_url=db_url
+    )
+    backend = JobBackend(db_url)
+    stop = Event()
+    attempts = 0
+
+    def fail_pipeline(spec: PipelineSpec) -> PipelineResult:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 3:
+            stop.set()
+        return PipelineResult(success=False, error="could not resolve build plan")
+
+    monkeypatch.setattr("osfabricum.orchestrator.build.run_pipeline", fail_pipeline)
+    loop = WorkerLoop(backend, "worker", ["build.run"], worker_tags=["arch:aarch64"])
+    register_build_handler(loop, db_url=db_url)
+    timer = Timer(5, stop.set)
+    timer.start()
+    try:
+        loop.run(stop)
+    finally:
+        timer.cancel()
+
+    assert attempts == 3
+    assert backend.status_counts() == {"failed": 1}
+    with sync_session(db_url) as session:
+        row = session.get(Build, build["build_id"])
+        assert row is not None
+        assert row.status == "failed"
 
 
 def test_rebuild_from_recorded_request(db_url: str) -> None:

@@ -39,9 +39,12 @@ runner = CliRunner()
 
 @pytest.fixture()
 def db_url(tmp_path: Path) -> str:
+    from pyjobkit.backends.sql.schema import metadata as queue_metadata
+
     url = f"sqlite:///{tmp_path / 'test.db'}"
     engine = make_sync_engine(url)
     Base.metadata.create_all(engine)
+    queue_metadata.create_all(engine)
     engine.dispose()
     return url
 

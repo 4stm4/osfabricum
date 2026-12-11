@@ -15,12 +15,13 @@ from __future__ import annotations
 
 import threading
 import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 from typer.testing import CliRunner
 
 from apps.api.app import create_app
@@ -168,6 +169,60 @@ def test_expire_leases_ignores_active(backend: JobBackend) -> None:
     backend.claim_next(["source.fetch"], "worker-01")
     count = backend.expire_leases()
     assert count == 0
+
+
+def test_stale_worker_cannot_finish_a_reclaimed_job(backend: JobBackend, db_url: str) -> None:
+    from pyjobkit.backends.sql.schema import JobTasks
+
+    job_id = backend.enqueue("source.fetch")
+    first = backend.claim_next(["source.fetch"], "restarted-worker")
+    assert first is not None
+    engine = make_sync_engine(db_url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                update(JobTasks)
+                .where(JobTasks.c.id == job_id)
+                .values(lease_until=datetime.now(UTC) - timedelta(seconds=1))
+            )
+    finally:
+        engine.dispose()
+    assert backend.expire_leases() == 1
+    second = backend.claim_next(["source.fetch"], "restarted-worker")
+    assert second is not None
+
+    backend._run(backend._async_finish(job_id, claim=first))
+    backend._run(backend._async_finish(job_id, "stale failure", claim=first))
+    assert backend.status_counts() == {"running": 1}
+    backend._run(backend._async_finish(job_id, claim=second))
+    assert backend.status_counts() == {"success": 1}
+
+
+def test_worker_renews_lease_while_handler_runs(backend: JobBackend) -> None:
+    backend.enqueue("source.fetch", lease_ttl_s=1)
+    started = threading.Event()
+    release = threading.Event()
+    stop = threading.Event()
+
+    def handle(job: JobView) -> None:
+        started.set()
+        release.wait(timeout=4)
+
+    loop = WorkerLoop(backend, "worker", ["*"], poll_interval_s=0.05)
+    loop.register("source.fetch", handle)
+    thread = threading.Thread(target=loop.run, args=(stop,))
+    thread.start()
+    try:
+        assert started.wait(timeout=3)
+        time.sleep(1.25)
+        assert backend.expire_leases() == 0
+        assert backend.claim_next(["source.fetch"], "other-worker") is None
+    finally:
+        stop.set()
+        release.set()
+        thread.join(timeout=5)
+    assert not thread.is_alive()
+    assert backend.status_counts() == {"success": 1}
 
 
 # ---------------------------------------------------------------------------

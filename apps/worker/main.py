@@ -21,6 +21,7 @@ from osfabricum.db.models import Worker
 from osfabricum.db.session import sync_session
 from osfabricum.logging import configure_logging, get_logger
 from osfabricum.queue import JobBackend, WorkerLoop  # noqa: F401 – re-exported
+from osfabricum.queue.worker import default_worker_tags
 from osfabricum.settings import load_settings
 
 log = get_logger("osfabricum.worker")
@@ -104,7 +105,7 @@ def run_worker(
     configure_logging(settings.telemetry.log_format, "info")
 
     kind_list = _split_csv(kinds)
-    tag_list = _split_csv(tags)
+    tag_list = _split_csv(tags) or default_worker_tags()
     fields = {"worker_id": worker_id, "kinds": kind_list, "tags": tag_list}
     log.info("worker starting", extra={"fields": fields})
     log.info("waiting for jobs", extra={"fields": fields})
@@ -115,7 +116,7 @@ def run_worker(
 
     effective_db_url = db_url or settings.database.url
 
-    if db_url is not None:
+    if not stop_event.is_set():
         _register_worker(worker_id, kind_list, tag_list, effective_db_url)
         hb_thread = threading.Thread(
             target=_heartbeat_loop,
@@ -124,7 +125,7 @@ def run_worker(
         )
         hb_thread.start()
 
-    backend = JobBackend(effective_db_url if db_url is not None else None)
+    backend = JobBackend(effective_db_url)
     loop = WorkerLoop(
         backend,
         worker_id,
@@ -139,9 +140,11 @@ def run_worker(
 
     register_build_handler(loop, db_url=effective_db_url, store_root=settings.store.root)
 
-    loop.run(stop_event)
-
-    log.info("worker stopped", extra={"fields": {"worker_id": worker_id}})
+    try:
+        loop.run(stop_event)
+    finally:
+        stop_event.set()
+        log.info("worker stopped", extra={"fields": {"worker_id": worker_id}})
 
 
 def _cli(

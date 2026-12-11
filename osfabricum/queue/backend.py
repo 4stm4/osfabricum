@@ -16,16 +16,40 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from threading import Event
 from typing import Any, cast
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
+from sqlalchemy.sql.elements import ColumnElement
 
 # Payload keys for OSFabricum extensions stored inside pyjobkit's JSON payload
 OSF_REQUIRED_TAGS_KEY = "__osf_required_tags"
 OSF_RETRY_POLICY_KEY = "__osf_retry_policy"
 OSF_LEASE_TTL_KEY = "__osf_lease_ttl_s"
+
+
+def enqueue_in_transaction(
+    session: Session, kind: str, payload: dict[str, Any], *, required_tags: list[str]
+) -> str:
+    """Enqueue work in the caller's transaction with its associated records."""
+    from pyjobkit.backends.sql.schema import JobTasks
+
+    job_id = str(uuid4())
+    now = datetime.now(UTC)
+    session.execute(
+        JobTasks.insert().values(
+            id=job_id,
+            kind=kind,
+            status="queued",
+            payload={**payload, OSF_REQUIRED_TAGS_KEY: required_tags},
+            created_at=now,
+            scheduled_for=now,
+        )
+    )
+    return job_id
 
 
 def _async_db_url(db_url: str) -> str:
@@ -56,6 +80,22 @@ class JobView:
     max_attempts: int
     required_tags_json: list[str] = field(default_factory=list)
     payload: dict[str, Any] = field(default_factory=dict)
+    lease_version: int | None = None
+    lease_ttl_s: int = 60
+    lease_lost: Event = field(default_factory=Event, repr=False, compare=False)
+
+
+def _owns_lease(job: JobView, now: datetime) -> ColumnElement[bool]:
+    from pyjobkit.backends.sql.schema import JobTasks
+    from sqlalchemy import and_
+
+    return and_(
+        JobTasks.c.id == job.id,
+        JobTasks.c.status == "running",
+        JobTasks.c.leased_by == job.worker_hostname,
+        JobTasks.c.version == job.lease_version,
+        JobTasks.c.lease_until > now,
+    )
 
 
 class JobBackend:
@@ -169,6 +209,7 @@ class JobBackend:
                     await session.execute(
                         select(JobTasks)
                         .where(JobTasks.c.status == "queued")
+                        .where(JobTasks.c.cancel_requested.is_(False))
                         .where(JobTasks.c.kind.in_(kinds))
                         .where(JobTasks.c.scheduled_for <= now)
                         .order_by(JobTasks.c.priority.asc(), JobTasks.c.created_at.asc())
@@ -198,6 +239,7 @@ class JobBackend:
                 .where(JobTasks.c.id == str(target["id"]))
                 .where(JobTasks.c.version == target["version"])
                 .where(JobTasks.c.status == "queued")
+                .where(JobTasks.c.cancel_requested.is_(False))
                 .values(
                     status="running",
                     leased_by=worker_hostname,
@@ -222,7 +264,22 @@ class JobBackend:
                 max_attempts=int(target.get("max_attempts", 3)),
                 required_tags_json=list(payload.get(OSF_REQUIRED_TAGS_KEY) or []),
                 payload=dict(payload),
+                lease_version=int(target["version"]) + 1,
+                lease_ttl_s=effective_ttl,
             )
+
+    async def _async_renew_lease(self, job: JobView) -> bool:
+        from pyjobkit.backends.sql.schema import JobTasks
+
+        now = datetime.now(UTC)
+        async with self._sql_backend.sessionmaker() as session:
+            result = await session.execute(
+                update(JobTasks)
+                .where(_owns_lease(job, now))
+                .values(lease_until=now + timedelta(seconds=job.lease_ttl_s))
+            )
+            await session.commit()
+            return bool(result.rowcount == 1)  # type: ignore[attr-defined]
 
     # ------------------------------------------------------------------
     # Completing / failing
@@ -230,7 +287,7 @@ class JobBackend:
 
     def complete(self, job_id: str) -> None:
         """Mark *job_id* as SUCCEEDED."""
-        self._run(self._sql_backend.succeed(UUID(job_id), {}))
+        self._run(self._async_finish(str(UUID(job_id))))
 
     def fail(self, job_id: str, error: str = "") -> None:
         """Mark *job_id* as failed or requeue it if retries remain.
@@ -238,16 +295,19 @@ class JobBackend:
         Requeue conditions: ``attempts < max_attempts`` AND
         ``retry_policy != "manual"``.
         """
-        self._run(self._async_fail(job_id, error))
+        self._run(self._async_finish(job_id, error))
 
-    async def _async_fail(self, job_id: str, error: str) -> None:
+    async def _async_finish(
+        self, job_id: str, error: str | None = None, *, claim: JobView | None = None
+    ) -> None:
         from pyjobkit.backends.sql.schema import JobTasks
 
         now = datetime.now(UTC)
+        active = _owns_lease(claim, now) if claim else JobTasks.c.status == "running"
 
         async with self._sql_backend.sessionmaker() as session:
             row = (
-                (await session.execute(select(JobTasks).where(JobTasks.c.id == job_id)))
+                (await session.execute(select(JobTasks).where(JobTasks.c.id == job_id, active)))
                 .mappings()
                 .first()
             )
@@ -259,30 +319,26 @@ class JobBackend:
             max_attempts: int = int(row["max_attempts"])
             retry_policy: str = str((row.get("payload") or {}).get(OSF_RETRY_POLICY_KEY, "fixed"))
 
-            if attempts < max_attempts and retry_policy != "manual":
-                await session.execute(
-                    update(JobTasks)
-                    .where(JobTasks.c.id == job_id)
-                    .values(
-                        status="queued",
-                        leased_by=None,
-                        lease_until=None,
-                        scheduled_for=now,
-                        result={"error": error},
-                        version=JobTasks.c.version + 1,
-                    )
-                )
+            values: dict[str, Any] = {
+                "leased_by": None,
+                "lease_until": None,
+                "finished_at": now,
+                "version": JobTasks.c.version + 1,
+                "result": {} if error is None else {"error": error},
+            }
+            if row["cancel_requested"]:
+                values["status"] = "cancelled"
+            elif error is None:
+                values["status"] = "success"
+            elif attempts < max_attempts and retry_policy != "manual":
+                values.update(status="queued", scheduled_for=now, finished_at=None)
             else:
-                await session.execute(
-                    update(JobTasks)
-                    .where(JobTasks.c.id == job_id)
-                    .values(
-                        status="failed",
-                        finished_at=now,
-                        result={"error": error},
-                        version=JobTasks.c.version + 1,
-                    )
-                )
+                values["status"] = "failed"
+            await session.execute(
+                update(JobTasks)
+                .where(JobTasks.c.id == job_id, active, JobTasks.c.version == row["version"])
+                .values(**values)
+            )
             await session.commit()
 
     # ------------------------------------------------------------------
@@ -323,33 +379,32 @@ class JobBackend:
                 attempts = int(row["attempts"])
                 max_attempts = int(row["max_attempts"])
 
-                if attempts < max_attempts:
-                    await session.execute(
-                        update(JobTasks)
-                        .where(JobTasks.c.id == str(row["id"]))
-                        .where(JobTasks.c.version == row["version"])
-                        .values(
-                            status="queued",
-                            leased_by=None,
-                            lease_until=None,
-                            scheduled_for=now,
-                            result={"error": "lease expired"},
-                            version=JobTasks.c.version + 1,
-                        )
-                    )
+                values: dict[str, Any] = {
+                    "leased_by": None,
+                    "lease_until": None,
+                    "finished_at": now,
+                    "version": JobTasks.c.version + 1,
+                    "result": {"error": "lease expired"},
+                }
+                if row["cancel_requested"]:
+                    values["status"] = "cancelled"
+                elif attempts < max_attempts:
+                    values.update(status="queued", scheduled_for=now, finished_at=None)
                 else:
-                    await session.execute(
-                        update(JobTasks)
-                        .where(JobTasks.c.id == str(row["id"]))
-                        .where(JobTasks.c.version == row["version"])
-                        .values(
-                            status="failed",
-                            finished_at=now,
-                            result={"error": "lease expired: max attempts exhausted"},
-                            version=JobTasks.c.version + 1,
-                        )
+                    values.update(
+                        status="failed",
+                        result={"error": "lease expired: max attempts exhausted"},
                     )
-                count += 1
+                result = await session.execute(
+                    update(JobTasks)
+                    .where(
+                        JobTasks.c.id == row["id"],
+                        JobTasks.c.version == row["version"],
+                        JobTasks.c.lease_until <= now,
+                    )
+                    .values(**values)
+                )
+                count += result.rowcount  # type: ignore[attr-defined]
             await session.commit()
             return count
 
