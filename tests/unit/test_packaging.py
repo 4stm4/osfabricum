@@ -218,6 +218,20 @@ def test_verify_rejects_tampered_files_tar_gz(pkg_path: Path) -> None:
         verify_ofpkg(tampered)
 
 
+def test_install_rejects_missing_payload_checksum(pkg_path: Path, tmp_path: Path) -> None:
+    with zipfile.ZipFile(pkg_path) as archive:
+        checksums = archive.read("checksums.sha256").splitlines()
+    incomplete = _tamper_member(
+        pkg_path,
+        "checksums.sha256",
+        b"\n".join(line for line in checksums if not line.endswith(b"  files.tar.gz")),
+    )
+    stage = tmp_path / "install"
+    with pytest.raises(ValueError, match="missing checksum for 'files.tar.gz'"):
+        install_ofpkg(incomplete, stage)
+    assert not stage.exists()
+
+
 def test_verify_rejects_tampered_manifest(pkg_path: Path) -> None:
     with zipfile.ZipFile(pkg_path) as zf:
         original = json.loads(zf.read("manifest.json"))

@@ -247,15 +247,18 @@ def test_install_package_no_symlink_trampling(
     def _ingest(files_tar: bytes, pkg_name: str) -> str:
         manifest = {"name": pkg_name, "version": "1.0", "arch": "aarch64"}
         manifest_bytes = json.dumps(manifest).encode()
+        sbom_bytes = json.dumps({"bomFormat": "CycloneDX"}).encode()
         checksums = (
             f"{hashlib.sha256(manifest_bytes).hexdigest()}  manifest.json\n"
             f"{hashlib.sha256(files_tar).hexdigest()}  files.tar.gz\n"
+            f"{hashlib.sha256(sbom_bytes).hexdigest()}  sbom.json\n"
         ).encode()
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as zf:
             zf.writestr("manifest.json", manifest_bytes)
             zf.writestr("files.tar.gz", files_tar)
             zf.writestr("checksums.sha256", checksums)
+            zf.writestr("sbom.json", sbom_bytes)
         art = ingest_blob(
             data=buf.getvalue(),
             store_root=store_root,

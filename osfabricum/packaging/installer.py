@@ -12,9 +12,7 @@ Usage::
 from __future__ import annotations
 
 import hashlib
-import io
 import json
-import sys
 import tarfile
 import zipfile
 from pathlib import Path
@@ -59,53 +57,36 @@ def verify_ofpkg(path: Path) -> dict[str, Any]:
         raise ValueError(f"package not found: {path}")
 
     with zipfile.ZipFile(path, "r") as zf:
-        members = set(zf.namelist())
+        return _verify_ofpkg_archive(zf)
 
-        # 1. Presence check
-        for required in REQUIRED_MEMBERS:
-            if required not in members:
-                raise ValueError(f".ofpkg missing required member: {required!r}")
 
-        # 2. Checksum verification
-        checksums_raw = zf.read("checksums.sha256").decode()
-        expected: dict[str, str] = _parse_checksums(checksums_raw)
+def _verify_ofpkg_archive(zf: zipfile.ZipFile) -> dict[str, Any]:
+    verify_ofpkg_checksums(zf)
 
-        for filename, expected_hex in expected.items():
-            if filename not in members:
-                raise ValueError(f"checksums.sha256 references missing member: {filename!r}")
-            data = zf.read(filename)
-            actual_hex = hashlib.sha256(data).hexdigest()
-            if actual_hex != expected_hex:
-                raise ValueError(
-                    f"checksum mismatch for {filename!r}: expected {expected_hex}, got {actual_hex}"
-                )
+    # 3–4. Manifest schema
+    manifest_raw = zf.read("manifest.json")
+    try:
+        manifest: dict[str, Any] = json.loads(manifest_raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"manifest.json is not valid JSON: {exc}") from exc
 
-        # 3–4. Manifest schema
-        manifest_raw = zf.read("manifest.json")
-        try:
-            manifest: dict[str, Any] = json.loads(manifest_raw)
-        except json.JSONDecodeError as exc:
-            raise ValueError(f"manifest.json is not valid JSON: {exc}") from exc
+    _validate_manifest(manifest)
 
-        _validate_manifest(manifest)
+    # 5. SBOM schema
+    sbom_raw = zf.read("sbom.json")
+    try:
+        sbom: dict[str, Any] = json.loads(sbom_raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"sbom.json is not valid JSON: {exc}") from exc
 
-        # 5. SBOM schema
-        sbom_raw = zf.read("sbom.json")
-        try:
-            sbom: dict[str, Any] = json.loads(sbom_raw)
-        except json.JSONDecodeError as exc:
-            raise ValueError(f"sbom.json is not valid JSON: {exc}") from exc
-
-        _validate_sbom(sbom)
-
+    _validate_sbom(sbom)
     return manifest
 
 
 def install_ofpkg(path: Path, prefix: Path) -> None:
     """Install a verified ``.ofpkg`` into *prefix*.
 
-    Calls :func:`verify_ofpkg` before writing any files.  All files from
-    ``files.tar.gz`` are extracted relative to *prefix*.
+    Verifies the open archive before extracting ``files.tar.gz`` into *prefix*.
 
     Parameters
     ----------
@@ -120,18 +101,16 @@ def install_ofpkg(path: Path, prefix: Path) -> None:
     ValueError:
         If verification fails.
     """
-    verify_ofpkg(path)
-    prefix.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        raise ValueError(f"package not found: {path}")
 
     with zipfile.ZipFile(path, "r") as zf:
+        _verify_ofpkg_archive(zf)
+        prefix.mkdir(parents=True, exist_ok=True)
         # Stream the inner tar.gz to avoid loading large archives into memory
         with zf.open("files.tar.gz") as tar_gz:
             with tarfile.open(fileobj=tar_gz, mode="r:gz") as tar:
-                # Python 3.12+ supports filter="data"; older versions need manual validation
-                if sys.version_info >= (3, 12):
-                    tar.extractall(path=str(prefix), filter="data")  # noqa: S202
-                else:
-                    _safe_extractall(tar, prefix)
+                tar.extractall(path=str(prefix), filter="data")
 
 
 # ---------------------------------------------------------------------------
@@ -139,17 +118,47 @@ def install_ofpkg(path: Path, prefix: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
+def verify_ofpkg_checksums(zf: zipfile.ZipFile) -> None:
+    """Verify the required ZIP members before using any package content."""
+    members = zf.namelist()
+    for name in REQUIRED_MEMBERS:
+        count = members.count(name)
+        if count != 1:
+            problem = "missing" if count == 0 else "duplicate"
+            raise ValueError(f".ofpkg {problem} required member: {name!r}")
+
+    expected = _parse_checksums(zf.read("checksums.sha256").decode())
+    for name in REQUIRED_MEMBERS:
+        if name != "checksums.sha256" and name not in expected:
+            raise ValueError(f"checksums.sha256 missing checksum for {name!r}")
+
+    for filename, expected_hex in expected.items():
+        if filename not in members:
+            raise ValueError(f"checksums.sha256 references missing member: {filename!r}")
+        digest = hashlib.sha256()
+        with zf.open(filename) as member:
+            for chunk in iter(lambda: member.read(1024 * 1024), b""):
+                digest.update(chunk)
+        actual_hex = digest.hexdigest()
+        if actual_hex != expected_hex:
+            raise ValueError(
+                f"checksum mismatch for {filename!r}: expected {expected_hex}, got {actual_hex}"
+            )
+
+
 def _parse_checksums(raw: str) -> dict[str, str]:
     """Parse a ``checksums.sha256`` file into ``{filename: sha256_hex}``."""
     result: dict[str, str] = {}
     for line in raw.splitlines():
         line = line.strip()
-        if not line:
+        if not line or line.startswith("#"):
             continue
         parts = line.split(None, 1)
         if len(parts) != 2:  # noqa: PLR2004
             raise ValueError(f"malformed checksums.sha256 line: {line!r}")
         hex_digest, filename = parts
+        if filename in result:
+            raise ValueError(f"checksums.sha256 has duplicate checksum for {filename!r}")
         result[filename] = hex_digest
     return result
 
@@ -189,21 +198,3 @@ def _validate_sbom(sbom: dict[str, Any]) -> None:
         for req_field in ("type", "name", "version"):
             if req_field not in comp:
                 raise ValueError(f"sbom.json: component {i} missing required field: {req_field!r}")
-
-
-def _safe_extractall(tar: tarfile.TarFile, prefix: Path) -> None:
-    """Extract tar members safely (Python <3.12 fallback).
-
-    Validates each member path to prevent directory traversal.
-    """
-    prefix = prefix.resolve()
-    for member in tar.getmembers():
-        # Resolve target path
-        target_path = (prefix / member.name).resolve()
-        # Ensure target is within prefix
-        try:
-            target_path.relative_to(prefix)
-        except ValueError:
-            raise ValueError(f"path traversal attempt in archive: {member.name!r}")
-        # Extract single member
-        tar.extract(member, path=str(prefix))

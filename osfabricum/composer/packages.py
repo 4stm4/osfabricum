@@ -31,6 +31,7 @@ from sqlalchemy import select
 
 from osfabricum.db.models import Artifact
 from osfabricum.db.session import sync_session
+from osfabricum.packaging.installer import verify_ofpkg_checksums
 from osfabricum.store.layout import blob_path
 
 # Relative path where installed-package metadata is written inside the rootfs
@@ -43,52 +44,19 @@ def _install_ofpkg_bytes(data: bytes, stage_dir: Path) -> dict[str, Any]:
     Verifies checksums before extracting any file.
     Returns the parsed manifest dict.
     """
-    stage_dir.mkdir(parents=True, exist_ok=True)
-
     with zipfile.ZipFile(io.BytesIO(data), "r") as zf:
-        names = zf.namelist()
-        if "manifest.json" not in names:
-            raise ValueError("ofpkg is missing manifest.json")
-        if "files.tar.gz" not in names:
-            raise ValueError("ofpkg is missing files.tar.gz")
-        if "checksums.sha256" not in names:
-            raise ValueError("ofpkg is missing checksums.sha256")
-
+        verify_ofpkg_checksums(zf)
         manifest: dict[str, Any] = json.loads(zf.read("manifest.json").decode("utf-8"))
-
-        # Verify checksums
-        import hashlib  # noqa: PLC0415
-
-        checksums_text = zf.read("checksums.sha256").decode("utf-8")
-        checksum_map: dict[str, str] = {}
-        for line in checksums_text.splitlines():
-            line = line.strip()
-            if line and not line.startswith("#"):
-                digest, _, member = line.partition("  ")
-                checksum_map[member.strip()] = digest.strip()
-
-        for member_name, expected_sha256 in checksum_map.items():
-            if member_name not in names:
-                raise ValueError(f"ofpkg checksum references missing member: {member_name!r}")
-            actual = hashlib.sha256(zf.read(member_name)).hexdigest()
-            if actual != expected_sha256:
-                raise ValueError(
-                    f"ofpkg checksum mismatch for {member_name!r}: "
-                    f"expected {expected_sha256}, got {actual}"
-                )
-
-        # Extract files
-        files_tar_bytes = zf.read("files.tar.gz")
-
-    with tarfile.open(fileobj=io.BytesIO(files_tar_bytes), mode="r:gz") as tar:
-        _extractall_no_symlink_follow(tar, stage_dir)
+        stage_dir.mkdir(parents=True, exist_ok=True)
+        with zf.open("files.tar.gz") as compressed:
+            with tarfile.open(fileobj=compressed, mode="r:gz") as tar:
+                tar.extractall(path=str(stage_dir), filter=_package_filter)
 
     return manifest
 
 
-def _extractall_no_symlink_follow(tar: tarfile.TarFile, stage_dir: Path) -> None:
-    """Extract *tar* into *stage_dir*, removing pre-existing symlinks at paths
-    where regular files are about to land.
+def _package_filter(member: tarfile.TarInfo, dest_path: str) -> tarfile.TarInfo | None:
+    """Apply the data filter, replacing a staged link with a regular file.
 
     Python's tarfile (and the underlying open() call) follows symlinks when
     writing extracted file content.  If a previous package left a symlink at
@@ -98,13 +66,17 @@ def _extractall_no_symlink_follow(tar: tarfile.TarFile, stage_dir: Path) -> None
     ``usr/bin/resize → ../../bin/busybox`` and xterm ships ``usr/bin/resize``
     as a regular file, causing the real busybox binary to be overwritten.
     """
-    members = tar.getmembers()
-    for member in members:
-        if member.isreg():
-            dest = stage_dir / member.name
-            if dest.is_symlink():
-                dest.unlink()
-    tar.extractall(path=str(stage_dir), filter="data")
+    if member.isreg():
+        root = Path(dest_path).resolve()
+        name = Path(member.name)
+        dest = root / name
+        if name.is_absolute() or ".." in name.parts:
+            raise tarfile.OutsideDestinationError(member, str(dest))
+        if not dest.parent.resolve().is_relative_to(root):
+            raise tarfile.OutsideDestinationError(member, str(dest))
+        if dest.is_symlink():
+            dest.unlink()
+    return tarfile.data_filter(member, dest_path)
 
 
 def _install_destdir_tarball(data: bytes, stage_dir: Path) -> None:
@@ -120,21 +92,23 @@ def _install_destdir_tarball(data: bytes, stage_dir: Path) -> None:
                 continue
             if not member.name:
                 continue
-            if member.isreg():
-                dest = stage_dir / member.name
-                if dest.is_symlink():
-                    dest.unlink()
-            tar.extract(member, path=str(stage_dir), filter="data")
+            tar.extract(member, path=str(stage_dir), filter=_package_filter)
 
 
 def _write_pkg_record(stage_dir: Path, manifest: dict[str, Any]) -> None:
     """Write an installed-package record to /var/lib/osfabricum/installed/."""
-    pkg_db = stage_dir / _PKG_DB_DIR
-    pkg_db.mkdir(parents=True, exist_ok=True)
     name = manifest.get("name", "unknown")
     version = manifest.get("version", "0.0.0")
     arch = manifest.get("arch", "noarch")
-    record_path = pkg_db / f"{name}-{version}-{arch}.json"
+    filename = f"{name}-{version}-{arch}.json"
+    if Path(filename).name != filename:
+        raise ValueError("Invalid installed package record name")
+    root = stage_dir.resolve()
+    pkg_db = (root / _PKG_DB_DIR).resolve()
+    record_path = pkg_db / filename
+    if not record_path.resolve().is_relative_to(root):
+        raise ValueError("Installed package record is outside the staging directory")
+    pkg_db.mkdir(parents=True, exist_ok=True)
     record_path.write_text(
         json.dumps(manifest, indent=2, sort_keys=True),
         encoding="utf-8",
