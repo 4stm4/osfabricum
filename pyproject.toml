@@ -25,7 +25,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-postgres = ["asyncpg>=0.29"]
+postgres = ["asyncpg>=0.29", "psycopg2-binary>=2.9"]
 dev = [
     "ruff>=0.5",
     "mypy>=1.10",

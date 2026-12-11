@@ -24,6 +24,8 @@ def sync_session(database_url: str | None = None) -> Generator[Session]:
         database_url = settings.database.url
     engine = make_sync_engine(database_url)
     factory = make_session_factory(engine)
-    with factory() as session:
-        yield session
-    engine.dispose()
+    try:
+        with factory() as session:
+            yield session
+    finally:
+        engine.dispose()

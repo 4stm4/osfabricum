@@ -412,6 +412,16 @@ class JobBackend:
     # Observability
     # ------------------------------------------------------------------
 
+    def check_ready(self) -> None:
+        """Verify that the queue can query its schema."""
+        self._run(self._async_check_ready())
+
+    async def _async_check_ready(self) -> None:
+        from pyjobkit.backends.sql.schema import JobTasks
+
+        async with self._sql_backend.sessionmaker() as session:
+            await session.execute(select(JobTasks).limit(0))
+
     def queue_depth(self) -> dict[str, int]:
         """Return ``{kind: count}`` for all QUEUED jobs."""
         return cast("dict[str, int]", self._run(self._async_queue_depth()))

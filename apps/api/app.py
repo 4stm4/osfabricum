@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import inspect, select
 
 from apps.api.routes.appcatalog_api import router as appcatalog_router
 from apps.api.routes.desktopint_api import router as desktopint_router
@@ -57,6 +58,9 @@ from apps.api.routes.plan_api import router as plan_router
 from apps.api.routes.profiles_api import router as profiles_router
 from apps.api.routes.workers_api import router as workers_router
 from osfabricum import __version__
+from osfabricum.db.base import Base
+from osfabricum.db.models import Build
+from osfabricum.db.session import sync_session
 from osfabricum.queue.backend import JobBackend
 from osfabricum.security.auth import TokenAuthMiddleware
 from osfabricum.settings import Settings, load_settings
@@ -173,25 +177,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/readyz")
     def readyz(response: Response) -> dict[str, object]:
-        """Readiness probe: verify DB connectivity and queue-table access.
+        """Readiness probe: verify application schema and queue-table access.
 
         Returns 200 when both checks succeed, 503 otherwise.
         """
         checks: dict[str, str] = {}
 
         try:
-            from sqlalchemy import text
-
-            from osfabricum.db.session import sync_session
-
             with sync_session(settings.database.url) as session:
-                session.execute(text("SELECT 1"))
+                tables = set(inspect(session.connection()).get_table_names())
+                if set(Base.metadata.tables) - tables:
+                    raise RuntimeError("application schema is incomplete")
+                session.execute(select(Build).limit(0))
             checks["db"] = "ok"
         except Exception:  # noqa: BLE001
             checks["db"] = "error"
 
         try:
-            JobBackend(settings.database.url).status_counts()
+            JobBackend(settings.database.url).check_ready()
             checks["queue"] = "ok"
         except Exception:  # noqa: BLE001
             checks["queue"] = "error"
