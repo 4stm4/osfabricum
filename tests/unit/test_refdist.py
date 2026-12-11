@@ -6,6 +6,7 @@ import pytest
 
 from osfabricum.db.models import Base
 from osfabricum.db.seed_data import (
+    TINYWIFI_PACKAGES,
     seed_architectures_from_yaml,
     seed_boards_from_yaml,
     seed_distribution_classes,
@@ -164,7 +165,7 @@ def test_seed_distributions_idempotent(session):
 def test_seed_tinywifi_reference_returns_counts(session):
     seed_distribution_classes(session)
     counts = seed_tinywifi_reference(session)
-    assert counts["packages"] >= 7
+    assert counts["packages"] == len(TINYWIFI_PACKAGES)
     assert counts["groups"] >= 3
     assert counts["profiles"] >= 1
 
