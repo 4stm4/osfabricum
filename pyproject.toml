@@ -7,7 +7,7 @@ name = "osfabricum"
 version = "0.1.0"
 description = "Build system for Linux-based operating systems, firmware, and bootable images"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
 authors = [{ name = "4STM4" }]
@@ -20,7 +20,7 @@ dependencies = [
     "typer>=0.12",
     "aiosqlite>=0.20",
     "pyyaml>=6.0",
-    "pyjobkit>=1.0",
+    "pyjobkit==1.0.1",
     "python-multipart>=0.0.9",
 ]
 

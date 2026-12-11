@@ -3,7 +3,7 @@
 > A data-driven build factory for Linux-based operating systems, firmware, and bootable images.
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
-![Python](https://img.shields.io/badge/python-%E2%89%A53.12-blue.svg)
+![Python](https://img.shields.io/badge/python-%E2%89%A53.13-blue.svg)
 
 OSFabricum builds many **classes** of operating system — embedded, router,
 server, desktop, kiosk, appliance, mobile/handheld, recovery, firmware,
@@ -72,7 +72,7 @@ is a thin client over the public `/v1` write API.
 
 ## Quick start
 
-Requires Python ≥ 3.12.
+Requires Python ≥ 3.13.
 
 ```bash
 # install (editable, with dev extras)
