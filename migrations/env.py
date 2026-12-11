@@ -5,7 +5,7 @@ The DB URL is resolved from (in order):
 2. ``OSFABRICUM_CONFIG`` file or default config path
 3. Built-in default (SQLite dev file)
 
-Async driver suffixes are stripped so Alembic can use a sync engine.
+Async database URLs are converted to their synchronous equivalents.
 """
 
 from __future__ import annotations

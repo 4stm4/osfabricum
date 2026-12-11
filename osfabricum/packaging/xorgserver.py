@@ -78,6 +78,7 @@ _BUILD_DEPS = [
     "autoconf", "automake", "libtool",
     # font support — fontutil.pc is in xfonts-utils
     "libfreetype-dev", "libfontconfig-dev", "xfonts-utils",
+    "xserver-xorg-input-libinput", "x11-xserver-utils", "xfonts-base", "fonts-dejavu-core",
 ]
 
 # Minimal /etc/X11/xorg.conf using the modesetting (KMS) driver
@@ -163,10 +164,10 @@ xsetroot -solid '#1a1a2e' &
 exec openbox-session
 """
 
-# /etc/init.d/S99desktop — starts X on tty1 at boot
+# /etc/init.d/S99desktop — starts X on a VT separate from the login console
 _S99_DESKTOP = """\
 #!/bin/sh
-# /etc/init.d/S99desktop — Start X desktop session on tty1
+# /etc/init.d/S99desktop — Start X desktop session on tty7
 
 case "$1" in
 start)
@@ -181,7 +182,7 @@ start)
             XOPTS="-config /etc/X11/xorg.conf.d/20-fbdev.conf"
         fi
         # Use xinit directly: startx is a generated wrapper that may be empty on some builds
-        xinit /root/.xinitrc -- :0 vt1 -nolisten tcp $XOPTS &
+        xinit /root/.xinitrc -- :0 vt7 -nolisten tcp $XOPTS &
         echo "Desktop started on :0"
     fi
     ;;
@@ -205,7 +206,7 @@ class XorgBuildResult:
 
 
 def _store_key(arch: str) -> str:
-    return f"packages/xorg-server/{XORG_SERVER_VERSION}-v5/{arch}/xorg-server.ofpkg"
+    return f"packages/xorg-server/{XORG_SERVER_VERSION}-v6/{arch}/xorg-server.ofpkg"
 
 
 def _run(cmd: list[str], *, cwd: Path, logs: list[str],
@@ -261,6 +262,18 @@ def _bundle_shared_libs(binary: Path, destdir: Path, logs: list[str],
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dst)
                 copied.add(str(src))
+
+
+def _copy_desktop_runtime(destdir: Path, logs: list[str]) -> None:
+    """Install the input driver, fonts, and utilities used by the X session."""
+    for relative in ("usr/lib/xorg/modules/input/libinput_drv.so", "usr/bin/xsetroot"):
+        source = Path("/") / relative
+        target = destdir / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+        _bundle_shared_libs(source, destdir, logs)
+    for relative in ("etc/fonts", "usr/share/fonts/X11/misc", "usr/share/fonts/truetype/dejavu"):
+        shutil.copytree(Path("/") / relative, destdir / relative, dirs_exist_ok=True)
 
 
 def _copy_xkb_data(destdir: Path, logs: list[str]) -> None:
@@ -462,6 +475,7 @@ def build_xorgserver(
         # ---- Copy XKB data and xkbcomp ----
         _copy_xkb_data(destdir, logs)
         _copy_xkbcomp(destdir, logs)
+        _copy_desktop_runtime(destdir, logs)
 
         # ---- Write config + init files ----
         x11_conf_dir = destdir / "etc" / "X11"

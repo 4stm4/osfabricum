@@ -30,7 +30,7 @@ def upgrade() -> None:
         seed_toolchains_from_yaml(session)
         seed_kernels_from_yaml(session)
         seed_distributions_from_yaml(session)
-        seed_tinywifi_reference(session)
+        seed_tinywifi_reference(session, include_runtime_settings=False)
         session.commit()
 
 

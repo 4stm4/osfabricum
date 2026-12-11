@@ -11,7 +11,7 @@ from osfabricum.db.session import sync_session
 
 lockfile_app = typer.Typer(help="Lockfile generation and diffing", no_args_is_help=True)
 
-_DB = typer.Option(None, "--db-url", envvar="OSFABRICUM_DB_URL")
+_DB = typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
 
 
 @lockfile_app.command("generate")

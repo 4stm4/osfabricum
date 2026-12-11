@@ -15,10 +15,18 @@ from pathlib import Path
 import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
+from sqlalchemy.orm import Session
 
-from osfabricum.db.models import Base
+from osfabricum.db.engine import _sync_url
+from osfabricum.db.models import Artifact, Base, Package, PackageVersion
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_postgres_migrations_use_the_installed_sync_driver() -> None:
+    address = "user:example+asyncpg@host/database"
+    assert _sync_url(f"postgresql+asyncpg://{address}") == f"postgresql+psycopg2://{address}"
+    assert _sync_url(f"postgresql://{address}") == f"postgresql+psycopg2://{address}"
 
 
 def _cfg(db_url: str) -> Config:
@@ -54,8 +62,10 @@ def test_upgrade_head_matches_models_and_seeds(tmp_path: Path, monkeypatch) -> N
         with engine.connect() as conn:
             classes = conn.execute(sa.text("SELECT count(*) FROM distribution_classes")).scalar()
             schemes = conn.execute(sa.text("SELECT count(*) FROM boot_schemes")).scalar()
+            configs = conn.scalar(sa.text("SELECT count(*) FROM distribution_config_values"))
         assert classes == 11
         assert schemes == 8
+        assert configs
     finally:
         engine.dispose()
 
@@ -83,5 +93,49 @@ def test_upgrade_then_downgrade_roundtrip(tmp_path: Path, monkeypatch) -> None: 
         tables = set(sa.inspect(engine).get_table_names())
         assert "distribution_classes" in tables
         assert "profile_versions" in tables
+    finally:
+        engine.dispose()
+
+
+def test_tinydesk_https_upgrade_rebuilds_only_default_legacy_dillo(
+    tmp_path: Path, monkeypatch,
+) -> None:  # type: ignore[no-untyped-def]
+    db_url = f"sqlite:///{tmp_path / 'dillo.db'}"
+    monkeypatch.setenv("OSFABRICUM_DB_URL", db_url)
+    cfg = _cfg(db_url)
+    command.upgrade(cfg, "0054")
+
+    engine = sa.create_engine(db_url)
+    try:
+        with Session(engine) as session:
+            default = session.scalars(
+                sa.select(PackageVersion)
+                .join(Package)
+                .where(Package.name == "dillo", PackageVersion.version == "latest")
+            ).one()
+            legacy = Artifact(
+                kind="package", name="dillo", version="3.0.5-7.1",
+                store_key="packages/dillo/3.0.5-7.1/aarch64/dillo-3.0.5-7.1-aarch64.ofpkg",
+                blob_sha256="a" * 64,
+            )
+            session.add(legacy)
+            session.flush()
+            default.artifact_id = legacy.id
+            pinned = PackageVersion(
+                package_id=default.package_id, arch_id=default.arch_id,
+                version="3.0.5-7.1", artifact_id=legacy.id,
+            )
+            session.add(pinned)
+            session.flush()
+            default_id, pinned_id, legacy_id = default.id, pinned.id, legacy.id
+            session.commit()
+
+        command.upgrade(cfg, "0055")
+        with Session(engine) as session:
+            default = session.get(PackageVersion, default_id)
+            pinned = session.get(PackageVersion, pinned_id)
+            assert default is not None and default.artifact_id is None
+            assert pinned is not None and pinned.artifact_id == legacy_id
+            assert session.get(Artifact, legacy_id) is not None
     finally:
         engine.dispose()

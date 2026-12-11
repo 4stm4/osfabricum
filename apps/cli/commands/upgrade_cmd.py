@@ -11,7 +11,7 @@ from osfabricum.db.session import sync_session
 
 upgrade_app = typer.Typer(help="OS upgrade requests and results", no_args_is_help=True)
 
-_DB = typer.Option(None, "--db-url", envvar="OSFABRICUM_DB_URL")
+_DB = typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
 
 
 @upgrade_app.command("request")

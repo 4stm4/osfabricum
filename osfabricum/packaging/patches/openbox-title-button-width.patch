@@ -1,0 +1,136 @@
+--- a/obrender/theme.h
++++ b/obrender/theme.h
+@@ -59,6 +59,7 @@
+     gint label_height;
+     gint title_height;
+     gint button_size;
++    gint button_width;
+     gint grip_width;
+     gint menu_title_label_height;
+     gint menu_title_height;
+--- a/obrender/theme.c
++++ b/obrender/theme.c
+@@ -940,6 +940,8 @@
+     theme->a_menu_bullet_selected->texture[0].data.mask.color =
+         theme->menu_bullet_selected_color;
+ 
++    READ_INT("window.button.width", theme->button_width, 1, 128, 0);
++
+     g_free(path);
+     XrmDestroyDatabase(db);
+ 
+@@ -983,6 +985,7 @@
+             theme->paddingy * 2;
+     }
+     theme->button_size = theme->label_height - 2;
++    theme->button_width = MAX(theme->button_width, theme->button_size);
+     theme->grip_width = 25;
+ 
+     RrAppearanceFree(fbs.focused_disabled);
+--- a/openbox/frame.c
++++ b/openbox/frame.c
+@@ -201,13 +201,13 @@
+ {
+     /* set colors/appearance/sizes for stuff that doesn't change */
+     XResizeWindow(obt_display, self->max,
+-                  ob_rr_theme->button_size, ob_rr_theme->button_size);
++                  ob_rr_theme->button_width, ob_rr_theme->button_size);
+     XResizeWindow(obt_display, self->iconify,
+-                  ob_rr_theme->button_size, ob_rr_theme->button_size);
++                  ob_rr_theme->button_width, ob_rr_theme->button_size);
+     XResizeWindow(obt_display, self->icon,
+                   ob_rr_theme->button_size + 2, ob_rr_theme->button_size + 2);
+     XResizeWindow(obt_display, self->close,
+-                  ob_rr_theme->button_size, ob_rr_theme->button_size);
++                  ob_rr_theme->button_width, ob_rr_theme->button_size);
+     XResizeWindow(obt_display, self->desk,
+                   ob_rr_theme->button_size, ob_rr_theme->button_size);
+     XResizeWindow(obt_display, self->shade,
+@@ -1183,6 +1183,7 @@
+     gint i;
+ 
+     const gint bwidth = ob_rr_theme->button_size + ob_rr_theme->paddingx + 1;
++    const gint controls = ob_rr_theme->button_width + ob_rr_theme->paddingx + 1;
+     /* position of the leftmost button */
+     const gint left = ob_rr_theme->paddingx + 1;
+     /* position of the rightmost button */
+@@ -1234,13 +1235,13 @@
+                 place_button(self, lc, bwidth, left, i, &x, &self->shade_on, &self->shade_x);
+             } else if (*lc == 'I') {
+                 if (firstcon) *firstcon = OB_FRAME_CONTEXT_ICONIFY;
+-                place_button(self, lc, bwidth, left, i, &x, &self->iconify_on, &self->iconify_x);
++                place_button(self, lc, controls, left, i, &x, &self->iconify_on, &self->iconify_x);
+             } else if (*lc == 'M') {
+                 if (firstcon) *firstcon = OB_FRAME_CONTEXT_MAXIMIZE;
+-                place_button(self, lc, bwidth, left, i, &x, &self->max_on, &self->max_x);
++                place_button(self, lc, controls, left, i, &x, &self->max_on, &self->max_x);
+             } else if (*lc == 'C') {
+                 if (firstcon) *firstcon = OB_FRAME_CONTEXT_CLOSE;
+-                place_button(self, lc, bwidth, left, i, &x, &self->close_on, &self->close_x);
++                place_button(self, lc, controls, left, i, &x, &self->close_on, &self->close_x);
+             } else
+                 continue; /* don't set firstcon */
+             firstcon = NULL;
+@@ -1390,6 +1391,18 @@
+     return OB_FRAME_CONTEXT_NONE;
+ }
+ 
++static gint title_button_width(ObFrameContext context)
++{
++    switch (context) {
++    case OB_FRAME_CONTEXT_ICONIFY:
++    case OB_FRAME_CONTEXT_MAXIMIZE:
++    case OB_FRAME_CONTEXT_CLOSE:
++        return ob_rr_theme->button_width;
++    default:
++        return ob_rr_theme->button_size;
++    }
++}
++
+ ObFrameContext frame_context(ObClient *client, Window win, gint x, gint y)
+ {
+     ObFrame *self;
+@@ -1452,14 +1465,14 @@
+             ob_rr_theme->button_size)
+         {
+             if (fx < (self->bwidth + ob_rr_theme->paddingx + 1 +
+-                      ob_rr_theme->button_size))
++                      title_button_width(self->leftmost)))
+             {
+                 if (self->leftmost != OB_FRAME_CONTEXT_NONE)
+                     return self->leftmost;
+             }
+             else if (fx >= (self->area.width -
+                             (self->bwidth + ob_rr_theme->paddingx + 1 +
+-                             ob_rr_theme->button_size)))
++                             title_button_width(self->rightmost))))
+             {
+                 if (self->rightmost != OB_FRAME_CONTEXT_NONE)
+                     return self->rightmost;
+--- a/openbox/framerender.c
++++ b/openbox/framerender.c
+@@ -381,14 +381,14 @@
+ static void framerender_max(ObFrame *self, RrAppearance *a)
+ {
+     if (!self->max_on) return;
+-    RrPaint(a, self->max, ob_rr_theme->button_size, ob_rr_theme->button_size);
++    RrPaint(a, self->max, ob_rr_theme->button_width, ob_rr_theme->button_size);
+ }
+ 
+ static void framerender_iconify(ObFrame *self, RrAppearance *a)
+ {
+     if (!self->iconify_on) return;
+     RrPaint(a, self->iconify,
+-            ob_rr_theme->button_size, ob_rr_theme->button_size);
++            ob_rr_theme->button_width, ob_rr_theme->button_size);
+ }
+ 
+ static void framerender_desk(ObFrame *self, RrAppearance *a)
+@@ -408,5 +408,5 @@
+ {
+     if (!self->close_on) return;
+     RrPaint(a, self->close,
+-            ob_rr_theme->button_size, ob_rr_theme->button_size);
+-}
++            ob_rr_theme->button_width, ob_rr_theme->button_size);
++}

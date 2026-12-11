@@ -35,7 +35,9 @@ from osfabricum.store.ingest import ingest_blob
 from osfabricum.packaging.registry import register
 
 OPENBOX_VERSION = "3.6.1"
-OPENBOX_URL = f"http://openbox.org/dist/openbox/openbox-{OPENBOX_VERSION}.tar.gz"
+OPENBOX_URL = f"https://openbox.org/dist/openbox/openbox-{OPENBOX_VERSION}.tar.gz"
+_OPENBOX_SHA256 = "8b4ac0760018c77c0044fab06a4f0c510ba87eae934d9983b10878483bde7ef7"
+_TITLE_BUTTON_PATCH = Path(__file__).with_name("patches") / "openbox-title-button-width.patch"
 
 _BUILD_DEPS = [
     "libx11-dev", "libxft-dev", "libxrender-dev", "libxrandr-dev",
@@ -43,7 +45,7 @@ _BUILD_DEPS = [
     "libxml2-dev", "libglib2.0-dev", "libpango1.0-dev",
     "libcairo2-dev", "libstartup-notification0-dev",
     "autoconf", "automake", "libtool", "intltool",
-    "pkg-config", "gettext",
+    "pkg-config", "gettext", "patch",
 ]
 
 # Minimal Openbox config — clean dark theme, right-click launches xterm
@@ -119,7 +121,7 @@ class OpenboxBuildResult:
 
 
 def _store_key(arch: str) -> str:
-    return f"packages/openbox/{OPENBOX_VERSION}/{arch}/openbox.ofpkg"
+    return f"packages/openbox/{OPENBOX_VERSION}-v3/{arch}/openbox.ofpkg"
 
 
 def _run(cmd: list[str], *, cwd: Path, logs: list[str], extra_env: dict[str, str] | None = None) -> None:
@@ -151,13 +153,21 @@ def _install_build_deps(logs: list[str]) -> None:
 
 
 def _bundle_shared_libs(binary: Path, destdir: Path, logs: list[str]) -> None:
-    proc = subprocess.run(["ldd", str(binary)], capture_output=True, text=True)
+    proc = subprocess.run(
+        ["ldd", str(binary)],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={**os.environ, "LD_LIBRARY_PATH": str(destdir / "usr" / "lib")},
+    )
     copied: set[str] = set()
     for line in proc.stdout.splitlines():
+        if "=> not found" in line:
+            raise RuntimeError(f"{binary.name}: {line.strip()}")
         m = re.search(r"=>\s+(/[^\s]+\.so[^\s]*)", line)
         if m:
             src = Path(m.group(1))
-            if src.exists() and str(src) not in copied:
+            if src.exists() and not src.is_relative_to(destdir) and str(src) not in copied:
                 rel = src.relative_to("/")
                 dst = destdir / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
@@ -265,6 +275,8 @@ def build_openbox(
             tarball = resp.read()
     except Exception as exc:
         return OpenboxBuildResult(success=False, error=f"download failed: {exc}", logs=logs)
+    if hashlib.sha256(tarball).hexdigest() != _OPENBOX_SHA256:
+        return OpenboxBuildResult(False, error="Openbox source checksum mismatch", logs=logs)
 
     logs.append(f"[openbox] downloaded {len(tarball)} bytes")
     tmp = tempfile.mkdtemp(prefix="osfab-openbox-")
@@ -274,6 +286,7 @@ def build_openbox(
         entries = [e for e in Path(tmp).iterdir() if e.is_dir()]
         src_dir = entries[0] if entries else Path(tmp)
         logs.append(f"[openbox] extracted to {src_dir}")
+        _run(["patch", "--batch", "-p1", "-i", str(_TITLE_BUTTON_PATCH)], cwd=src_dir, logs=logs)
 
         destdir = Path(tmp) / "destdir"
         destdir.mkdir()
@@ -299,7 +312,7 @@ def build_openbox(
         logs.append(f"[openbox] installed to {destdir}")
 
         # Bundle shared lib dependencies for each binary
-        for bin_name in ("openbox", "obxprop", "openbox-session"):
+        for bin_name in ("openbox", "obxprop"):
             binpath = destdir / "usr" / "bin" / bin_name
             if binpath.exists():
                 _bundle_shared_libs(binpath, destdir, logs)
@@ -333,7 +346,7 @@ def build_openbox(
             media_type="application/zip",
             db_url=db_url,
             retention_class="permanent",
-            input_hash=hashlib.sha256(tarball).hexdigest(),
+            input_hash=hashlib.sha256(tarball + _TITLE_BUTTON_PATCH.read_bytes()).hexdigest(),
         )
         logs.append(f"[openbox] artifact ingested: {artifact.id}")
         return OpenboxBuildResult(success=True, artifact_id=artifact.id, logs=logs)

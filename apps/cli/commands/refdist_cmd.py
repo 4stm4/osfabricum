@@ -11,7 +11,7 @@ from osfabricum.refdist import service as svc
 
 refdist_app = typer.Typer(help="Reference distribution catalog queries", no_args_is_help=True)
 
-_DB = typer.Option(None, "--db-url", envvar="OSFABRICUM_DB_URL")
+_DB = typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
 
 
 @refdist_app.command("list")

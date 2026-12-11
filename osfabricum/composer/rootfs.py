@@ -28,6 +28,12 @@ from sqlalchemy import select
 
 from osfabricum.composer.packages import install_packages_into_rootfs
 from osfabricum.composer.services import install_services_into_rootfs
+from osfabricum.composer.tinydesk import (
+    configure_application_menu,
+    configure_openbox,
+    configure_panel,
+)
+from osfabricum.composer.tinydesk_modules import install_device_modules
 from osfabricum.config.distro_config import apply_distro_configs, get_config_values
 from osfabricum.config.overlay import apply_overlay
 from osfabricum.db.models import Artifact
@@ -74,6 +80,7 @@ class RootfsComposeSpec:
     init_system: str = "busybox"
     distribution_id: str | None = None
     disabled_services: list[str] = field(default_factory=list)
+    kernel_modules_artifact_id: str | None = None
 
     def store_key(self) -> str:
         return f"rootfs/{self.distribution}/{self.profile}/{self.board}/composed.tar.gz"
@@ -170,6 +177,19 @@ def compose_rootfs(
             for pkg in installed_pkgs:
                 logs.append(f"[compose]   + {pkg}")
 
+        if spec.distribution == "tinydesk":
+            configure_application_menu(stage_dir)
+            configure_openbox(stage_dir)
+            configure_panel(stage_dir)
+            if spec.kernel_modules_artifact_id:
+                with sync_session(db_url) as session:
+                    modules = session.get(Artifact, spec.kernel_modules_artifact_id)
+                    if modules is None:
+                        raise ValueError("TinyDesk kernel modules artifact is missing")
+                    archive_path = blob_path(store_root, modules.blob_sha256)
+                count = install_device_modules(archive_path, stage_dir)
+                logs.append(f"[compose] installed {count} matching TinyDesk kernel modules")
+
         # 3. Apply overlays
         overlay_count = 0
         for ov_id in spec.overlay_artifact_ids:
@@ -234,7 +254,10 @@ def compose_rootfs(
     env_spec = BuildEnvSpec(arch=spec.arch)
     env_hash = compute_env_hash(env_spec)
     config_hash = hashlib.sha256(
-        (spec.base_artifact_id + "".join(sorted(spec.package_artifact_ids))).encode()
+        (
+            spec.base_artifact_id + "".join(sorted(spec.package_artifact_ids))
+            + (spec.kernel_modules_artifact_id or "")
+        ).encode()
     ).hexdigest()
     manifest = InputManifest(
         step_kind="rootfs.compose",

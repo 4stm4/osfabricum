@@ -12,7 +12,7 @@ from osfabricum.db.session import sync_session
 
 importers_app = typer.Typer(help="Import foreign OS configs into OSFabricum", no_args_is_help=True)
 
-_DB = typer.Option(None, "--db-url", envvar="OSFABRICUM_DB_URL")
+_DB = typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
 
 
 @importers_app.command("run")

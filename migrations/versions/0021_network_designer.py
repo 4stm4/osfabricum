@@ -1,6 +1,6 @@
 """M45 — Network Designer.
 
-Creates: network_interface_kinds, network_profiles, net_interfaces,
+Extends network_profiles and creates network_interface_kinds, net_interfaces,
 net_dns_entries, net_routes, net_firewall_rules.
 Seeds 9 interface kinds.
 
@@ -20,14 +20,7 @@ branch_labels = None
 depends_on = None
 
 
-def upgrade() -> None:
-    bind = op.get_bind()
-    existing_tables = set(sa.inspect(bind).get_table_names())
-    fresh = "network_interface_kinds" not in existing_tables
-
-    if not fresh:
-        return
-
+def _create_network_schema(bind: sa.Connection) -> None:
     op.create_table(
         "network_interface_kinds",
         sa.Column("name", sa.String(32), primary_key=True),
@@ -35,28 +28,23 @@ def upgrade() -> None:
         sa.Column("display_order", sa.Integer, nullable=False, default=0),
     )
 
-    op.create_table(
-        "network_profiles",
-        sa.Column("id", sa.String(36), primary_key=True),
-        sa.Column("name", sa.String(64), nullable=False),
-        sa.Column(
-            "distribution_id",
-            sa.String(36),
-            sa.ForeignKey("distributions.id"),
-            nullable=True,
-        ),
-        sa.Column("hostname", sa.String(253), nullable=False, default="localhost"),
+    columns = [
+        sa.Column("hostname", sa.String(253), nullable=False, server_default="localhost"),
         sa.Column("rendered_networkd", sa.Text, nullable=True),
         sa.Column("rendered_resolv_conf", sa.Text, nullable=True),
         sa.Column("rendered_hosts", sa.Text, nullable=True),
         sa.Column("content_hash", sa.String(128), nullable=True),
         sa.Column("rendered_at", sa.DateTime, nullable=True),
-        sa.Column("created_at", sa.DateTime, nullable=False),
-        sa.Column("updated_at", sa.DateTime, nullable=False),
-        sa.UniqueConstraint(
-            "distribution_id", "name", name="uq_network_profiles_dist_name"
-        ),
-    )
+        sa.Column("created_at", sa.DateTime, nullable=False, server_default=sa.func.now()),
+        sa.Column("updated_at", sa.DateTime, nullable=False, server_default=sa.func.now()),
+    ]
+    existing = {column["name"] for column in sa.inspect(bind).get_columns("network_profiles")}
+    missing = [column for column in columns if column.name not in existing]
+    if missing:
+        recreate = "always" if bind.dialect.name == "sqlite" else "auto"
+        with op.batch_alter_table("network_profiles", recreate=recreate) as batch:
+            for column in missing:
+                batch.add_column(column)
     op.create_index(
         "ix_network_profiles_distribution_id",
         "network_profiles",
@@ -153,6 +141,12 @@ def upgrade() -> None:
         "ix_net_firewall_rules_profile_id", "net_firewall_rules", ["profile_id"]
     )
 
+
+def upgrade() -> None:
+    bind = op.get_bind()
+    if not sa.inspect(bind).has_table("network_interface_kinds"):
+        _create_network_schema(bind)
+
     # Seed interface kinds
     from osfabricum.db.seed_data import NETWORK_INTERFACE_KINDS  # noqa: PLC0415
 
@@ -184,10 +178,26 @@ def downgrade() -> None:
         "net_routes",
         "net_dns_entries",
         "net_interfaces",
-        "network_profiles",
         "network_interface_kinds",
     ):
-        try:
-            op.drop_table(tbl)
-        except Exception:
-            pass
+        op.drop_table(tbl, if_exists=True)
+
+    table = "network_profiles"
+    inspector = sa.inspect(op.get_bind())
+    columns = {column["name"] for column in inspector.get_columns(table)}
+    op.drop_index("ix_network_profiles_distribution_id", table_name=table, if_exists=True)
+    with op.batch_alter_table(table) as batch:
+        for name in (
+            "hostname",
+            "rendered_networkd",
+            "rendered_resolv_conf",
+            "rendered_hosts",
+            "content_hash",
+            "rendered_at",
+            "created_at",
+            "updated_at",
+        ):
+            if name in columns:
+                batch.drop_column(name)
+        if "metadata_json" not in columns:
+            batch.add_column(sa.Column("metadata_json", sa.JSON, nullable=True))

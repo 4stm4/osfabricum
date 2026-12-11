@@ -152,11 +152,13 @@ def make_os_release(
 ) -> bytes:
     """Generate ``/etc/os-release``."""
     name = distribution.upper()
-    pretty = pretty_name or f"{name} {version}"
+    distribution_id = distribution.lower()
+    default_pretty = "4stm4 TinyDesk" if distribution_id == "tinydesk" else f"{name} {version}"
+    pretty = pretty_name or default_pretty
     return (
         f'NAME="{name}"\n'
         f'VERSION="{version}"\n'
-        f"ID={distribution.lower()}\n"
+        f"ID={distribution_id}\n"
         f'PRETTY_NAME="{pretty}"\n'
         'HOME_URL="https://github.com/4stm4/osfabricum"\n'
     ).encode()

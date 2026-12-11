@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import tarfile
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
@@ -18,6 +19,8 @@ from osfabricum.composer.services import install_service_into_rootfs, install_se
 from osfabricum.db.engine import make_sync_engine
 from osfabricum.db.models import Artifact, Base
 from osfabricum.db.session import sync_session
+from osfabricum.packaging.openbox_pkg import _AUTOSTART, _MENU_XML, _RC_XML
+from osfabricum.packaging.xorgserver import _XINITRC
 from osfabricum.rootfs.builder import RootfsSpec, build_base_rootfs
 from osfabricum.store.ingest import ingest_blob
 from osfabricum.store.layout import blob_path
@@ -423,6 +426,94 @@ def test_compose_rootfs_package_present_in_tar(
     with tarfile.open(str(bp), mode="r:gz") as tar:
         names = tar.getnames()
     assert "usr/bin/nanodhcp" in names
+
+
+def test_compose_tinydesk_configures_openbox(
+    db_url: str, store_root: Path, base_rootfs_artifact: Artifact,
+) -> None:
+    menus = ("etc/xdg/openbox/menu.xml", "root/.config/openbox/menu.xml")
+    configs = ("etc/xdg/openbox/rc.xml", "root/.config/openbox/rc.xml")
+    startup = {"etc/xdg/openbox/autostart": _AUTOSTART, "root/.xinitrc": _XINITRC}
+    theme = "usr/share/themes/Clearlooks/openbox-3/themerc"
+    package = ingest_blob(
+        data=_make_ofpkg("desktop-test", "1", "aarch64", {
+            **dict.fromkeys(menus, _MENU_XML.encode()),
+            **dict.fromkeys(configs, _RC_XML.encode()),
+            **{path: script.encode() for path, script in startup.items()},
+            theme: b"padding.width: 3\npadding.height: 2\n",
+            "usr/bin/xcalc": b"calculator",
+            "usr/bin/xli": b"image viewer",
+            "usr/bin/nnn": b"file manager",
+            "usr/bin/dillo": b"web browser",
+        }),
+        store_root=store_root, store_key="packages/desktop-test", kind="package",
+        name="desktop-test", db_url=db_url,
+    )
+    spec = RootfsComposeSpec(
+        "tinydesk", "test", "rpi-zero-2w", "aarch64", base_rootfs_artifact.id, [package.id],
+    )
+    result = compose_rootfs(spec, store_root=store_root, db_url=db_url)
+    assert result.success, result.error
+    with sync_session(db_url) as session:
+        artifact = session.get(Artifact, result.artifact_id)
+        assert artifact is not None
+        digest = artifact.blob_sha256
+    with tarfile.open(blob_path(store_root, digest), mode="r:gz") as tar:
+        for path in startup:
+            stream = tar.extractfile(path)
+            assert stream is not None
+            script = stream.read()
+            assert b"xsetroot -solid '#183c2c'" in script
+            if path == "etc/xdg/openbox/autostart":
+                assert b"-onroot" in script and b"-at 20,20" in script
+                assert b"-gamma 2.2" in script
+                assert b"-background '#183c2c' -border '#183c2c'" in script
+                assert b"-zoom 13" in script
+                assert b"/usr/share/backgrounds/tinydesk/desktop-logo.png" in script
+        logo = tar.extractfile("usr/share/backgrounds/tinydesk/desktop-logo.png")
+        assert logo is not None
+        assert logo.read(26)[25] == 6  # PNG color type RGBA.
+        style = tar.extractfile(theme)
+        assert style is not None
+        assert style.read().splitlines() == [
+            b"padding.width: 3", b"padding.height: 2", b"", b"window.button.width: 28",
+        ]
+        for path in menus:
+            stream = tar.extractfile(path)
+            assert stream is not None
+            root = ET.parse(stream)
+            menu = root.find("./{*}menu[@id='root-menu']")
+            assert menu is not None
+            assert menu.get("label") == "Applications"
+            labels = [item.get("label") for item in root.findall("./{*}menu/{*}item")]
+            assert labels == [
+                "Terminal", "Calculator (xcalc)", "File Manager (nnn)", "Web Browser (Dillo)",
+                "Restart",
+            ]
+            assert menu[-1].tag == "{http://openbox.org/3.4/menu}item"
+            assert root.findtext(
+                "./{*}menu/{*}item[@label='Web Browser (Dillo)']/{*}action/{*}command",
+            ) == "/usr/bin/dillo"
+        for path in configs:
+            stream = tar.extractfile(path)
+            assert stream is not None
+            root = ET.parse(stream)
+            assert root.findtext(
+                "./{*}mouse/{*}context[@name='Root']/{*}mousebind[@button='Right'][@action='Press']"
+                "/{*}action[@name='ShowMenu']/{*}menu",
+            ) == "root-menu"
+            assert root.findtext(
+                "./{*}keyboard/{*}keybind[@key='A-F1']/{*}action[@name='ShowMenu']/{*}menu",
+            ) == "root-menu"
+            for name, action in (
+                ("Iconify", "Iconify"), ("Maximize", "ToggleMaximize"), ("Close", "Close"),
+            ):
+                binding = root.find(
+                    f"./{{*}}mouse/{{*}}context[@name='{name}']"
+                    "/{*}mousebind[@button='Left'][@action='Click']/{*}action",
+                )
+                assert binding is not None
+                assert binding.get("name") == action
 
 
 def test_compose_rootfs_with_service(

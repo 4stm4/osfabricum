@@ -2250,7 +2250,9 @@ TINYWIFI_GROUPS: dict[str, list[str]] = {
 }
 
 
-def seed_tinywifi_reference(session: "Session") -> dict[str, int]:
+def seed_tinywifi_reference(
+    session: Session, *, include_runtime_settings: bool = True
+) -> dict[str, int]:
     """Seed TinyWifi reference distribution (M71). Idempotent."""
     from sqlalchemy import select
 
@@ -2327,11 +2329,9 @@ def seed_tinywifi_reference(session: "Session") -> dict[str, int]:
     counts["profiles"] += 1
     session.flush()
 
-    # Config values (M50) — default tinywifi settings, idempotent
-    _seed_tinywifi_config_values(session, dist_id)
-
-    # Service profile (M50) — all services enabled by default, idempotent
-    _seed_tinywifi_service_profile(session, dist_id)
+    if include_runtime_settings:
+        _seed_tinywifi_config_values(session, dist_id)
+        _seed_tinywifi_service_profile(session, dist_id)
 
     return counts
 
@@ -2661,11 +2661,18 @@ TINYDESK_PACKAGES: list[tuple[str, str, str]] = [
     ("xterm", "application", "desktop"),
     ("openbox", "application", "desktop"),
     ("xorg-server", "system", "system"),
+    ("xcalc", "application", "desktop"),
+    ("xli", "application", "desktop"),
+    ("nnn", "application", "desktop"),
+    ("dillo", "application", "desktop"),
+    ("tinydesk-controls", "application", "desktop"),
 ]
 
 TINYDESK_GROUPS: dict[str, list[str]] = {
     "tinydesk-base": ["busybox"],
-    "tinydesk-desktop": ["xterm", "openbox", "xorg-server"],
+    "tinydesk-desktop": [
+        "xterm", "openbox", "xorg-server", "xcalc", "xli", "nnn", "dillo", "tinydesk-controls",
+    ],
 }
 
 

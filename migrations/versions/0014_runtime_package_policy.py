@@ -113,6 +113,5 @@ def downgrade() -> None:
     if "runtime_policy_id" in existing_cols:
         op.drop_column("profiles", "runtime_policy_id")
 
-    op.drop_index("ix_runtime_package_policies_profile_id", "runtime_package_policies")
     op.drop_table("runtime_package_policies")
     op.drop_table("runtime_package_backends")

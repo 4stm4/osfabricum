@@ -8,9 +8,9 @@
 2. Builds a FAT16 boot partition image using
    :class:`~osfabricum.image.fat16.Fat16Writer`.
 3. Loads the composed rootfs tarball (from M16) from the artifact store.
-4. Builds an MBR partition table with two entries:
+4. Builds an MBR partition table:
    * Partition 1 — FAT16 boot (type ``0x0E``)
-   * Partition 2 — Linux rootfs (type ``0x83``)
+   * Partition 2, when required — Linux rootfs or persistent state (type ``0x83``)
 5. Assembles the raw disk image:
    ``MBR (512B) | alignment gap | boot partition | rootfs partition``
 6. Compresses with gzip and ingests as a ``image`` artifact.
@@ -26,11 +26,14 @@ from __future__ import annotations
 import gzip
 import hashlib
 import io
+import os
 import shutil
+import subprocess
 import tarfile
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
+from uuid import NAMESPACE_URL, uuid5
 
 from sqlalchemy import select
 
@@ -49,6 +52,7 @@ SECTOR_SIZE = 512
 
 # Alignment: partitions start on 1 MiB boundaries (2048 sectors)
 PART_ALIGN_SECTORS = 2048
+STATE_LABEL = "TINYDESK_STATE"
 
 
 # ---------------------------------------------------------------------------
@@ -76,6 +80,8 @@ class ImageSpec:
         Size of the FAT16 boot partition in MiB.  Default: 64.
     rootfs_size_mb:
         Size reserved for the rootfs partition in MiB.  Default: 512.
+    state_size_mb:
+        Size of the optional ext4 state partition for initramfs images. Default: 0.
     extra_boot_files:
         Additional ``{filename: bytes}`` written to the boot partition.
     kernel_filename:
@@ -107,6 +113,7 @@ class ImageSpec:
     config_extra: dict[str, str] = field(default_factory=dict)
     cmdline_extra: list[str] = field(default_factory=list)
     vt_console: str | None = "tty1"
+    state_size_mb: int = 0
 
     def store_key(self) -> str:
         return (
@@ -191,6 +198,27 @@ def _build_fat16_partition(
     return writer.get_image()
 
 
+def _build_state_partition(spec: ImageSpec) -> bytes:
+    """Format a private, journaled state filesystem without mounting it."""
+    volume_uuid = str(uuid5(NAMESPACE_URL, spec.store_key()))
+    with tempfile.TemporaryDirectory(prefix="osfab-state-") as directory:
+        image = Path(directory) / "state.ext4"
+        with image.open("wb") as output:
+            output.truncate(spec.state_size_mb * 1024**2)
+        subprocess.run(
+            [
+                "mke2fs", "-F", "-q", "-t", "ext4", "-L", STATE_LABEL,
+                "-U", volume_uuid, "-m", "0", "-E",
+                f"root_owner=0:0,hash_seed={volume_uuid},lazy_itable_init=0,lazy_journal_init=0",
+                image,
+            ],
+            env={**os.environ, "E2FSPROGS_FAKE_TIME": "1"},
+            check=True,
+            timeout=60,
+        )
+        return image.read_bytes()
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
@@ -257,13 +285,13 @@ def compose_image(
         )
         logs.append(f"[image] boot files: {sorted(boot_files)}")
 
-        # 4. Compute partition layout (LBA) — boot only when initramfs
+        # 4. Compute partition layout (LBA).
         boot_lba_start = PART_ALIGN_SECTORS  # 1 MiB offset
         boot_sectors = _mb_to_sectors(spec.boot_size_mb)
         boot_lba_end = boot_lba_start + boot_sectors
 
         if spec.use_initramfs:
-            # Single boot partition, no rootfs partition
+            # The root filesystem stays in RAM. Persistent state is optional.
             total_sectors = boot_lba_start + boot_sectors + PART_ALIGN_SECTORS
             partitions = [
                 PartitionEntry(
@@ -273,6 +301,11 @@ def compose_image(
                     bootable=True,
                 ),
             ]
+            if spec.state_size_mb:
+                state_sectors = _mb_to_sectors(spec.state_size_mb)
+                partitions.append(PartitionEntry(boot_lba_end, state_sectors, PART_LINUX))
+                total_sectors += state_sectors
+                logs.append(f"[image] persistent state: {spec.state_size_mb} MiB ext4")
             logs.append(
                 f"[image] layout (initramfs): total={total_sectors} sectors "
                 f"boot={boot_lba_start}+{boot_sectors}"
@@ -319,6 +352,11 @@ def compose_image(
         boot_offset = boot_lba_start * SECTOR_SIZE
         image[boot_offset : boot_offset + len(fat16_image)] = fat16_image
 
+        if spec.use_initramfs and spec.state_size_mb:
+            state_data = _build_state_partition(spec)
+            state_offset = boot_lba_end * SECTOR_SIZE
+            image[state_offset : state_offset + len(state_data)] = state_data
+
         if not spec.use_initramfs:
             rootfs_offset = rootfs_lba_start * SECTOR_SIZE
             rootfs_end = rootfs_offset + len(rootfs_data)
@@ -344,9 +382,10 @@ def compose_image(
     # 7. Repro chain
     env_spec = BuildEnvSpec(arch=spec.arch)
     env_hash = compute_env_hash(env_spec)
-    config_hash = hashlib.sha256(
-        (spec.rootfs_artifact_id + (spec.kernel_artifact_id or "")).encode()
-    ).hexdigest()
+    config = spec.rootfs_artifact_id + (spec.kernel_artifact_id or "")
+    if spec.state_size_mb:
+        config += f"/state={spec.state_size_mb}"
+    config_hash = hashlib.sha256(config.encode()).hexdigest()
     manifest = InputManifest(
         step_kind="image.compose",
         source_hash=spec.rootfs_artifact_id,

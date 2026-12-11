@@ -128,6 +128,14 @@ def test_make_os_release_contains_distro() -> None:
     data = make_os_release("tinywifi").decode()
     assert "TINYWIFI" in data
     assert "ID=tinywifi" in data
+    assert 'PRETTY_NAME="TINYWIFI dev"' in data
+
+
+def test_tinydesk_os_release_pretty_name() -> None:
+    data = make_os_release("tinydesk").decode().splitlines()
+    assert 'PRETTY_NAME="4stm4 TinyDesk"' in data
+    custom = make_os_release("tinydesk", pretty_name="Custom TinyDesk")
+    assert b'PRETTY_NAME="Custom TinyDesk"\n' in custom
 
 
 def test_make_passwd_extra_user() -> None:

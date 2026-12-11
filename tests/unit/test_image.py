@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import shutil
 import struct
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from osfabricum.db.engine import make_sync_engine
 from osfabricum.db.models import Artifact, Base
 from osfabricum.db.session import sync_session
 from osfabricum.image.bootfiles import make_cmdline_txt, make_rpi_config_txt
-from osfabricum.image.composer import ImageSpec, compose_image
+from osfabricum.image.composer import STATE_LABEL, ImageSpec, compose_image
 from osfabricum.image.fat16 import Fat16Writer, _to_83
 from osfabricum.image.mbr import (
     PART_FAT16,
@@ -312,7 +313,7 @@ def test_compose_image_is_valid_gzip(
 def test_compose_image_mbr_has_two_partitions(
     db_url: str, store_root: Path, rootfs_artifact: Artifact
 ) -> None:
-    spec = _make_spec(rootfs_artifact.id)
+    spec = _make_spec(rootfs_artifact.id, use_initramfs=False)
     result = compose_image(spec, store_root=store_root, db_url=db_url)
     from sqlalchemy import select as sa_select
 
@@ -328,6 +329,31 @@ def test_compose_image_mbr_has_two_partitions(
     assert entries[0].partition_type == PART_FAT16
     assert entries[1].partition_type == PART_LINUX
     assert entries[0].bootable is True
+
+
+@pytest.mark.skipif(shutil.which("mke2fs") is None, reason="requires e2fsprogs")
+def test_initramfs_image_includes_a_formatted_state_partition(
+    db_url: str, store_root: Path, rootfs_artifact: Artifact
+) -> None:
+    from osfabricum.store.layout import blob_path
+
+    spec = _make_spec(rootfs_artifact.id, state_size_mb=16)
+    result = compose_image(spec, store_root=store_root, db_url=db_url)
+    assert result.success, result.error
+    with sync_session(db_url) as session:
+        artifact = session.get(Artifact, result.artifact_id)
+        path = blob_path(store_root, artifact.blob_sha256)
+
+    with gzip.open(path, "rb") as image:
+        boot, state = read_mbr(image.read(512))
+        assert boot.partition_type == PART_FAT16
+        assert state.partition_type == PART_LINUX
+        assert state.lba_start >= boot.lba_start + boot.lba_size
+        assert state.lba_size * 512 == 16 * 1024**2
+        image.seek(state.lba_start * 512 + 1024)
+        superblock = image.read(1024)
+        assert superblock[56:58] == b"\x53\xef"
+        assert superblock[120:136].rstrip(b"\0") == STATE_LABEL.encode()
 
 
 def test_compose_image_boot_has_config_txt(

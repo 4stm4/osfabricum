@@ -338,6 +338,10 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
                             _sel(Artifact).where(Artifact.store_key.like(f"{_pfx}/dtb/%"))
                         ).all()
                         kernel_dtb_artifact_ids = [a.id for a in _dtb_arts]
+                        _modules = _s.scalar(
+                            _sel(Artifact).where(Artifact.store_key == f"{_pfx}/modules")
+                        )
+                        kernel_modules_artifact_id = _modules.id if _modules else None
                         logs.append(f"[pipeline] kernel cached DTBs: {len(kernel_dtb_artifact_ids)}")
         else:
             logs.append(f"[pipeline] kernel missing — building {plan.kernel.name}")
@@ -499,10 +503,6 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
                     )
                 ).all()
                 _disabled_services = [e.name for e in _disabled_entries]
-        # For rpi-zero-2w: disable desktop during HDMI testing so the tty1 getty
-        # is visible without Xorg racing to grab VT1 first.
-        if spec.board == "rpi-zero-2w" and "desktop" not in _disabled_services:
-            _disabled_services = list(_disabled_services) + ["desktop"]
         if _disabled_services:
             logs.append(f"[pipeline] disabled services: {_disabled_services}")
 
@@ -518,6 +518,10 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
         init_system=spec.init_system,
         distribution_id=plan.distribution_id,
         disabled_services=_disabled_services,
+        kernel_modules_artifact_id=(
+            kernel_modules_artifact_id
+            if spec.distribution == "tinydesk" and spec.board == "rpi-zero-2w" else None
+        ),
     )
 
     def _compose_rootfs_step() -> Any:
@@ -553,6 +557,9 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
             # hdmi_safe=1 forces 640x480@60Hz with signal boost — guaranteed to produce
             # HDMI output on any display.  Replaces explicit mode/framebuffer settings.
             _config_extra["hdmi_safe"] = "1"
+            if spec.distribution == "tinydesk":
+                _config_extra["dtparam"] = "audio=on"
+                _config_extra["hdmi_drive"] = "2"
             # fbcon=map:0 explicitly binds fb0 to all VT consoles instead of relying
             # on console=tty1 (which can race against late framebuffer init).
             _cmdline_extra = ["fbcon=map:0"]
@@ -576,6 +583,9 @@ def run_pipeline(spec: PipelineSpec) -> PipelineResult:
             config_extra=_config_extra,
             cmdline_extra=_cmdline_extra,
             vt_console=_vt_console,
+            state_size_mb=(
+                16 if spec.distribution == "tinydesk" and spec.board == "rpi-zero-2w" else 0
+            ),
         )
 
         def _compose_image_step() -> Any:
