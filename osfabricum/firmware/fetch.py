@@ -24,12 +24,43 @@ from __future__ import annotations
 import hashlib
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from osfabricum.db.models import Artifact, Board, FirmwareBlob
 from osfabricum.db.session import sync_session
 from osfabricum.store.ingest import ingest_blob
+
+
+def register_firmware(session: Session, items: list[dict[str, Any]]) -> int:
+    """Register boot firmware from catalog entries without downloading it."""
+    board_ids = {name: board_id for name, board_id in session.execute(select(Board.name, Board.id))}
+    existing = {
+        (board_id, filename)
+        for board_id, filename in session.execute(select(FirmwareBlob.board_id, FirmwareBlob.filename))
+    }
+    count = 0
+    for item in items:
+        board_name = item["board"]
+        board_id = board_ids.get(board_name)
+        if board_id is None:
+            raise ValueError(f"board '{board_name}' not found — import boards first.")
+        filename = item["filename"]
+        key = (board_id, filename)
+        if key in existing:
+            continue
+        session.add(FirmwareBlob(
+            board_id=board_id,
+            filename=filename,
+            placement=item.get("placement", "boot"),
+            required=bool(item.get("required", True)),
+            metadata_json=item.get("metadata"),
+        ))
+        existing.add(key)
+        count += 1
+    return count
 
 
 def fetch_firmware_blob(

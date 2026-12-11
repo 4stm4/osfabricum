@@ -1,0 +1,29 @@
+#!/bin/sh
+
+pidfile=/run/ocultum-shell.pid
+
+case "$1" in
+    start)
+        case " $(cat /proc/cmdline) " in
+            *" ocultum.text=1 "*) exit 0 ;;
+        esac
+        if [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then
+            exit 0
+        fi
+        (
+            attempts=0
+            until [ -c /dev/fb0 ] || [ "$attempts" -ge 15 ]; do
+                sleep 1
+                attempts=$((attempts + 1))
+            done
+            [ -c /dev/fb0 ] && exec /usr/bin/ocultum-shell
+        ) </dev/null >/dev/console 2>&1 &
+        echo $! > "$pidfile"
+        ;;
+    stop)
+        if [ -f "$pidfile" ]; then
+            kill "$(cat "$pidfile")" 2>/dev/null || true
+            rm -f "$pidfile"
+        fi
+        ;;
+esac

@@ -28,6 +28,14 @@ on the SD card. The desktop and calculator ran under this limit in QEMU without
 swap. The downloadable initramfs image fails to unpack its root filesystem at
 128 MiB.
 
+### Ocultum graphics validation
+
+The `ocultum/minimal` profile targets the Raspberry Pi Zero 2 W. The standard
+QEMU `virt` VM on a Raspberry Pi 5 uses **64 MiB RAM**. The framebuffer desktop
+was also verified over VNC with **32 MiB RAM** and the kernel parameter `cma=0`.
+In that configuration, Linux reported approximately **5.4 MiB** available for
+applications without swap.
+
 ---
 
 ## Architecture

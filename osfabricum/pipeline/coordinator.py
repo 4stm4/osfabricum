@@ -490,7 +490,10 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
         profile=spec.profile,
         board=spec.board,
         init_system=spec.init_system,
-        hostname=spec.hostname,
+        hostname=(
+            "ocultum" if spec.distribution == "ocultum" and spec.hostname == "osfabricum"
+            else spec.hostname
+        ),
     )
 
     def _base_rootfs_step() -> Any:
@@ -596,6 +599,7 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
     # ---- 8. Image compose ----
     image_artifact_id: str | None = None
     if not spec.skip_image:
+        compact_boot = spec.distribution == "ocultum" and spec.profile == "minimal"
         _config_extra: dict[str, str] = {}
         _cmdline_extra: list[str] = []
         if spec.board == "rpi-zero-2w":
@@ -622,12 +626,14 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
             firmware_artifact_ids=firmware_artifact_ids,
             dtb_artifact_ids=kernel_dtb_artifact_ids,
             extra_boot_files=spec.extra_boot_files,
-            boot_size_mb=96,
+            boot_size_mb=32 if compact_boot else 96,
             rootfs_size_mb=512,
             use_initramfs=True,
             config_extra=_config_extra,
             cmdline_extra=_cmdline_extra,
             vt_console=_vt_console,
+            # The upstream Zero 2 W DT selects the mini UART in /chosen/stdout-path.
+            console=None if spec.distribution == "ocultum" else "serial0,115200",
             state_size_mb=(
                 16 if spec.distribution == "tinydesk" and spec.board == "rpi-zero-2w" else 0
             ),

@@ -6,6 +6,7 @@ arch: aarch64
 
 packages:
   - {name: busybox,          kind: system,      layer: base}
+  - {name: ocultum-shell,    kind: application, layer: desktop}
   - {name: systemd,          kind: system,      layer: system}
   - {name: wayland,          kind: desktop,     layer: desktop}
   - {name: weston,           kind: desktop,     layer: desktop}
@@ -21,6 +22,7 @@ packages:
   - {name: wireplumber,      kind: service,     layer: services}
 
 groups:
+  ocultum-core:      [busybox, ocultum-shell]
   ocultum-base:      [busybox, systemd, glib2]
   ocultum-ui:        [wayland, weston, phosh, gtk4]
   ocultum-audio:     [pipewire, wireplumber]
@@ -32,19 +34,25 @@ sets:
     groups: [ocultum-base, ocultum-ui, ocultum-audio, ocultum-telephony, ocultum-apps]
     profiles:
       - name: communicator
-        board: qemu-x86_64
+        board: rpi-zero-2w
+        lock_board: true
+        kernel: [linux-ocultum-zero2w, "6.18.67"]
         toolchain: aarch64-linux-musl-bootlin
 
   ocultum-minimal:
-    groups: [ocultum-base, ocultum-ui]
+    groups: [ocultum-core]
     profiles:
       - name: minimal
-        board: qemu-x86_64
+        board: rpi-zero-2w
+        lock_board: true
+        kernel: [linux-ocultum-zero2w, "6.18.67"]
         toolchain: aarch64-linux-musl-bootlin
 
   ocultum-dev:
     groups: [ocultum-base, ocultum-ui, ocultum-audio, ocultum-telephony, ocultum-apps]
     profiles:
       - name: dev
-        board: qemu-x86_64
+        board: rpi-zero-2w
+        lock_board: true
+        kernel: [linux-ocultum-zero2w, "6.18.67"]
         toolchain: aarch64-linux-musl-bootlin

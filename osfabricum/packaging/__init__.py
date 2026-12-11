@@ -14,6 +14,7 @@ from osfabricum.packaging import (  # noqa: F401
     dropbear,
     hostapd,
     nanodhcp,
+    ocultum_shell,
     tinydesk_apps,
     tinydesk_controls,
     tinywifi,

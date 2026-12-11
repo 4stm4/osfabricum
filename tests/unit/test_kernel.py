@@ -115,6 +115,7 @@ def _fake_compile(
     jobs: int,
     logs: list[str],
     toolchain_root: Path | None = None,
+    defconfig_target: str | None = None,
 ) -> tuple[Path, list[Path], Path]:
     """Mock _compile_kernel — returns pre-created fake outputs."""
     image_path = src_dir / "arch" / "arm64" / "boot" / "Image"
@@ -124,6 +125,26 @@ def _fake_compile(
     mod_dir = src_dir / "_modules"
     logs.append("fake: make Image modules")
     return image_path, dtb_paths, mod_dir
+
+
+def test_compile_kernel_without_modules(tmp_path: Path) -> None:
+    from osfabricum.kernel.build import _compile_kernel
+
+    (tmp_path / ".config").write_text("# CONFIG_MODULES is not set\n")
+    with patch("osfabricum.kernel.build._run_make") as make:
+        _, _, modules = _compile_kernel(
+            src_dir=tmp_path,
+            arch="arm64",
+            cross_compile="",
+            image_target="Image",
+            dtb_patterns=["arch/arm64/boot/dts/broadcom/bcm2837-rpi-zero-2-w.dtb"],
+            jobs=2,
+            logs=[],
+        )
+    assert modules is None
+    assert [call.args[0] for call in make.call_args_list] == [
+        ["olddefconfig"], ["-j", "2", "Image"], ["dtbs"],
+    ]
 
 
 # ---------------------------------------------------------------------------

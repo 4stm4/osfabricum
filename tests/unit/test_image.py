@@ -252,6 +252,12 @@ def test_make_cmdline_txt_single_line() -> None:
     assert len(lines) == 1
 
 
+def test_make_cmdline_can_leave_console_selection_to_device_tree() -> None:
+    assert make_cmdline_txt(console=None, vt_console=None, extra=["fbcon=map:0"]) == (
+        b"rw fbcon=map:0\n"
+    )
+
+
 # ---------------------------------------------------------------------------
 # compose_image — integration
 # ---------------------------------------------------------------------------

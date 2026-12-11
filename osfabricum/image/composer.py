@@ -114,6 +114,7 @@ class ImageSpec:
     cmdline_extra: list[str] = field(default_factory=list)
     vt_console: str | None = "tty1"
     state_size_mb: int = 0
+    console: str | None = "serial0,115200"
 
     def store_key(self) -> str:
         return (
@@ -281,6 +282,7 @@ def compose_image(
             initramfs=initramfs_filename,
             config_extra=spec.config_extra or None,
             cmdline_extra=spec.cmdline_extra or None,
+            console=spec.console,
             vt_console=spec.vt_console,
         )
         logs.append(f"[image] boot files: {sorted(boot_files)}")

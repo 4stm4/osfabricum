@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
@@ -19,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from osfabricum.db.engine import _sync_url
 from osfabricum.db.models import Artifact, Base, Package, PackageVersion
+from osfabricum.resolver import resolve_plan
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -95,6 +97,38 @@ def test_upgrade_then_downgrade_roundtrip(tmp_path: Path, monkeypatch) -> None: 
         assert "profile_versions" in tables
     finally:
         engine.dispose()
+
+
+def test_upgrade_ocultum_limits_the_minimal_plan_to_zero_2w(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db_url = f"sqlite:///{tmp_path / 'ocultum.db'}"
+    monkeypatch.setenv("OSFABRICUM_DB_URL", db_url)
+    cfg = _cfg(db_url)
+    command.upgrade(cfg, "0062")
+    command.upgrade(cfg, "head")
+
+    plan = resolve_plan("ocultum", "minimal", "rpi-zero-2w", db_url=db_url)
+    assert plan.arch == "aarch64"
+    assert plan.kernel is not None
+    assert plan.kernel.name == "linux-ocultum-zero2w"
+    assert {package.name for package in plan.packages} == {"busybox", "ocultum-shell"}
+    assert {"bootcode.bin", "start.elf", "fixup.dat"} <= {
+        firmware.filename for firmware in plan.firmware
+    }
+    for profile in ("minimal", "communicator", "dev"):
+        with pytest.raises(ValueError, match="requires board 'rpi-zero-2w'"):
+            resolve_plan("ocultum", profile, "qemu-x86_64", db_url=db_url)
+
+    command.downgrade(cfg, "0063")
+    text_only = resolve_plan("ocultum", "minimal", "rpi-zero-2w", db_url=db_url)
+    assert {package.name for package in text_only.packages} == {"busybox"}
+
+    command.downgrade(cfg, "0062")
+    legacy = resolve_plan("ocultum", "minimal", "rpi-zero-2w", db_url=db_url)
+    assert {"systemd", "weston", "phosh"} <= {package.name for package in legacy.packages}
+    assert legacy.kernel is not None
+    assert legacy.kernel.name == "linux-rpi"
 
 
 def test_tinydesk_https_upgrade_rebuilds_only_default_legacy_dillo(

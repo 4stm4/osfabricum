@@ -244,6 +244,11 @@ def resolve_plan(
         board: Board | None = session.scalar(select(Board).where(Board.name == board_name))
         if board is None:
             raise ValueError(f"board not found: {board_name!r}")
+        for member in profile_chain:
+            if (member.inputs_json or {}).get("lock_board") and member.board_id != board.id:
+                expected_board = session.get(Board, member.board_id)
+                expected = expected_board.name if expected_board is not None else member.board_id
+                raise ValueError(f"{distribution_name}/{profile_name} requires board {expected!r}")
 
         arch: Architecture | None = session.scalar(
             select(Architecture).where(Architecture.id == board.arch_id)
@@ -284,16 +289,15 @@ def resolve_plan(
         kernel: Kernel | None = None
         if pinned_kernel:
             kernel = session.get(Kernel, pinned_kernel)
+        default_kernels = select(Kernel).where(
+            Kernel.arch_id == arch.id,
+            Kernel.metadata_json["profile_only"].as_boolean().is_not(True),
+        )
         if kernel is None:
-            kernel = session.scalar(
-                select(Kernel).where(
-                    Kernel.arch_id == arch.id,
-                    Kernel.board_id == board.id,
-                )
-            )
+            kernel = session.scalar(default_kernels.where(Kernel.board_id == board.id))
         if kernel is None:
             # Fall back: any kernel for this arch
-            kernel = session.scalar(select(Kernel).where(Kernel.arch_id == arch.id))
+            kernel = session.scalar(default_kernels)
         if kernel is not None:
             kernel_id = kernel.id
             kc: KernelConfig | None = session.scalar(

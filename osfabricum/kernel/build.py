@@ -176,7 +176,7 @@ def _compile_kernel(
     logs: list[str],
     toolchain_root: Path | None = None,
     defconfig_target: str | None = None,
-) -> tuple[Path, list[Path], Path]:
+) -> tuple[Path, list[Path], Path | None]:
     """Run kernel compile steps; return ``(image_path, dtb_paths, modules_dir)``.
 
     This function is designed to be replaced/patched in unit tests.
@@ -188,19 +188,18 @@ def _compile_kernel(
         _run_make([defconfig_target], src_dir, env, logs)
     else:
         _run_make(["olddefconfig"], src_dir, env, logs)
-    _run_make(["-j", str(jobs), image_target, "modules"], src_dir, env, logs)
+    has_modules = "CONFIG_MODULES=y" in (src_dir / ".config").read_text().splitlines()
+    targets = [image_target, "modules"] if has_modules else [image_target]
+    _run_make(["-j", str(jobs), *targets], src_dir, env, logs)
 
     if dtb_patterns:
         _run_make(["dtbs"], src_dir, env, logs)
 
-    mod_dir = src_dir / "_modules"
-    mod_dir.mkdir(exist_ok=True)
-    _run_make(
-        [f"INSTALL_MOD_PATH={mod_dir}", "modules_install"],
-        src_dir,
-        env,
-        logs,
-    )
+    mod_dir = None
+    if has_modules:
+        mod_dir = src_dir / "_modules"
+        mod_dir.mkdir(exist_ok=True)
+        _run_make([f"INSTALL_MOD_PATH={mod_dir}", "modules_install"], src_dir, env, logs)
 
     image_path = src_dir / _IMAGE_PATH.get(arch, f"arch/{arch}/boot/Image")
 
@@ -213,11 +212,11 @@ def _compile_kernel(
     return image_path, dtb_paths, mod_dir
 
 
-def _pack_modules(mod_dir: Path) -> bytes:
+def _pack_modules(mod_dir: Path | None) -> bytes:
     """Pack *mod_dir* into a gzip-compressed tar."""
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tar:
-        if mod_dir.exists():
+        if mod_dir is not None and mod_dir.exists():
             for item in sorted(mod_dir.rglob("*")):
                 tar.add(str(item), arcname=str(item.relative_to(mod_dir)))
     return buf.getvalue()
@@ -317,6 +316,9 @@ def build_kernel(
         with urllib.request.urlopen(tarball_url) as resp:  # noqa: S310
             tarball_data = resp.read()
         source_hash = _compute_source_hash(tarball_data)
+        expected_hash = meta.get("tarball_sha256")
+        if expected_hash and source_hash != expected_hash:
+            raise ValueError(f"kernel {kernel.name!r} source checksum mismatch")
 
         tmp = tempfile.mkdtemp(prefix="osfab-kernel-src-")
         src_dir = Path(tmp)
@@ -332,8 +334,7 @@ def build_kernel(
 
     # --- config ---
     if config_data is None:
-        defconfig = meta.get("defconfig", "")
-        config_data = defconfig.encode() if defconfig else b""
+        config_data = (meta.get("config") or meta.get("defconfig") or "").encode()
     config_hash = _compute_config_hash(config_data)
 
     # --- reproducibility hash chain (M13) ---

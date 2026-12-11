@@ -17,13 +17,13 @@ from osfabricum.db.models import (
     Board,
     Distribution,
     DistributionClass,
-    FirmwareBlob,
     Kernel,
     KernelConfig,
     Source,
     Toolchain,
 )
 from osfabricum.db.session import sync_session
+from osfabricum.firmware.fetch import register_firmware
 
 catalog_app = typer.Typer(help="Browse and manage the registry", no_args_is_help=True)
 
@@ -217,35 +217,12 @@ def _import_distributions(items: list[dict[str, Any]], db_url: str | None) -> in
 
 
 def _import_firmware(items: list[dict[str, Any]], db_url: str | None) -> int:
-    count = 0
     with sync_session(db_url) as session:
-        for item in items:
-            board_name = item["board"]
-            filename = item["filename"]
-            board = session.scalar(select(Board).where(Board.name == board_name))
-            if board is None:
-                typer.echo(
-                    f"ERROR: board '{board_name}' not found — import boards first.",
-                    err=True,
-                )
-                raise typer.Exit(code=1)
-            existing = session.scalar(
-                select(FirmwareBlob).where(
-                    FirmwareBlob.board_id == board.id,
-                    FirmwareBlob.filename == filename,
-                )
-            )
-            if existing is None:
-                session.add(
-                    FirmwareBlob(
-                        board_id=board.id,
-                        filename=filename,
-                        placement=item.get("placement", "boot"),
-                        required=bool(item.get("required", True)),
-                        metadata_json=item.get("metadata"),
-                    )
-                )
-                count += 1
+        try:
+            count = register_firmware(session, items)
+        except ValueError as exc:
+            typer.echo(f"ERROR: {exc}", err=True)
+            raise typer.Exit(code=1) from exc
         session.commit()
     return count
 

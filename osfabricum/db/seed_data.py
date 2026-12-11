@@ -1977,6 +1977,8 @@ def seed_distributions_from_yaml(
 def seed_distribution_catalog(
     session: "Session",
     catalog_dir: Path | None = None,
+    *,
+    distribution_name: str | None = None,
 ) -> dict[str, int]:
     """Seed distributions from catalog/seed/distributions/*.yaml (idempotent).
 
@@ -2001,6 +2003,7 @@ def seed_distribution_catalog(
             profiles:
               - name: default
                 board: rpi-zero-2w
+                lock_board: true             # optional
                 kernel: [linux-rpi, "6.6.y"]   # optional
                 toolchain: aarch64-linux-musl-bootlin
     """
@@ -2027,6 +2030,8 @@ def seed_distribution_catalog(
             continue
 
         dist_name = data["name"]
+        if distribution_name is not None and dist_name != distribution_name:
+            continue
         arch_id = arch_map.get(data.get("arch", "aarch64"), "")
 
         # Distribution row
@@ -2084,11 +2089,13 @@ def seed_distribution_catalog(
                 if kernel_spec and isinstance(kernel_spec, list) and len(kernel_spec) == 2:
                     kernel_id = kernel_map.get(tuple(kernel_spec))
                 tc_id = toolchain_map.get(prof.get("toolchain", "")) or None
-                _get_or_create_profile(
+                profile = _get_or_create_profile(
                     session, prof["name"], dist_id,
                     board_id=board_id, kernel_id=kernel_id,
                     toolchain_id=tc_id, package_set_id=pset.id,
                 )
+                if prof.get("lock_board") and board_id is not None:
+                    profile.inputs_json = {**(profile.inputs_json or {}), "lock_board": True}
                 totals["profiles"] += 1
 
         session.flush()
