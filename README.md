@@ -21,6 +21,13 @@ Reference distributions (validation profiles, **not** architecture):
 `tinywifi` (router/embedded), `netos` (infrastructure/SDN), `ocultum`
 (mobile/handheld).
 
+### TinyDesk memory requirement
+
+TinyDesk targets a minimum of **128 MiB RAM** when its ext4 root filesystem is
+on the SD card. The desktop and calculator ran under this limit in QEMU without
+swap. The downloadable initramfs image fails to unpack its root filesystem at
+128 MiB.
+
 ---
 
 ## Architecture
