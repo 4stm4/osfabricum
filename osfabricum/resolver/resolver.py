@@ -47,6 +47,7 @@ from typing import Any
 
 from sqlalchemy import select
 
+from osfabricum import aosp
 from osfabricum.db.models import (
     Architecture,
     Board,
@@ -230,6 +231,35 @@ def resolve_plan(
         if arch is None:
             raise ValueError(f"architecture not found for board {board_name!r}")
         arch_name: str = arch.name
+
+        if board.boot_scheme == aosp.BOOT_SCHEME:
+            if override.keys() & {"kernel_id", "package_set_id", "toolchain_id", "packages"}:
+                raise ValueError("AOSP provides its own kernel, toolchain and packages")
+            product = aosp.PRODUCTS.get(arch_name)
+            resolution_hash = _compute_resolution_hash(
+                {
+                    "distribution_id": dist.id,
+                    "profile_id": profile.id,
+                    "board_id": board.id,
+                    "manifest": aosp.MANIFEST,
+                    "branch": aosp.BRANCH,
+                    "target": aosp.lunch_target(product) if product else None,
+                }
+            )
+            return BuildPlan(
+                distribution=distribution_name,
+                profile=profile_name,
+                board=board_name,
+                arch=arch_name,
+                resolution_hash=resolution_hash,
+                distribution_id=dist.id,
+                profile_id=profile.id,
+                board_id=board.id,
+                arch_id=arch.id,
+                required_jobs=[aosp.BUILD_STEP],
+                profile_inputs=merged_inputs,
+                boot_scheme=board.boot_scheme,
+            )
 
         # --- toolchain ---
         toolchain_ref: ToolchainRef | None = None

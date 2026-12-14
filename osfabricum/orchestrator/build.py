@@ -17,6 +17,7 @@ from typing import Any
 
 from sqlalchemy import update
 
+from osfabricum import aosp
 from osfabricum.db.models import Build, BuildEvent, Distribution, Profile
 from osfabricum.db.session import sync_session
 from osfabricum.orchestrator.plan import resolve_override_ids, resolve_plan_request
@@ -62,10 +63,14 @@ def create_build(
         "overrides": overrides,
         "store_root": store_root,
     }
+    worker_tags = [f"arch:{plan['arch']}"]
+    if plan["boot_scheme"] == aosp.BOOT_SCHEME:
+        worker_tags.append(aosp.WORKER_TAG)
     plan_event = {
         "resolution_hash": plan["resolution_hash"],
         "required_jobs": plan["required_jobs"],
         "missing_artifacts": plan["missing_artifacts"],
+        "required_worker_tags": worker_tags,
     }
     job_id: str | None = None
     with sync_session(db_url) as session:
@@ -90,7 +95,7 @@ def create_build(
                 session,
                 BUILD_JOB_KIND,
                 {"build_id": build_id, **request},
-                required_tags=[f"arch:{plan['arch']}"],
+                required_tags=worker_tags,
             )
             session.add(
                 BuildEvent(

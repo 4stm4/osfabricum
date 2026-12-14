@@ -375,6 +375,7 @@ function runningStepLabel(name) {
     'rootfs.base': 'Preparing base filesystem',
     'rootfs.compose': 'Assembling filesystem',
     'image.compose': 'Creating disk image',
+    'aosp.build': 'Building and packaging Android',
   };
   const label = labels[kind] || `Running ${kind}`;
   return item ? `${label} · ${item}` : label;
@@ -588,7 +589,14 @@ async function renderBuildDetail(buildId, target) {
   const canRebuild = retryable && request?.distribution && request?.profile && request?.board;
 
   let status = '';
-  if (build.status === 'queued') status = 'Waiting for a worker';
+  if (build.status === 'queued') {
+    const workerTags = plan?.required_worker_tags || [];
+    const arch = workerTags.find(tag => tag.startsWith('arch:'))?.slice(5);
+    const workerArch = arch === 'aarch64' ? 'ARM64' : arch;
+    status = workerTags.includes('build:aosp')
+      ? `Waiting for a Linux ${workerArch} AOSP worker`
+      : 'Waiting for a worker';
+  }
   if (build.status === 'running') status = runningStep ? runningStepLabel(runningStep.name) : 'Build in progress';
   if (build.status === 'success' && !image) {
     status = artifacts === null ? 'Could not load build artifacts' : 'No downloadable image for this build';
@@ -664,7 +672,7 @@ async function renderBuildDetail(buildId, target) {
       ${status ? `<p>${escapeHtml(status)}</p>` : ''}
       ${elapsed ? `<p class="detail-sub">Build time ${elapsed}</p>` : ''}
       <div class="detail-actions">
-        ${image ? `<a class="act primary" href="/v1/artifacts/${encodeURIComponent(image.id)}/download">Download image${image.size_bytes == null ? '' : ` (${fmtSize(image.size_bytes)})`}</a>` : ''}
+        ${image ? `<a class="act primary" href="/v1/artifacts/${encodeURIComponent(image.id)}/download">${image.media_type === 'application/x-tar' ? 'Download bundle' : 'Download image'}${image.size_bytes == null ? '' : ` (${fmtSize(image.size_bytes)})`}</a>` : ''}
         ${canRebuild ? `<button id="rebuild-build" class="act primary" onclick="rebuildBuild()"${rebuilding ? ' disabled' : ''}>${rebuilding ? 'Queuing…' : 'Rebuild'}</button>` : ''}
         ${active
           ? '<button class="cancel-btn" onclick="cancelBuild(selectedBuildId)">Cancel build</button>'

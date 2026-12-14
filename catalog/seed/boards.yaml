@@ -16,6 +16,20 @@ items:
     metadata:
       description: QEMU x86_64 virtual machine
 
+  - name: cuttlefish-x86_64
+    arch: x86_64
+    boot_scheme: cuttlefish
+    firmware_required: false
+    metadata:
+      description: Android Cuttlefish x86_64 virtual phone
+
+  - name: cuttlefish-arm64
+    arch: aarch64
+    boot_scheme: cuttlefish
+    firmware_required: false
+    metadata:
+      description: Android Cuttlefish ARM64 virtual phone
+
   - name: orange-pi-5
     arch: aarch64
     boot_scheme: rkboot

@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import os
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from tempfile import NamedTemporaryFile
+from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
@@ -60,45 +63,90 @@ def ingest_blob(
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
 
-    ref = ref_path(store_root, store_key)
-    ref.parent.mkdir(parents=True, exist_ok=True)
-    if ref.exists() or ref.is_symlink():
-        ref.unlink()
-    ref.symlink_to(dest)
+    artifact = Artifact(
+        kind=kind,
+        name=name,
+        version=version,
+        arch=arch,
+        store_key=store_key,
+        blob_sha256=actual_sha256,
+        size_bytes=len(data),
+        media_type=media_type,
+        retention_class=retention_class,
+        input_hash=input_hash,
+        metadata_json={"repro": repro_record.to_dict()} if repro_record is not None else None,
+    )
+    return _register_artifact(artifact, store_root, db_url)
 
-    metadata: dict[str, Any] | None = None
-    if repro_record is not None:
-        metadata = {"repro": repro_record.to_dict()}
+
+def ingest_file(
+    source: Path,
+    store_root: Path,
+    store_key: str,
+    *,
+    kind: str,
+    name: str,
+    arch: str,
+    media_type: str,
+    db_url: str | None,
+) -> Artifact:
+    """Copy a large artifact in chunks, then publish the complete blob atomically."""
+    store_root.mkdir(parents=True, exist_ok=True)
+    sha256 = hashlib.sha256()
+    size = 0
+    with NamedTemporaryFile(dir=store_root, prefix=".ingest-", delete=False) as staged:
+        temp = Path(staged.name)
+        try:
+            with source.open("rb") as original:
+                while chunk := original.read(4 * 1024 * 1024):
+                    staged.write(chunk)
+                    sha256.update(chunk)
+                    size += len(chunk)
+            os.fchmod(staged.fileno(), 0o644)
+            staged.close()
+            dest = blob_path(store_root, sha256.hexdigest())
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if not dest.exists():
+                temp.replace(dest)
+        finally:
+            temp.unlink(missing_ok=True)
+
+    artifact = Artifact(
+        kind=kind,
+        name=name,
+        arch=arch,
+        store_key=store_key,
+        blob_sha256=sha256.hexdigest(),
+        size_bytes=size,
+        media_type=media_type,
+        retention_class="staging",
+    )
+    return _register_artifact(artifact, store_root, db_url)
+
+
+def _register_artifact(artifact: Artifact, store_root: Path, db_url: str | None) -> Artifact:
+    dest = blob_path(store_root, artifact.blob_sha256)
+    ref = ref_path(store_root, artifact.store_key)
+    ref.parent.mkdir(parents=True, exist_ok=True)
+    ref.unlink(missing_ok=True)
+    ref.symlink_to(os.path.relpath(dest, ref.parent))
 
     with sync_session(db_url) as session:
-        existing = session.scalar(select(Artifact).where(Artifact.store_key == store_key))
+        existing = session.scalar(select(Artifact).where(Artifact.store_key == artifact.store_key))
         if existing is not None:
-            if existing.blob_sha256 == actual_sha256:
+            if existing.blob_sha256 == artifact.blob_sha256:
                 return existing
             # Content changed — update the row in-place so the store_key always
             # reflects the current blob (mutable store keys like composed rootfs/image).
-            existing.blob_sha256 = actual_sha256
-            existing.size_bytes = len(data)
-            if input_hash is not None:
-                existing.input_hash = input_hash
-            if repro_record is not None:
-                existing.metadata_json = {"repro": repro_record.to_dict()}
+            existing.blob_sha256 = artifact.blob_sha256
+            existing.size_bytes = artifact.size_bytes
+            if artifact.input_hash is not None:
+                existing.input_hash = artifact.input_hash
+            if artifact.metadata_json is not None:
+                existing.metadata_json = artifact.metadata_json
             session.commit()
             session.refresh(existing)
             return existing
-        artifact = Artifact(
-            kind=kind,
-            name=name,
-            version=version,
-            arch=arch,
-            store_key=store_key,
-            blob_sha256=actual_sha256,
-            size_bytes=len(data),
-            media_type=media_type,
-            retention_class=retention_class,
-            input_hash=input_hash,
-            metadata_json=metadata,
-        )
         session.add(artifact)
         session.commit()
         session.refresh(artifact)

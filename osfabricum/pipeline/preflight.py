@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
+from osfabricum import aosp
 from osfabricum.packaging import registry
 from osfabricum.resolver.plan import BuildPlan
 
@@ -16,6 +17,16 @@ class BuildBlocker:
 def build_blockers(
     plan: BuildPlan, *, skip_image: bool = False, has_boot_image: bool = False
 ) -> list[BuildBlocker]:
+    if plan.boot_scheme == aosp.BOOT_SCHEME:
+        if plan.arch not in aosp.PRODUCTS:
+            return [
+                BuildBlocker("board", f"Cuttlefish does not support architecture {plan.arch!r}")
+            ]
+        if plan.profile_inputs.get("build_system") != "aosp":
+            return [BuildBlocker("board", "The Cuttlefish target requires an AOSP profile")]
+        if skip_image or has_boot_image:
+            return [BuildBlocker("board", "AOSP always builds and packages its own boot images")]
+        return []
     errors: list[BuildBlocker] = []
     unavailable = sorted(
         {

@@ -103,7 +103,11 @@ def download_artifact(artifact_id: str, request: Request) -> FileResponse:
         path = blob_path(store_root, art.blob_sha256)
         if not path.is_file():
             raise HTTPException(status_code=404, detail="Blob file not found in store")
-        _ext = {"application/gzip": ".img.gz", "application/x-xz": ".img.xz"}
+        _ext = {
+            "application/gzip": ".img.gz",
+            "application/x-xz": ".img.xz",
+            "application/x-tar": ".tar",
+        }
         ext = _ext.get(art.media_type or "", "")
         build_prefix = art.producer_build_id[:8] if art.producer_build_id else artifact_id[:8]
         date_str = art.created_at.strftime("%Y%m%d") if art.created_at else ""

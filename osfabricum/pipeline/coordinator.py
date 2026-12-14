@@ -30,6 +30,7 @@ from typing import Any
 
 from sqlalchemy import update as _sa_update
 
+from osfabricum import aosp
 from osfabricum.composer.rootfs import RootfsComposeSpec, compose_rootfs
 from osfabricum.db.models import (
     Artifact,
@@ -307,12 +308,60 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
             logs=logs,
         )
 
+    def _publish(artifact_ids: list[str]) -> None:
+        check_running()
+        if build_id is not None and not update_build_status(
+            build_id,
+            "success",
+            db_url=spec.db_url,
+            event=("build.success", {}),
+            produced_artifact_ids=artifact_ids,
+        ):
+            raise _BuildInterrupted("build cancelled")
+
     check_running()
     blockers = build_blockers(
         plan, skip_image=spec.skip_image, has_boot_image=bool(spec.extra_boot_files.get("Image"))
     )
     if blockers:
         return _fail("; ".join(blocker.message for blocker in blockers))
+
+    if plan.boot_scheme == aosp.BOOT_SCHEME:
+        from osfabricum.aosp.build import build_cuttlefish  # noqa: PLC0415
+
+        if build_id is None:
+            return _fail("could not record the AOSP build")
+        try:
+            result = _run_step(
+                build_id,
+                aosp.BUILD_STEP,
+                partial(
+                    build_cuttlefish,
+                    build_id=build_id,
+                    arch=plan.arch,
+                    jobs=spec.jobs,
+                    store_root=spec.store_root,
+                    db_url=spec.db_url,
+                    check_running=check_running,
+                ),
+                logs,
+                spec.db_url,
+            )
+        except _BuildInterrupted:
+            raise
+        except Exception as exc:
+            return _fail(str(exc), aosp.BUILD_STEP)
+        if result.artifact_id is None:
+            return _fail("AOSP build produced no Cuttlefish bundle", aosp.BUILD_STEP)
+        _publish([result.artifact_id])
+        return PipelineResult(
+            success=True,
+            build_id=build_id,
+            plan=plan,
+            image_artifact_id=result.artifact_id,
+            steps_completed=[aosp.BUILD_STEP],
+            logs=logs,
+        )
 
     # ---- 3. Toolchain fetch + extract (if kernel build is needed) ----
     toolchain_root: Path | None = None
@@ -705,10 +754,9 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
 
         logs.append(f"[pipeline] image: {image_artifact_id}")
 
-    check_running()
     # ---- 9. Finish the build and link its outputs in the same transaction ----
-    if build_id is not None:
-        produced = [
+    _publish(
+        [
             artifact_id
             for artifact_id in (
                 kernel_artifact_id,
@@ -720,14 +768,7 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
             )
             if artifact_id is not None
         ]
-        if not update_build_status(
-            build_id,
-            "success",
-            db_url=spec.db_url,
-            event=("build.success", {}),
-            produced_artifact_ids=produced,
-        ):
-            raise _BuildInterrupted("build cancelled")
+    )
 
     logs.append(f"[pipeline] DONE — steps: {steps_completed}")
 

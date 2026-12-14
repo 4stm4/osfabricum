@@ -99,6 +99,8 @@ osfabricum-worker
 Open <http://127.0.0.1:8000> for the dashboard, or explore the API at
 `/docs` (OpenAPI).
 
+For Android builds, see [AOSP for Cuttlefish](docs/AOSP.md).
+
 ### Connect Codex over MCP
 
 Install the local stdio server and point it at a reachable OSFabricum API.

@@ -72,6 +72,7 @@
 
     <details class="panel" id="advanced">
       <summary>Advanced settings<span id="selected-overrides"></span></summary>
+      <p id="aosp-note" class="kv" hidden>AOSP provides its own kernel and packages.</p>
       <div class="field">
         <label for="ov-package-set">Package set</label>
         <select id="ov-package-set" aria-describedby="ov-package-set-issues"><option value="">profile default</option></select>
@@ -148,8 +149,10 @@
 
     function request() {
       const overrides = {};
-      if ($("ov-package-set").value) overrides.package_set = $("ov-package-set").value;
-      if ($("ov-kernel").value) overrides.kernel = $("ov-kernel").value;
+      if (!isCuttlefish()) {
+        if ($("ov-package-set").value) overrides.package_set = $("ov-package-set").value;
+        if ($("ov-kernel").value) overrides.kernel = $("ov-kernel").value;
+      }
       return {
         distribution: $("dist").value, profile: $("profile").value, board: $("board").value,
         overrides: Object.keys(overrides).length ? overrides : null,
@@ -163,6 +166,9 @@
         ]);
         fill($("dist"), "— select —", distributions);
         fill($("board"), "— select —", boards, b => `${b.name} (${b.arch})`);
+        for (const [index, board] of boards.entries()) {
+          $("board").options[index + 1].dataset.bootScheme = board.boot_scheme;
+        }
         if (draftId) {
           const draft = await api(`/v1/build-drafts/${draftId}`);
           $("dist").value = draft.distribution || "";
@@ -209,6 +215,10 @@
       return $("profile").selectedOptions[0]?.dataset.requiredBoard || "";
     }
 
+    function isCuttlefish() {
+      return $("board").selectedOptions[0]?.dataset.bootScheme === "cuttlefish";
+    }
+
     function syncBoardSelection() {
       const board = $("board");
       const previous = board.value;
@@ -231,7 +241,7 @@
       const { signal } = boardLoad = new AbortController();
       const board = encodeURIComponent($("board").value);
       fill($("ov-kernel"), "profile default");
-      if (!board) return;
+      if (!board || isCuttlefish()) return;
       const kernels = await api(`/v1/kernels?board=${board}`, { signal });
       if (!signal.aborted) {
         fill($("ov-kernel"), "profile default", kernels, k => `${k.name} ${k.version} (${k.arch})`);
@@ -272,6 +282,12 @@
     function showPlan(plan) {
       const panel = $("plan");
       const hash = plan.resolution_hash.replace("sha256:", "").slice(0, 16);
+      if (plan.boot_scheme === "cuttlefish") {
+        appendText(panel, "p", `Hash ${hash} · Android for Cuttlefish · ${plan.arch}`, "kv");
+        const workerArch = plan.arch === "aarch64" ? "ARM64" : plan.arch;
+        appendText(panel, "p", `Requires a Linux ${workerArch} AOSP worker.`, "kv");
+        return;
+      }
       const kernel = plan.kernel ? `${plan.kernel.name} ${plan.kernel.version}` : "—";
       const toolchain = plan.toolchain?.name || "—";
       appendText(panel, "p", `Hash ${hash} · Arch ${plan.arch} · Kernel ${kernel} · Toolchain ${toolchain}`, "kv");
@@ -289,6 +305,9 @@
       planLoad?.abort();
       const { signal } = planLoad = new AbortController();
       const target = request();
+      const cuttlefish = isCuttlefish();
+      $("ov-package-set").disabled = $("ov-kernel").disabled = cuttlefish;
+      $("aosp-note").hidden = !cuttlefish;
       const overrides = [
         target.overrides?.package_set && `Package set ${target.overrides.package_set}`,
         target.overrides?.kernel && `Kernel ${target.overrides.kernel}`,

@@ -1,0 +1,17 @@
+name: aosp
+class: mobile-handheld
+description: Android Open Source Project for Cuttlefish
+default_channel: dev
+arch: x86_64
+
+sets:
+  aosp-managed:
+    profiles:
+      - name: cuttlefish-arm64-userdebug
+        board: cuttlefish-arm64
+        lock_board: true
+        inputs: {build_system: aosp}
+      - name: cuttlefish-userdebug
+        board: cuttlefish-x86_64
+        lock_board: true
+        inputs: {build_system: aosp}

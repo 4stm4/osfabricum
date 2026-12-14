@@ -409,6 +409,7 @@ def build_artifacts_api(build_id: str, request: Request) -> list[dict[str, Any]]
                 "arch": a.arch,
                 "blob_sha256": a.blob_sha256,
                 "size_bytes": a.size_bytes,
+                "media_type": a.media_type,
             }
             for a in rows
         ]
