@@ -99,6 +99,25 @@ osfabricum-worker
 Open <http://127.0.0.1:8000> for the dashboard, or explore the API at
 `/docs` (OpenAPI).
 
+### Connect Codex over MCP
+
+Install the local stdio server and point it at a reachable OSFabricum API.
+Replace the example address with the address of your OSFabricum host.
+
+```bash
+python3.13 -m venv .venv
+.venv/bin/python -m pip install vendor/*.whl -e '.[mcp]'
+codex mcp add osfabricum --env OSFABRICUM_API_URL=http://127.0.0.1:8000 -- "$(pwd)/.venv/bin/osfabricum-mcp"
+codex mcp get osfabricum
+```
+
+The server exposes `search_builds`, `get_build`, `get_build_logs`, and
+`check_plan`. Plan checks use the same API as the web wizard and leave the
+build queue untouched. For deployments that require a token for plan previews,
+set `OSFABRICUM_API_TOKEN` in the Codex launch environment and add
+`env_vars = ["OSFABRICUM_API_TOKEN"]` under `[mcp_servers.osfabricum]` in the
+[Codex MCP configuration](https://developers.openai.com/codex/mcp/).
+
 ### Seed the reference catalog
 
 A fresh database has only the fixed enumerations seeded by the migrations. To
