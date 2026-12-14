@@ -35,7 +35,6 @@
     .build-meta { color: var(--muted); font-size: 12px; }
     .build-del-btn { background: none; border: none; color: var(--muted); font-size: 14px; cursor: pointer; padding: 5px; border-radius: 4px; line-height: 1; }
     .build-del-btn:hover { background: rgba(255,80,80,.15); color: var(--red); }
-    .bulk-del-wrap { display: flex; gap: 6px; align-items: center; }
     .bulk-del-btn { background: none; border: 1px solid var(--border); color: var(--muted); font-size: 11px; padding: 2px 8px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
     .bulk-del-btn:hover { border-color: var(--red); color: var(--red); background: rgba(255,80,80,.08); }
 
@@ -101,6 +100,15 @@
     .act:disabled { cursor: default; opacity: .65; }
     .list-header { padding: 10px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
     .list-header-title { font-size: 12px; text-transform: uppercase; color: var(--muted); letter-spacing: .05em; }
+    .history-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+    .history-filters label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+    .history-filters input, .history-filters select { width: 100%; min-width: 0; padding: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--fg); }
+    .history-search { display: flex; gap: 6px; }
+    .history-search .act { flex-shrink: 0; }
+    .history-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; color: var(--muted); font-size: 12px; }
+    .history-more { text-align: center; padding: 12px 16px; }
+    .history-more .action-error { font-size: 12px; }
+    .build-id { white-space: nowrap; }
 
     /* Spinner */
     @keyframes spin { to { transform: rotate(360deg); } }
@@ -154,15 +162,57 @@
   <button data-tab="workers">Workers</button>
 </nav>
 <div id="app"></div>
+<template id="builds-view">
+  <div class="layout">
+    <div class="list-pane">
+      <div class="list-header">
+        <span class="list-header-title">Build history</span>
+        <a href="/build/new" class="act">+ New Build</a>
+      </div>
+      <form id="build-filters" class="history-filters" onsubmit="applyBuildFilters(event)" onchange="changeBuildFilter(event)">
+        <div class="history-field">
+          <label for="history-id">Build ID</label>
+          <span class="history-search">
+            <input type="search" id="history-id" name="id" placeholder="Full ID or prefix" maxlength="36">
+            <button class="act" type="submit">Search</button>
+          </span>
+        </div>
+        <label>Distribution
+          <select name="distribution"><option value="">All distributions</option></select>
+        </label>
+        <label>Profile
+          <select name="profile"><option value="">All profiles</option></select>
+        </label>
+        <label>Status
+          <select name="status">
+            <option value="">All statuses</option>
+            <option value="queued">Queued</option>
+            <option value="running">Running</option>
+            <option value="success">Successful</option>
+            <option value="failed">Failed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </label>
+        <button id="history-clear" class="act" type="button" onclick="setBuildFilters(new URLSearchParams())" hidden>Clear filters</button>
+      </form>
+      <div id="build-results"><div class="empty" role="status">Loading builds…</div></div>
+    </div>
+    <div class="detail-pane" id="detail-pane"></div>
+  </div>
+</template>
 
 <script>
 // ── state ────────────────────────────────────────────────────────────────────
 let currentTab = 'builds';
-let selectedBuildId = /^\/builds\/([\w-]+)\/?$/.exec(location.pathname)?.[1] ?? null;
+let selectedBuildId = buildIdFromPath();
+let buildHistory = null;
+let buildFilterTargets = null;
 let rebuilding = false;
 let rebuildError = '';
 let autoRefreshTimer = null;
 let renderEpoch = 0; // incremented on every renderApp() call to cancel stale renders
+const buildPageSize = 50;
+const buildFilterNames = ['id', 'distribution', 'profile', 'status'];
 
 // ── api helpers ───────────────────────────────────────────────────────────────
 async function api(path) {
@@ -278,47 +328,173 @@ function buildErrors(events) {
 }
 
 // ── render: builds tab ────────────────────────────────────────────────────────
+function buildIdFromPath() {
+  return /^\/builds\/([\w-]+)\/?$/.exec(location.pathname)?.[1] ?? null;
+}
+
+function selectedBuildFilters(values = new URLSearchParams(location.search)) {
+  const params = new URLSearchParams();
+  for (const name of buildFilterNames) {
+    const value = values.get(name)?.trim();
+    if (value) params.set(name, value);
+  }
+  return params;
+}
+
+function fillBuildFilter(select, title, options, current) {
+  select.replaceChildren(new Option(title, ''));
+  for (const value of new Set([...options, current].filter(Boolean))) {
+    select.add(new Option(value, value));
+  }
+  select.value = current;
+}
+
+function restoreBuildFilters(form, filters, targets) {
+  const fields = form.elements;
+  const distribution = filters.get('distribution') || '';
+  const filteredTargets = distribution ? targets.filter(t => t.distribution === distribution) : targets;
+  fillBuildFilter(fields.distribution, 'All distributions', targets.map(t => t.distribution), distribution);
+  fillBuildFilter(fields.profile, 'All profiles', filteredTargets.map(t => t.profile), filters.get('profile') || '');
+  fields.id.value = filters.get('id') || '';
+  const status = filters.get('status') || '';
+  const unknown = fields.status.querySelector('[data-unknown]');
+  if (unknown) unknown.remove();
+  if (status && !Array.from(fields.status.options).some(option => option.value === status)) {
+    const option = new Option(status, status);
+    option.dataset.unknown = '';
+    fields.status.add(option);
+  }
+  fields.status.value = status;
+  document.getElementById('history-clear').hidden = filters.size === 0;
+  form.dataset.filters = filters.toString();
+}
+
+async function loadBuildPage(filters, lastBuild) {
+  const params = new URLSearchParams(filters);
+  if (params.has('id')) {
+    params.set('id_prefix', params.get('id'));
+    params.delete('id');
+  }
+  params.set('limit', buildPageSize + 1);
+  if (lastBuild) {
+    params.set('before', lastBuild.created_at);
+    params.set('before_id', lastBuild.id);
+  }
+  const rows = await api(`/v1/builds?${params}`);
+  return { rows: rows.slice(0, buildPageSize), hasMore: rows.length > buildPageSize };
+}
+
 function renderBuildRow(build, selected) {
   const delBtn = isActiveBuild(build)
     ? ''
     : `<button class="build-del-btn" title="Delete build" aria-label="Delete build" data-build-id="${escapeHtml(build.id)}" onclick="deleteBuild(this.dataset.buildId)">✕</button>`;
   const meta = [build.board, build.arch, fmtDate(build.created_at)].filter(Boolean).join(' · ');
   return `<div class="build-row${selected ? ' selected' : ''}">
-    <a class="build-row-link" href="${buildHref(build.id)}"${selected ? ' aria-current="page"' : ''}>
+    <a class="build-row-link" href="${buildHref(build.id)}${escapeHtml(location.search)}"${selected ? ' aria-current="page"' : ''}>
       <div class="build-row-top">
         <span class="build-name">${escapeHtml(build.distribution || '?')}/${escapeHtml(build.profile || '?')}</span>
         ${badge(build.status)}
       </div>
-      <div class="build-meta">${escapeHtml(meta)}</div>
+      <div class="build-meta">${escapeHtml(meta)} · <code class="build-id" title="${escapeHtml(build.id)}">${escapeHtml(build.id.slice(0, 8))}</code></div>
     </a>
     ${delBtn}
   </div>`;
 }
 
-async function renderBuildsTab() {
+function renderBuildHistory() {
+  const { rows, filters, hasMore } = buildHistory;
+  const results = document.getElementById('build-results');
+  const pane = results.closest('.list-pane');
+  const top = pane.scrollTop;
+  const noMatches = filters.size > 0;
+  const cleanup = noMatches ? '' : `
+    ${rows.some(b => b.status === 'failed') ? '<button class="bulk-del-btn" onclick="deleteBulk(\'failed\')">Delete all failed</button>' : ''}
+    ${rows.length > 5 ? '<button class="bulk-del-btn" onclick="deleteBulk(\'all\',5)" title="Delete builds older than the 5 newest">Keep 5 newest</button>' : ''}`;
+  results.innerHTML = rows.length ? `
+    <div class="history-tools"><span role="status">${rows.length} shown</span>${cleanup}</div>
+    ${rows.map(build => renderBuildRow(build, build.id === selectedBuildId)).join('')}
+    ${hasMore ? `<div class="history-more">
+      <button class="act" id="history-more" onclick="loadMoreBuilds()">Show more</button>
+      <p class="action-error" id="history-more-error" role="status"></p>
+    </div>` : ''}` : `<div class="empty" role="status">${noMatches ? 'No builds match these filters.' : 'No builds yet.'}</div>`;
+  pane.scrollTop = top;
+}
+
+function scheduleBuildRefresh() {
+  if (buildHistory?.detailActive || buildHistory?.rows.some(isActiveBuild)) {
+    autoRefreshTimer = setTimeout(renderApp, 4000);
+  }
+}
+
+async function loadMoreBuilds() {
+  const historyAtStart = buildHistory;
+  const epoch = renderEpoch;
+  const button = document.getElementById('history-more');
+  if (!historyAtStart?.hasMore || !button || button.disabled) return;
+  clearTimeout(autoRefreshTimer);
+  button.disabled = true;
+  button.textContent = 'Loading…';
+  const error = document.getElementById('history-more-error');
+  error.textContent = '';
+  try {
+    const page = await loadBuildPage(historyAtStart.filters, historyAtStart.rows.at(-1));
+    if (renderEpoch !== epoch) return;
+    historyAtStart.rows.push(...page.rows);
+    historyAtStart.hasMore = page.hasMore;
+    renderBuildHistory();
+  } catch (e) {
+    if (renderEpoch !== epoch) return;
+    button.disabled = false;
+    button.textContent = 'Show more';
+    error.textContent = `Could not load more builds. ${e.message}`;
+  } finally {
+    if (renderEpoch === epoch) scheduleBuildRefresh();
+  }
+}
+
+async function renderBuildsTab(app, epoch) {
+  if (!document.getElementById('build-filters')) {
+    app.replaceChildren(document.getElementById('builds-view').content.cloneNode(true));
+  }
+  const form = document.getElementById('build-filters');
+  const filters = selectedBuildFilters();
   const id = selectedBuildId;
-  const builds = await api('/v1/builds?limit=50');
-  const detail = id ? await renderBuildDetail(id, builds.find(b => b.id === id)) : null;
-  const failedCount = builds.filter(b => b.status === 'failed').length;
-  const listHtml = `
-    <div class="list-header">
-      <span class="list-header-title">Builds (${builds.length})</span>
-      <div class="bulk-del-wrap">
-        ${failedCount ? `<button class="bulk-del-btn" onclick="deleteBulk('failed')">Delete failed (${failedCount})</button>` : ''}
-        ${builds.length > 5 ? `<button class="bulk-del-btn" onclick="deleteBulk('all',5)" title="Delete builds older than the 5 newest">Keep 5 newest</button>` : ''}
-        <a href="/build/new" class="act">+ New Build</a>
-      </div>
-    </div>
-    ${builds.length ? builds.map(b => renderBuildRow(b, b.id === id)).join('') : '<div class="empty">No builds yet.</div>'}
-  `;
-  const detailHtml = detail?.html ?? '<div class="detail-empty">Select a build to see progress and logs</div>';
-  return {
-    active: builds.some(isActiveBuild) || detail?.active,
-    html: `<div class="layout${id ? ' has-selection' : ''}">
-      <div class="list-pane">${listHtml}</div>
-      <div class="detail-pane" id="detail-pane">${detailHtml}</div>
-    </div>`,
-  };
+  const pages = Math.max(1, Math.ceil((buildHistory?.rows.length || 0) / buildPageSize));
+  const targets = buildFilterTargets ?? api('/v1/builds/filters').catch(() => []);
+  if (form.dataset.filters !== filters.toString()) {
+    restoreBuildFilters(form, filters, buildFilterTargets ?? []);
+  }
+
+  const [choices, first] = await Promise.all([targets, loadBuildPage(filters)]);
+  if (renderEpoch !== epoch) return;
+  if (!buildFilterTargets) {
+    buildFilterTargets = choices;
+    const pendingId = form.elements.id.value;
+    restoreBuildFilters(form, filters, choices);
+    form.elements.id.value = pendingId;
+  }
+  const rows = first.rows;
+  let hasMore = first.hasMore;
+  for (let index = 1; index < pages && hasMore; index++) {
+    const page = await loadBuildPage(filters, rows.at(-1));
+    if (renderEpoch !== epoch) return;
+    rows.push(...page.rows);
+    hasMore = page.hasMore;
+  }
+  const detail = id ? await renderBuildDetail(id, rows.find(b => b.id === id)) : null;
+  if (renderEpoch !== epoch) return;
+
+  buildHistory = { rows, filters, hasMore, detailActive: detail?.active };
+  renderBuildHistory();
+  app.querySelector('.layout').classList.toggle('has-selection', Boolean(id));
+  const pane = document.getElementById('detail-pane');
+  const top = pane.scrollTop;
+  const logTop = pane.querySelector('.log-block')?.scrollTop || 0;
+  pane.innerHTML = detail?.html ?? '<div class="detail-empty">Select a build to see progress and logs</div>';
+  pane.scrollTop = top;
+  const log = pane.querySelector('.log-block');
+  if (log) log.scrollTop = logTop;
+  scheduleBuildRefresh();
 }
 
 async function renderBuildDetail(buildId, target) {
@@ -666,7 +842,7 @@ function clearSelectedBuild() {
   if (!selectedBuildId) return;
   selectedBuildId = null;
   rebuildError = '';
-  history.replaceState(null, '', '/');
+  history.replaceState(null, '', '/' + location.search);
 }
 
 async function deleteBuild(id) {
@@ -823,21 +999,13 @@ async function renderApp() {
   const app = document.getElementById('app');
 
   if (currentTab === 'builds') {
+    const more = document.getElementById('history-more');
+    if (more) more.disabled = true;
     try {
-      const { html, active } = await renderBuildsTab();
-      if (renderEpoch !== epoch) return;
-      const scroll = ['.list-pane', '#detail-pane', '.log-block'].map(selector =>
-        [selector, app.querySelector(selector)?.scrollTop || 0]
-      );
-      app.innerHTML = html;
-      for (const [selector, top] of scroll) {
-        const pane = app.querySelector(selector);
-        if (pane) pane.scrollTop = top;
-      }
-      if (active) autoRefreshTimer = setTimeout(renderApp, 4000);
+      await renderBuildsTab(app, epoch);
     } catch(e) {
       if (renderEpoch !== epoch) return;
-      app.innerHTML = `<div class="detail-empty">Could not load builds. ${escapeHtml(e.message)}</div>`;
+      document.getElementById('build-results').innerHTML = `<div class="empty" role="status">Could not load builds. ${escapeHtml(e.message)}</div>`;
     }
   } else {
     app.innerHTML = '<div class="simple-view"><div class="empty"><span class="spin">◌</span> Loading…</div></div>';
@@ -853,11 +1021,48 @@ async function renderApp() {
 }
 
 // ── nav ───────────────────────────────────────────────────────────────────────
+function activateTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('nav button').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+}
+
+function resetBuildHistory() {
+  selectedBuildId = buildIdFromPath();
+  buildHistory = null;
+  rebuildError = '';
+  const results = document.getElementById('build-results');
+  if (results) results.innerHTML = '<div class="empty" role="status">Loading builds…</div>';
+  const pane = document.getElementById('detail-pane');
+  if (pane) pane.replaceChildren();
+}
+
+function setBuildFilters(filters) {
+  if (selectedBuildFilters().toString() === filters.toString()) return;
+  history.pushState(null, '', filters.size ? `/?${filters}` : '/');
+  resetBuildHistory();
+  renderApp();
+}
+
+function applyBuildFilters(event) {
+  event.preventDefault();
+  setBuildFilters(selectedBuildFilters(new FormData(event.currentTarget)));
+}
+
+function changeBuildFilter(event) {
+  if (event.target.tagName !== 'SELECT') return;
+  if (event.target.name === 'distribution') event.currentTarget.elements.profile.value = '';
+  applyBuildFilters(event);
+}
+
+window.addEventListener('popstate', () => {
+  activateTab('builds');
+  resetBuildHistory();
+  renderApp();
+});
+
 document.querySelectorAll('nav button').forEach(btn => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    currentTab = btn.dataset.tab;
+    activateTab(btn.dataset.tab);
     clearSelectedBuild();
     renderApp();
   });

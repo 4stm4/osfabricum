@@ -10,7 +10,7 @@
     Return paginated log lines for a build.
 
 ``search_builds``
-    Filter ``builds`` rows by status, distribution name, board, or date range.
+    Search build history by ID prefix and filter results by target, status, or date.
 """
 
 from __future__ import annotations
@@ -18,9 +18,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 
-from osfabricum.db.models import Build, BuildLog, Distribution
+from osfabricum.db.models import Build, BuildLog, Distribution, Profile
 from osfabricum.db.session import sync_session
 
 # ---------------------------------------------------------------------------
@@ -142,9 +142,12 @@ def count_build_logs(build_id: str, *, db_url: str | None = None) -> int:
 def search_builds(
     *,
     distribution_name: str | None = None,
+    profile_name: str | None = None,
+    id_prefix: str | None = None,
     status: str | None = None,
     board_id: str | None = None,
     since: datetime | None = None,
+    before: tuple[datetime, str] | None = None,
     limit: int = 50,
     db_url: str | None = None,
 ) -> list[Build]:
@@ -154,12 +157,18 @@ def search_builds(
     ----------
     distribution_name:
         Filter by distribution name (exact match).
+    profile_name:
+        Filter by profile name (exact match).
+    id_prefix:
+        Match the beginning of the build ID, ignoring case.
     status:
         Filter by ``Build.status`` (e.g. ``"success"``, ``"failed"``).
     board_id:
         Filter by ``Build.board_id``.
     since:
         Return only builds created after *since*.
+    before:
+        Continue after the build with this (creation time, ID) in descending order.
     limit:
         Maximum rows.
     """
@@ -174,6 +183,13 @@ def search_builds(
                 return []
             q = q.where(Build.distribution_id == dist.id)
 
+        if profile_name is not None:
+            profile_ids = select(Profile.id).where(Profile.name == profile_name)
+            q = q.where(Build.profile_id.in_(profile_ids))
+
+        if id_prefix is not None:
+            q = q.where(Build.id.istartswith(id_prefix, autoescape=True))
+
         if status is not None:
             q = q.where(Build.status == status)
 
@@ -183,7 +199,16 @@ def search_builds(
         if since is not None:
             q = q.where(Build.created_at >= since)
 
-        q = q.order_by(Build.created_at.desc()).limit(limit)
+        if before is not None:
+            created_at, build_id = before
+            q = q.where(
+                or_(
+                    Build.created_at < created_at,
+                    and_(Build.created_at == created_at, Build.id < build_id),
+                )
+            )
+
+        q = q.order_by(Build.created_at.desc(), Build.id.desc()).limit(limit)
         builds = session.scalars(q).all()
         for b in builds:
             session.expunge(b)

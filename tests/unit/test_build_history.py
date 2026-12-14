@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ from osfabricum.db.models import (
     Architecture,
     Base,
     Board,
+    Build,
     Distribution,
     Profile,
 )
@@ -302,6 +304,69 @@ def test_api_list_builds_returns_data(api_client: TestClient, db_url: str, base_
     data = resp.json()
     assert len(data) == 1
     assert data[0]["status"] == "running"
+
+
+def test_api_list_builds_combines_filters_and_pages_by_creation_time_and_id(
+    api_client: TestClient, db_url: str, base_data: dict
+) -> None:
+    created_at = datetime(2026, 1, 1)
+    second = "ab000002-0000-0000-0000-000000000000"
+    first = "ab000001-0000-0000-0000-000000000000"
+    with sync_session(db_url) as session:
+        other_dist = Distribution(name="tinydesk")
+        session.add(other_dist)
+        session.flush()
+        other_profile = Profile(distribution_id=other_dist.id, name="default")
+        dev = Profile(distribution_id=base_data["dist_id"], name="dev")
+        session.add_all([other_profile, dev])
+        session.flush()
+        for build_id, dist_id, profile_id, status in (
+            (first, base_data["dist_id"], base_data["profile_id"], "success"),
+            (second, base_data["dist_id"], base_data["profile_id"], "success"),
+            ("ab-failed", base_data["dist_id"], base_data["profile_id"], "failed"),
+            ("ab-dev", base_data["dist_id"], dev.id, "success"),
+            ("ab-other", other_dist.id, other_profile.id, "success"),
+            ("cd-default", base_data["dist_id"], base_data["profile_id"], "success"),
+        ):
+            session.add(
+                Build(
+                    id=build_id,
+                    distribution_id=dist_id,
+                    profile_id=profile_id,
+                    board_id=base_data["board_id"],
+                    status=status,
+                    created_at=created_at,
+                )
+            )
+        session.commit()
+
+    params = {
+        "distribution": "tinywifi",
+        "profile": "default",
+        "status": "success",
+        "id_prefix": "AB",
+        "limit": 1,
+    }
+    page = api_client.get("/v1/builds", params=params)
+    assert page.status_code == 200, page.text
+    [anchor] = page.json()
+    assert anchor["id"] == second
+    # A continuation remains valid after the preceding row is removed.
+    with sync_session(db_url) as session:
+        session.delete(session.get_one(Build, second))
+        session.commit()
+    next_params = {**params, "before": anchor["created_at"], "before_id": second}
+    next_page = api_client.get("/v1/builds", params=next_params)
+    assert next_page.status_code == 200, next_page.text
+    assert [row["id"] for row in next_page.json()] == [first]
+    assert api_client.get("/v1/builds", params={"id_prefix": first}).json()[0]["id"] == first
+    assert api_client.get("/v1/builds", params={"id_prefix": "ab%"}).json() == []
+    assert api_client.get("/v1/builds", params={"before_id": second}).status_code == 422
+    assert api_client.get("/v1/builds/filters").json() == [
+        {"distribution": "tinydesk", "profile": "default"},
+        {"distribution": "tinywifi", "profile": "default"},
+        {"distribution": "tinywifi", "profile": "dev"},
+    ]
 
 
 def test_api_get_build_summary(api_client: TestClient, db_url: str, build_id: str) -> None:

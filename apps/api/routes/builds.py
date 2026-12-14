@@ -3,6 +3,7 @@
 Implements the ``/v1/builds`` surface from ROADMAP section 6:
 
     GET  /v1/builds              — list builds (with filters)
+    GET  /v1/builds/filters      — distribution and profile choices in the history
     GET  /v1/builds/{id}         — build summary
     GET  /v1/builds/{id}/events  — event list
     GET  /v1/builds/{id}/logs    — paged log lines
@@ -11,6 +12,7 @@ Implements the ``/v1/builds`` surface from ROADMAP section 6:
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -63,6 +65,11 @@ class BuildListItem(BaseModel):
     created_at: str | None
 
 
+class BuildFilterTarget(BaseModel):
+    distribution: str
+    profile: str
+
+
 class EventItem(BaseModel):
     id: str
     event_type: str
@@ -102,9 +109,19 @@ def _get_db_url(request: Request) -> str | None:
 def list_builds_api(
     request: Request,
     distribution: Annotated[str | None, Query(description="Filter by distribution name")] = None,
+    profile: Annotated[str | None, Query(description="Filter by profile name")] = None,
+    id_prefix: Annotated[
+        str | None, Query(max_length=36, description="Match a full build ID or its prefix")
+    ] = None,
     status: Annotated[str | None, Query(description="Filter by status")] = None,
     board_id: Annotated[str | None, Query(description="Filter by board UUID")] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    before: Annotated[
+        datetime | None, Query(description="Creation time of the last visible build")
+    ] = None,
+    before_id: Annotated[
+        str | None, Query(min_length=1, max_length=36, description="ID of the last visible build")
+    ] = None,
 ) -> list[BuildListItem]:
     """List builds with optional filters (resolved to readable names)."""
     from sqlalchemy import select  # noqa: PLC0415
@@ -112,12 +129,22 @@ def list_builds_api(
     from osfabricum.db.models import Architecture, Board, Distribution, Profile  # noqa: PLC0415
     from osfabricum.db.session import sync_session  # noqa: PLC0415
 
+    if (before is None) != (before_id is None):
+        raise HTTPException(
+            status_code=422, detail="before and before_id must be supplied together"
+        )
+    if before is not None and before.tzinfo is not None:
+        before = before.astimezone(UTC).replace(tzinfo=None)
+
     db_url = _get_db_url(request)
     builds = search_builds(
         distribution_name=distribution,
+        profile_name=profile,
+        id_prefix=id_prefix,
         status=status,
         board_id=board_id,
         limit=limit,
+        before=(before, before_id) if before is not None and before_id is not None else None,
         db_url=db_url,
     )
     with sync_session(db_url) as s:
@@ -145,6 +172,29 @@ def list_builds_api(
             )
         )
     return items
+
+
+@router.get("/filters", response_model=list[BuildFilterTarget])
+def list_build_filters(request: Request) -> list[BuildFilterTarget]:
+    """List the distinct distributions and profiles with recorded builds."""
+    from sqlalchemy import select  # noqa: PLC0415
+
+    from osfabricum.db.models import Build, Distribution, Profile  # noqa: PLC0415
+    from osfabricum.db.session import sync_session  # noqa: PLC0415
+
+    targets = (
+        select(Distribution.name, Profile.name)
+        .select_from(Build)
+        .join(Distribution, Distribution.id == Build.distribution_id)
+        .join(Profile, Profile.id == Build.profile_id)
+        .distinct()
+        .order_by(Distribution.name, Profile.name)
+    )
+    with sync_session(_get_db_url(request)) as session:
+        return [
+            BuildFilterTarget(distribution=distribution, profile=profile)
+            for distribution, profile in session.execute(targets)
+        ]
 
 
 @router.get("/{build_id}", response_model=BuildSummaryResponse)
