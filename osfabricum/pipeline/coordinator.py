@@ -312,7 +312,7 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
         plan, skip_image=spec.skip_image, has_boot_image=bool(spec.extra_boot_files.get("Image"))
     )
     if blockers:
-        return _fail("; ".join(blockers))
+        return _fail("; ".join(blocker.message for blocker in blockers))
 
     # ---- 3. Toolchain fetch + extract (if kernel build is needed) ----
     toolchain_root: Path | None = None

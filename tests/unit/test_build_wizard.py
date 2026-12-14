@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from apps.api.app import create_app
 from osfabricum import orchestrator
 from osfabricum.db.engine import make_sync_engine
-from osfabricum.db.models import Architecture, Base, Board, Distribution, Profile
+from osfabricum.db.models import Architecture, Base, Board, Distribution, Kernel, Profile
 from osfabricum.db.session import sync_session
 from osfabricum.settings import Settings
 
@@ -28,11 +28,16 @@ def db_url(tmp_path: Path) -> str:
         arch = Architecture(name="aarch64")
         s.add(arch)
         s.flush()
-        s.add(Board(name="rpi", arch_id=arch.id, boot_scheme="direct-kernel"))
+        board = Board(name="rpi", arch_id=arch.id, boot_scheme="rpi-firmware")
         dist = Distribution(name="edge-os")
-        s.add(dist)
+        s.add_all([board, dist])
         s.flush()
-        s.add(Profile(distribution_id=dist.id, name="default"))
+        s.add_all(
+            [
+                Profile(distribution_id=dist.id, name="default"),
+                Kernel(name="linux-rpi", version="6.6", arch_id=arch.id, board_id=board.id),
+            ]
+        )
         s.commit()
     return url
 
@@ -91,13 +96,14 @@ def test_wizard_flow_draft_plan_build(client: TestClient) -> None:
     )
     assert plan.status_code == 200
     assert plan.json()["arch"] == "aarch64"
+    assert plan.json()["build_issues"] == []
 
     # 3. build
     out = client.post(
         "/v1/builds",
         json={"distribution": "edge-os", "profile": "default", "board": "rpi"},
     )
-    assert out.status_code == 201
+    assert out.status_code == 201, out.text
     assert out.json()["status"] == "queued"
 
     # 4. mark the draft built

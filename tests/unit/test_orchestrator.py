@@ -383,11 +383,14 @@ def test_unbuildable_plan_reports_blockers_and_never_queues(
     }
     preview = client.post("/v1/plan", json=target)
     assert preview.status_code == 200, preview.text
-    blockers = preview.json()["build_errors"]
+    response = preview.json()
+    blockers = response["build_errors"]
     assert len(blockers) == 3
-    assert any("pkg-x" in reason for reason in blockers)
-    assert any("boot scheme 'qemu'" in reason for reason in blockers)
-    assert any("requires a kernel" in reason for reason in blockers)
+    issues = {issue["field"]: issue["message"] for issue in response["build_issues"]}
+    assert "pkg-x" in issues["packages"]
+    assert "boot scheme 'qemu'" in issues["board"]
+    assert "requires a kernel" in issues["kernel"]
+    assert list(issues.values()) == blockers
 
     validation = client.post("/v1/plan/validate", json=target).json()
     assert validation["valid"] is False

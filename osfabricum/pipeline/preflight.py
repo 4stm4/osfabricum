@@ -1,13 +1,22 @@
 """Check whether the worker can execute a resolved plan."""
 
+from dataclasses import dataclass
+from typing import Literal
+
 from osfabricum.packaging import registry
 from osfabricum.resolver.plan import BuildPlan
 
 
+@dataclass(frozen=True)
+class BuildBlocker:
+    field: Literal["packages", "board", "kernel"]
+    message: str
+
+
 def build_blockers(
     plan: BuildPlan, *, skip_image: bool = False, has_boot_image: bool = False
-) -> list[str]:
-    errors: list[str] = []
+) -> list[BuildBlocker]:
+    errors: list[BuildBlocker] = []
     unavailable = sorted(
         {
             pkg.name
@@ -16,12 +25,24 @@ def build_blockers(
         }
     )
     if unavailable:
-        errors.append(f"packages have no artifact or registered builder: {', '.join(unavailable)}")
+        errors.append(
+            BuildBlocker(
+                "packages",
+                f"Packages have no artifact or registered builder: {', '.join(unavailable)}",
+            )
+        )
     if not skip_image:
         if plan.boot_scheme != "rpi-firmware":
             errors.append(
-                f"disk image composition does not support boot scheme {plan.boot_scheme!r}"
+                BuildBlocker(
+                    "board",
+                    f"Disk image composition does not support boot scheme {plan.boot_scheme!r}",
+                )
             )
         if plan.kernel is None and not has_boot_image:
-            errors.append("bootable image requires a kernel or an explicit Image boot file")
+            errors.append(
+                BuildBlocker(
+                    "kernel", "A bootable image requires a kernel or an explicit Image boot file"
+                )
+            )
     return errors

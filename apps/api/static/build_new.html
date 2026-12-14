@@ -19,10 +19,20 @@
     .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
     .panel h2 { margin: 0 0 12px; font-size: 13px; color: var(--muted); text-transform: uppercase; }
     label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+    .field { margin-bottom: 12px; }
+    .field label { margin-bottom: 0; }
     select { width: 100%; max-width: 380px; display: block; margin-top: 4px;
       background: var(--bg); border: 1px solid var(--border); color: var(--fg); padding: 6px 8px; border-radius: 6px; font-size: 13px; }
     .field-note { display: block; margin-top: 4px; font-size: 12px; }
     .field-note:empty { display: none; }
+    .field-issues { color: var(--red); font-size: 13px; margin-top: 6px; }
+    .field-issues:empty { display: none; }
+    .field-issues p { margin: 4px 0; }
+    .field-issues a { color: var(--accent); }
+    select[aria-invalid="true"] { border-color: var(--red); }
+    summary { cursor: pointer; }
+    details[open] summary { margin-bottom: 12px; }
+    #selected-overrides { color: var(--muted); font-size: 12px; margin-left: 8px; }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     button { background: var(--panel); border: 1px solid var(--border); color: var(--fg);
       padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; }
@@ -32,7 +42,6 @@
     .msg { font-size: 13px; min-height: 18px; margin: 8px 0; }
     .msg.err { color: var(--red); } .msg.ok { color: var(--green); }
     .kv { color: var(--muted); }
-    .missing { color: var(--red); }
     pre { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-size: 12px; overflow:auto; }
   </style>
 </head>
@@ -43,32 +52,40 @@
   </header>
   <main>
     <div class="panel">
-      <h2>1 · Target</h2>
+      <h2>Target</h2>
       <label>Distribution
         <select id="dist" disabled><option value="">— select —</option></select>
       </label>
-      <label>Profile
-        <select id="profile"><option value="">— select distribution first —</option></select>
-      </label>
-      <label>Board
-        <select id="board" aria-describedby="board-note" disabled><option value="">— select —</option></select>
+      <div class="field">
+        <label for="profile">Profile</label>
+        <select id="profile" aria-describedby="profile-issues"><option value="">— select distribution first —</option></select>
+        <div id="profile-issues" class="field-issues"></div>
+      </div>
+      <div class="field">
+        <label for="board">Board</label>
+        <select id="board" aria-describedby="board-note board-issues" disabled><option value="">— select —</option></select>
         <span id="board-note" class="field-note" role="status"></span>
-      </label>
+        <div id="board-issues" class="field-issues"></div>
+      </div>
       <span class="msg" id="catalog-msg" role="status"></span>
     </div>
 
-    <div class="panel">
-      <h2>2 · Overrides (optional)</h2>
-      <label>Package set
-        <select id="ov-package-set"><option value="">profile default</option></select>
-      </label>
-      <label>Kernel
-        <select id="ov-kernel"><option value="">profile default</option></select>
-      </label>
-    </div>
+    <details class="panel" id="advanced">
+      <summary>Advanced settings<span id="selected-overrides"></span></summary>
+      <div class="field">
+        <label for="ov-package-set">Package set</label>
+        <select id="ov-package-set" aria-describedby="ov-package-set-issues"><option value="">profile default</option></select>
+        <div id="ov-package-set-issues" class="field-issues"></div>
+      </div>
+      <div class="field">
+        <label for="ov-kernel">Kernel</label>
+        <select id="ov-kernel" aria-describedby="ov-kernel-issues"><option value="">profile default</option></select>
+        <div id="ov-kernel-issues" class="field-issues"></div>
+      </div>
+    </details>
 
     <div class="panel">
-      <h2>3 · Review &amp; prefetch</h2>
+      <h2>Review &amp; prefetch</h2>
       <div class="actions">
         <button id="preview" onclick="preview()" disabled>Refresh plan</button>
         <button id="prefetch" onclick="prefetch()" disabled>Check inputs</button>
@@ -79,7 +96,7 @@
     </div>
 
     <div class="panel">
-      <h2>4 · Actions</h2>
+      <h2>Actions</h2>
       <div class="actions">
         <button onclick="saveDraft()">Save draft</button>
         <button id="build" class="primary" onclick="build()" disabled>Build</button>
@@ -97,6 +114,7 @@
     let manualBoard = "";
     let buildable = false;
     let submitting = false;
+    const issueFields = ["profile", "board", "ov-package-set", "ov-kernel"];
 
     const $ = (id) => document.getElementById(id);
     async function api(path, opts) {
@@ -224,12 +242,35 @@
       $("build").disabled = !buildable || submitting;
     }
 
+    function showBuildIssues(issues, overrides) {
+      const fields = {
+        packages: overrides?.package_set ? "ov-package-set" : "profile",
+        board: "board",
+        kernel: "ov-kernel",
+      };
+      for (const { field, message } of issues) {
+        const inputId = fields[field];
+        const area = $(inputId + "-issues");
+        $(inputId).setAttribute("aria-invalid", "true");
+        if (inputId.startsWith("ov-")) $("advanced").open = true;
+        appendText(area, "p", message);
+        if (field === "packages") {
+          const hint = appendText(area, "p", "Choose another profile or package set, or review the missing packages in the ");
+          const link = appendText(hint, "a", "Package Workspace");
+          link.href = "/packages";
+          hint.append(".");
+        } else if (field === "kernel") {
+          appendText(area, "p", "Select a compatible kernel or register one for this board.");
+        } else {
+          appendText(area, "p", requiredBoard()
+            ? "Choose a profile for a board with a supported boot scheme."
+            : "Choose a board with a supported boot scheme.");
+        }
+      }
+    }
+
     function showPlan(plan) {
       const panel = $("plan");
-      if (plan.build_errors.length) {
-        const errors = panel.appendChild(document.createElement("ul"));
-        for (const error of plan.build_errors) appendText(errors, "li", error, "missing");
-      }
       const hash = plan.resolution_hash.replace("sha256:", "").slice(0, 16);
       const kernel = plan.kernel ? `${plan.kernel.name} ${plan.kernel.version}` : "—";
       const toolchain = plan.toolchain?.name || "—";
@@ -248,6 +289,15 @@
       planLoad?.abort();
       const { signal } = planLoad = new AbortController();
       const target = request();
+      const overrides = [
+        target.overrides?.package_set && `Package set ${target.overrides.package_set}`,
+        target.overrides?.kernel && `Kernel ${target.overrides.kernel}`,
+      ].filter(Boolean);
+      $("selected-overrides").textContent = overrides.join(" · ");
+      for (const field of issueFields) {
+        $(field).removeAttribute("aria-invalid");
+        $(field + "-issues").replaceChildren();
+      }
       const complete = Boolean(target.distribution && target.profile && target.board);
       $("preview").disabled = $("prefetch").disabled = !complete;
       buildable = false;
@@ -260,7 +310,8 @@
         const plan = await sendJson("/v1/plan", target, { signal });
         if (signal.aborted) return;
         showPlan(plan);
-        buildable = plan.build_errors.length === 0;
+        showBuildIssues(plan.build_issues, target.overrides);
+        buildable = plan.build_issues.length === 0;
         updateBuildButton();
         msg("plan-msg", buildable ? "Ready to build" : "Build unavailable", buildable);
       } catch (e) {

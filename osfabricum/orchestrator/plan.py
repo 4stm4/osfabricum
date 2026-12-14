@@ -8,6 +8,7 @@ handed to the resolver as id-based overrides. No build is started here.
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from typing import Any
 
 from sqlalchemy import or_, select
@@ -75,7 +76,12 @@ def resolve_plan_request(
     """Resolve a plan with name-based overrides and report any build blockers."""
     id_overrides = resolve_override_ids(overrides, distribution, db_url)
     plan = resolve_plan(distribution, profile, board, db_url=db_url, overrides=id_overrides)
-    return {**plan.to_dict(), "build_errors": build_blockers(plan)}
+    blockers = build_blockers(plan)
+    return {
+        **plan.to_dict(),
+        "build_errors": [blocker.message for blocker in blockers],
+        "build_issues": [asdict(blocker) for blocker in blockers],
+    }
 
 
 def validate_plan(

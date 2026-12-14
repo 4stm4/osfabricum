@@ -100,6 +100,7 @@
     .act:disabled { cursor: default; opacity: .65; }
     .list-header { padding: 10px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
     .list-header-title { font-size: 12px; text-transform: uppercase; color: var(--muted); letter-spacing: .05em; }
+    .list-header-actions { display: flex; flex-wrap: wrap; gap: 6px; }
     .history-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
     .history-filters label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
     .history-filters input, .history-filters select { width: 100%; min-width: 0; padding: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--fg); }
@@ -109,6 +110,15 @@
     .history-more { text-align: center; padding: 12px 16px; }
     .history-more .action-error { font-size: 12px; }
     .build-id { white-space: nowrap; }
+    .draft-dialog { width: min(520px, calc(100% - 32px)); max-height: 75vh; padding: 16px; color: var(--fg); background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
+    .draft-dialog::backdrop { background: rgb(0 0 0 / 65%); }
+    .draft-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .draft-dialog-header h2 { margin: 0; font-size: 16px; }
+    .draft-list { list-style: none; margin: 12px 0 0; padding: 0; }
+    .draft-list:empty, #draft-status:empty { display: none; }
+    .draft-list li { border-top: 1px solid var(--border); }
+    .draft-list a { display: block; color: var(--accent); padding: 10px 0; }
+    .draft-list small { display: block; color: var(--muted); margin-top: 4px; }
 
     /* Spinner */
     @keyframes spin { to { transform: rotate(360deg); } }
@@ -162,12 +172,23 @@
   <button data-tab="workers">Workers</button>
 </nav>
 <div id="app"></div>
+<dialog class="draft-dialog" id="draft-dialog" aria-labelledby="draft-title">
+  <div class="draft-dialog-header">
+    <h2 id="draft-title">Saved drafts</h2>
+    <form method="dialog"><button class="act" autofocus>Close</button></form>
+  </div>
+  <p id="draft-status" role="status"></p>
+  <ul class="draft-list" id="draft-list"></ul>
+</dialog>
 <template id="builds-view">
   <div class="layout">
     <div class="list-pane">
       <div class="list-header">
         <span class="list-header-title">Build history</span>
-        <a href="/build/new" class="act">+ New Build</a>
+        <div class="list-header-actions">
+          <a href="/build/new" class="act">+ New Build</a>
+          <button class="act" onclick="openDrafts()">Open draft</button>
+        </div>
       </div>
       <form id="build-filters" class="history-filters" onsubmit="applyBuildFilters(event)" onchange="changeBuildFilter(event)">
         <div class="history-field">
@@ -207,6 +228,7 @@ let currentTab = 'builds';
 let selectedBuildId = buildIdFromPath();
 let buildHistory = null;
 let buildFilterTargets = null;
+let draftListLoad;
 let rebuilding = false;
 let rebuildError = '';
 let autoRefreshTimer = null;
@@ -215,11 +237,48 @@ const buildPageSize = 50;
 const buildFilterNames = ['id', 'distribution', 'profile', 'status'];
 
 // ── api helpers ───────────────────────────────────────────────────────────────
-async function api(path) {
-  const r = await fetch(path);
+async function api(path, options) {
+  const r = await fetch(path, options);
   if (!r.ok) throw new Error(`${r.status}`);
   return r.json();
 }
+
+async function openDrafts() {
+  draftListLoad?.abort();
+  const { signal } = draftListLoad = new AbortController();
+  const dialog = document.getElementById('draft-dialog');
+  const status = document.getElementById('draft-status');
+  const list = document.getElementById('draft-list');
+  status.textContent = 'Loading drafts…';
+  list.replaceChildren();
+  dialog.showModal();
+  try {
+    const drafts = await api('/v1/build-drafts', { signal });
+    if (signal.aborted) return;
+    status.textContent = drafts.length ? '' : 'No saved drafts yet.';
+    for (const draft of drafts) {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      const title = [draft.distribution, draft.profile].filter(Boolean).join('/');
+      link.href = `/build/new?draft=${encodeURIComponent(draft.id)}`;
+      link.textContent = draft.name || title || 'Untitled draft';
+      const meta = document.createElement('small');
+      meta.textContent = [
+        draft.name && title,
+        draft.board,
+        draft.status === 'built' && 'Already built',
+        draft.updated_at && fmtDate(draft.updated_at),
+      ].filter(Boolean).join(' · ');
+      link.append(meta);
+      item.append(link);
+      list.append(item);
+    }
+  } catch (e) {
+    if (!signal.aborted) status.textContent = `Could not load drafts. ${e.message}`;
+  }
+}
+
+document.getElementById('draft-dialog').addEventListener('close', () => draftListLoad?.abort());
 
 async function workerRequest(path, options = {}) {
   const response = await fetch(path, options);
