@@ -61,13 +61,9 @@ def upgrade() -> None:
         sa.Column("rendered_at", sa.DateTime, nullable=True),
         sa.Column("created_at", sa.DateTime, nullable=False),
         sa.Column("updated_at", sa.DateTime, nullable=False),
-        sa.UniqueConstraint(
-            "distribution_id", "name", name="uq_theme_profiles_dist_name"
-        ),
+        sa.UniqueConstraint("distribution_id", "name", name="uq_theme_profiles_dist_name"),
     )
-    op.create_index(
-        "ix_theme_profiles_distribution_id", "theme_profiles", ["distribution_id"]
-    )
+    op.create_index("ix_theme_profiles_distribution_id", "theme_profiles", ["distribution_id"])
 
     op.create_table(
         "theme_packages",
@@ -89,9 +85,7 @@ def upgrade() -> None:
             name="uq_theme_packages_profile_kind_pkg",
         ),
     )
-    op.create_index(
-        "ix_theme_packages_profile_id", "theme_packages", ["profile_id"]
-    )
+    op.create_index("ix_theme_packages_profile_id", "theme_packages", ["profile_id"])
 
     op.create_table(
         "gsettings_overrides",
@@ -113,9 +107,7 @@ def upgrade() -> None:
             name="uq_gsettings_overrides_profile_schema_key",
         ),
     )
-    op.create_index(
-        "ix_gsettings_overrides_profile_id", "gsettings_overrides", ["profile_id"]
-    )
+    op.create_index("ix_gsettings_overrides_profile_id", "gsettings_overrides", ["profile_id"])
 
     # Seed theme asset kinds
     from osfabricum.db.seed_data import THEME_ASSET_KINDS  # noqa: PLC0415
@@ -127,10 +119,7 @@ def upgrade() -> None:
         sa.column("display_order", sa.Integer),
     )
     existing = {
-        row[0]
-        for row in bind.execute(
-            sa.text("SELECT name FROM theme_asset_kinds")
-        ).fetchall()
+        row[0] for row in bind.execute(sa.text("SELECT name FROM theme_asset_kinds")).fetchall()
     }
     for name, description, display_order in THEME_ASSET_KINDS:
         if name in existing:

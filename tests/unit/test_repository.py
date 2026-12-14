@@ -14,10 +14,12 @@ DIST_ID = "dist-uuid-0069"
 @pytest.fixture()
 def db_engine(tmp_path):
     from sqlalchemy import create_engine
+
     url = f"sqlite:///{tmp_path}/test_repository.db"
     engine = create_engine(url)
     Base.metadata.create_all(engine)
     from sqlalchemy.orm import Session
+
     with Session(engine) as s:
         seed_release_channels(s)
         s.commit()
@@ -27,6 +29,7 @@ def db_engine(tmp_path):
 @pytest.fixture()
 def session(db_engine):
     from sqlalchemy.orm import Session
+
     with Session(db_engine) as s:
         yield s
 
@@ -49,6 +52,7 @@ def release(session):
 # list_release_channels
 # ---------------------------------------------------------------------------
 
+
 def test_list_channels(session):
     channels = repo_svc.list_release_channels(session)
     assert len(channels) == 5
@@ -61,6 +65,7 @@ def test_list_channels(session):
 # ---------------------------------------------------------------------------
 # create_repository
 # ---------------------------------------------------------------------------
+
 
 def test_create_repo(session):
     r = repo_svc.create_repository(session, name="pkg-repo", repo_kind="package")
@@ -79,6 +84,7 @@ def test_create_repo_invalid_kind(session):
 # ---------------------------------------------------------------------------
 # list_repositories
 # ---------------------------------------------------------------------------
+
 
 def test_list_repos_empty(session):
     assert repo_svc.list_repositories(session) == []
@@ -103,6 +109,7 @@ def test_list_repos_filter_by_kind(session, repo):
 # get_repository
 # ---------------------------------------------------------------------------
 
+
 def test_get_repo(session, repo):
     fetched = repo_svc.get_repository(session, repo.id)
     assert fetched.id == repo.id
@@ -117,6 +124,7 @@ def test_get_repo_missing(session):
 # create_release
 # ---------------------------------------------------------------------------
 
+
 def test_create_release(session):
     r = repo_svc.create_release(session, channel="stable", version="2.0.0")
     session.commit()
@@ -127,7 +135,9 @@ def test_create_release(session):
 
 
 def test_create_release_with_dist(session):
-    r = repo_svc.create_release(session, channel="testing", version="2.1.0-beta", distribution_id=DIST_ID)
+    r = repo_svc.create_release(
+        session, channel="testing", version="2.1.0-beta", distribution_id=DIST_ID
+    )
     session.commit()
     assert r.distribution_id == DIST_ID
 
@@ -135,6 +145,7 @@ def test_create_release_with_dist(session):
 # ---------------------------------------------------------------------------
 # list_releases
 # ---------------------------------------------------------------------------
+
 
 def test_list_releases_empty(session):
     assert repo_svc.list_releases(session) == []
@@ -164,6 +175,7 @@ def test_list_releases_filter_status(session):
 # get_release
 # ---------------------------------------------------------------------------
 
+
 def test_get_release(session, release):
     fetched = repo_svc.get_release(session, release.id)
     assert fetched.id == release.id
@@ -177,6 +189,7 @@ def test_get_release_missing(session):
 # ---------------------------------------------------------------------------
 # promote_release
 # ---------------------------------------------------------------------------
+
 
 def test_promote_to_published(session, release):
     r = repo_svc.promote_release(session, release.id, "published")
@@ -204,10 +217,13 @@ def test_promote_missing(session):
 # add_release_artifact
 # ---------------------------------------------------------------------------
 
+
 def test_add_artifact(session, release):
     a = repo_svc.add_release_artifact(
-        session, release.id,
-        artifact_role="image", artifact_uri="s3://bucket/image.img",
+        session,
+        release.id,
+        artifact_role="image",
+        artifact_uri="s3://bucket/image.img",
     )
     session.commit()
     assert a.id
@@ -232,6 +248,7 @@ def test_add_artifact_invalid_role(session, release):
 # ---------------------------------------------------------------------------
 # render_release_manifest
 # ---------------------------------------------------------------------------
+
 
 def test_render_manifest(session, release):
     repo_svc.add_release_artifact(session, release.id, "image", artifact_uri="s3://img.bin")
@@ -259,6 +276,7 @@ def test_render_manifest_missing(session):
 # ---------------------------------------------------------------------------
 # index_repository
 # ---------------------------------------------------------------------------
+
 
 def test_index_repository(session, repo, release):
     repo_svc.promote_release(session, release.id, "published")

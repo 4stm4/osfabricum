@@ -22,7 +22,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from osfabricum.db.models import Distribution, DistributionConfigValue
+from osfabricum.db.models import DistributionConfigValue
 
 # ---------------------------------------------------------------------------
 # Config key catalogue
@@ -112,6 +112,7 @@ def _v(vals: dict[str, str], key: str) -> str:
 # File renderers — one per namespace
 # ---------------------------------------------------------------------------
 
+
 def _render_hostapd_conf(vals: dict[str, str]) -> str:
     return (
         "# /etc/hostapd.conf — rendered by osfabricum\n"
@@ -171,16 +172,16 @@ def _render_s40_network(vals: dict[str, str]) -> str:
         f"AP_IFACE={iface}\n"
         f"AP_ADDR={addr}\n"
         f"AP_PREFIX={prefix}\n\n"
-        "case \"$1\" in\n"
+        'case "$1" in\n'
         "start)\n"
         "    ip link set lo up 2>/dev/null || true\n"
-        "    ip link set \"$AP_IFACE\" up 2>/dev/null || true\n"
-        "    ip addr flush dev \"$AP_IFACE\" 2>/dev/null || true\n"
-        "    ip addr add \"$AP_ADDR/$AP_PREFIX\" dev \"$AP_IFACE\" 2>/dev/null || true\n"
+        '    ip link set "$AP_IFACE" up 2>/dev/null || true\n'
+        '    ip addr flush dev "$AP_IFACE" 2>/dev/null || true\n'
+        '    ip addr add "$AP_ADDR/$AP_PREFIX" dev "$AP_IFACE" 2>/dev/null || true\n'
         "    echo 1 > /proc/sys/net/ipv4/ip_forward\n"
         "    ;;\n"
         "stop)\n"
-        "    ip addr flush dev \"$AP_IFACE\" 2>/dev/null || true\n"
+        '    ip addr flush dev "$AP_IFACE" 2>/dev/null || true\n'
         "    ;;\n"
         "esac\n"
     )
@@ -199,6 +200,7 @@ _RENDERERS: list[tuple[set[str], str, Any]] = [
 # DB helpers
 # ---------------------------------------------------------------------------
 
+
 def get_config_values(session: Session, distribution_id: str) -> dict[str, str]:
     """Return all config key→value pairs for a distribution."""
     rows = session.scalars(
@@ -213,7 +215,7 @@ def set_config_value(
     session: Session, distribution_id: str, key: str, value: str | None
 ) -> DistributionConfigValue:
     """Upsert a single config value. Caller must commit."""
-    from datetime import datetime, UTC  # noqa: PLC0415
+    from datetime import UTC, datetime  # noqa: PLC0415
 
     if key not in CONFIG_SCHEMA:
         raise ValueError(f"Unknown config key: {key!r}")
@@ -240,6 +242,7 @@ def set_config_value(
 # ---------------------------------------------------------------------------
 # Compose-time renderer
 # ---------------------------------------------------------------------------
+
 
 def apply_distro_configs(
     stage_dir: Path,

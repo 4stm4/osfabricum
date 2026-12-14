@@ -123,7 +123,7 @@ def install_command(request: Request, _auth: WriteAuthDep = None) -> dict[str, A
         "  -e OSFABRICUM_DB_URL \\\n"
         "  osfabricum:latest \\\n"
         "  osfabricum-worker \\\n"
-        "    --worker-id \"remote-$(hostname)\""
+        '    --worker-id "remote-$(hostname)"'
     )
     return {"command": cmd, "warning": None}
 
@@ -143,7 +143,8 @@ def spawn_worker(
         if online_count >= max_w:
             raise HTTPException(
                 status_code=409,
-                detail=f"Already at maximum local workers ({max_w}). Stop one before adding another.",
+                detail=f"Already at maximum local workers ({max_w}). "
+                "Stop one before adding another.",
             )
         existing_ids = {w.hostname for w in all_workers}
 
@@ -194,7 +195,7 @@ def stop_worker(worker_id: str, request: Request, _auth: WriteAuthDep = None) ->
     if pid is None:
         raise HTTPException(
             status_code=422,
-            detail="Worker has no PID recorded — cannot stop remotely registered workers via the API",
+            detail="Worker has no PID recorded. The API cannot stop remote workers.",
         )
 
     try:

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
+from typing import Annotated
 
 import typer
 from rich.console import Console
@@ -40,7 +40,7 @@ def target_list(ctx: typer.Context) -> None:
 @app.command("list")
 def list_sets(
     ctx: typer.Context,
-    distribution_id: Optional[str] = typer.Option(None, "--dist"),
+    distribution_id: str | None = typer.Option(None, "--dist"),
 ) -> None:
     """List patch sets."""
     with sync_session(_db(ctx)) as s:
@@ -61,15 +61,13 @@ def create_set(
     ctx: typer.Context,
     name: str = typer.Argument(...),
     target_kind: str = typer.Option("kernel", "--target"),
-    distribution_id: Optional[str] = typer.Option(None, "--dist"),
+    distribution_id: str | None = typer.Option(None, "--dist"),
     description: str = typer.Option("", "--desc"),
 ) -> None:
     """Create a patch set."""
     with sync_session(_db(ctx)) as s:
         try:
-            ps = patches.create_patch_set(
-                s, name, distribution_id, description, target_kind
-            )
+            ps = patches.create_patch_set(s, name, distribution_id, description, target_kind)
             s.commit()
             console.print(f"[green]Created[/green] patch set [cyan]{ps.id}[/cyan]")
         except ValueError as exc:
@@ -83,8 +81,9 @@ def patch_add(
     patch_set_id: str = typer.Argument(...),
     sequence_num: int = typer.Argument(...),
     name: str = typer.Argument(...),
-    content_file: Optional[Path] = typer.Option(None, "--file", "-f",
-                                                  help="Read patch content from file"),
+    content_file: Annotated[
+        Path | None, typer.Option("--file", "-f", help="Read patch content from file")
+    ] = None,
     patch_format: str = typer.Option("diff", "--format"),
     enabled: bool = typer.Option(True, "--enabled/--disabled"),
     description: str = typer.Option("", "--desc"),
@@ -96,7 +95,10 @@ def patch_add(
     with sync_session(_db(ctx)) as s:
         try:
             p = patches.add_patch(
-                s, patch_set_id, sequence_num, name,
+                s,
+                patch_set_id,
+                sequence_num,
+                name,
                 patch_content=content,
                 patch_format=patch_format,
                 is_enabled=enabled,
@@ -131,7 +133,9 @@ def list_patches_cmd(
     t.add_column("Enabled")
     for p in all_patches:
         t.add_row(
-            str(p.sequence_num), p.name[:60], p.patch_format,
+            str(p.sequence_num),
+            p.name[:60],
+            p.patch_format,
             "[green]yes[/green]" if p.is_enabled else "[dim]no[/dim]",
         )
     console.print(t)
@@ -163,14 +167,15 @@ def apply_cmd(
     patch_set_id: str = typer.Argument(...),
     status: str = typer.Option("success", "--status"),
     applied_count: int = typer.Option(0, "--count"),
-    failed_seq: Optional[int] = typer.Option(None, "--failed-seq"),
-    error: Optional[str] = typer.Option(None, "--error"),
+    failed_seq: int | None = typer.Option(None, "--failed-seq"),
+    error: str | None = typer.Option(None, "--error"),
 ) -> None:
     """Record a patch application result."""
     with sync_session(_db(ctx)) as s:
         try:
             r = patches.record_application(
-                s, patch_set_id,
+                s,
+                patch_set_id,
                 status=status,
                 applied_count=applied_count,
                 failed_at_sequence=failed_seq,

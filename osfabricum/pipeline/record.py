@@ -7,12 +7,13 @@ for every pipeline run.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select, update
 
-from osfabricum.db.models import Build, BuildEvent, BuildJob
+from osfabricum.db.models import Artifact, Build, BuildEvent, BuildJob
 from osfabricum.db.session import sync_session
 
 
@@ -54,6 +55,7 @@ def update_build_status(
     *,
     db_url: str | None = None,
     event: tuple[str, dict[str, Any]] | None = None,
+    produced_artifact_ids: Sequence[str] = (),
 ) -> bool:
     """Update the build status unless the build has already been cancelled."""
     with sync_session(db_url) as session:
@@ -68,6 +70,12 @@ def update_build_status(
         if changed and event is not None:
             event_type, payload = event
             session.add(BuildEvent(build_id=build_id, event_type=event_type, payload_json=payload))
+        if changed and produced_artifact_ids:
+            session.execute(
+                update(Artifact)
+                .where(Artifact.id.in_(produced_artifact_ids), Artifact.producer_build_id.is_(None))
+                .values(producer_build_id=build_id)
+            )
         session.commit()
         return changed
 

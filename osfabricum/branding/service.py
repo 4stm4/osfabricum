@@ -367,9 +367,7 @@ def render_os_release(profile_id: str, *, db_url: str | None = None) -> dict[str
 
         # Check for a custom template first
         custom = s.scalars(
-            select(OsReleaseTemplate).where(
-                OsReleaseTemplate.branding_profile_id == profile_id
-            )
+            select(OsReleaseTemplate).where(OsReleaseTemplate.branding_profile_id == profile_id)
         ).first()
 
         if custom is not None:
@@ -554,9 +552,7 @@ def set_os_release_template(
         if s.get(BrandingProfile, profile_id) is None:
             raise ValueError(f"branding profile not found: {profile_id!r}")
         existing = s.scalars(
-            select(OsReleaseTemplate).where(
-                OsReleaseTemplate.branding_profile_id == profile_id
-            )
+            select(OsReleaseTemplate).where(OsReleaseTemplate.branding_profile_id == profile_id)
         ).first()
         if existing is not None:
             existing.template_text = template_text

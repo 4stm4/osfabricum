@@ -8,11 +8,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 
+import osfabricum.graphical as gr
 from osfabricum.db.models import Base
 from osfabricum.db.seed_data import seed_compositor_backends, seed_display_manager_backends
 from osfabricum.db.session import sync_session
-import osfabricum.graphical as gr
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -265,9 +264,7 @@ def test_render_session_config_with_session(db_url, profile_id):
 
 def test_render_hash_matches_manual(db_url, profile_id):
     result = gr.render_session_config(profile_id, db_url=db_url)
-    expected = "sha256:" + hashlib.sha256(
-        result["rendered_session_config"].encode()
-    ).hexdigest()
+    expected = "sha256:" + hashlib.sha256(result["rendered_session_config"].encode()).hexdigest()
     assert result["content_hash"] == expected
 
 
@@ -304,8 +301,8 @@ def test_render_profile_not_found(db_url):
 
 @pytest.fixture()
 def client(db_url):
-    from osfabricum.settings import DatabaseSettings, Settings
     from apps.api.app import create_app
+    from osfabricum.settings import DatabaseSettings, Settings
 
     settings = Settings(database=DatabaseSettings(url=db_url))
     test_app = create_app(settings=settings)
@@ -329,9 +326,10 @@ def test_http_list_dm_backends(client):
 
 
 def test_http_create_and_list(client):
-    r = client.post("/v1/graphical-profiles", json={
-        "name": "sway-session", "display_server": "wayland", "compositor": "sway"
-    })
+    r = client.post(
+        "/v1/graphical-profiles",
+        json={"name": "sway-session", "display_server": "wayland", "compositor": "sway"},
+    )
     assert r.status_code == 201
     pid = r.json()["id"]
 
@@ -355,13 +353,15 @@ def test_http_404(client):
 
 
 def test_http_render_session_config(client):
-    r = client.post("/v1/graphical-profiles", json={
-        "name": "render-test", "display_server": "wayland", "compositor": "sway"
-    })
+    r = client.post(
+        "/v1/graphical-profiles",
+        json={"name": "render-test", "display_server": "wayland", "compositor": "sway"},
+    )
     pid = r.json()["id"]
-    client.post(f"/v1/graphical-profiles/{pid}/sessions", json={
-        "name": "Sway", "session_type": "wayland", "exec_cmd": "sway", "is_default": True
-    })
+    client.post(
+        f"/v1/graphical-profiles/{pid}/sessions",
+        json={"name": "Sway", "session_type": "wayland", "exec_cmd": "sway", "is_default": True},
+    )
     r2 = client.post(f"/v1/graphical-profiles/{pid}/render-session-config")
     assert r2.status_code == 201
     body = r2.json()
@@ -372,9 +372,10 @@ def test_http_render_session_config(client):
 def test_http_add_component(client):
     r = client.post("/v1/graphical-profiles", json={"name": "comp-test"})
     pid = r.json()["id"]
-    r2 = client.post(f"/v1/graphical-profiles/{pid}/components", json={
-        "component_kind": "panel", "package_name": "xfce4-panel"
-    })
+    r2 = client.post(
+        f"/v1/graphical-profiles/{pid}/components",
+        json={"component_kind": "panel", "package_name": "xfce4-panel"},
+    )
     assert r2.status_code == 201
     r3 = client.get(f"/v1/graphical-profiles/{pid}")
     assert len(r3.json()["components"]) == 1

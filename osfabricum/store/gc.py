@@ -22,9 +22,9 @@ references its SHA-256.  All deletions honour ``dry_run``.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import func, select
 

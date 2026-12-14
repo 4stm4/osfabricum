@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 import typer
 from rich.console import Console
 from rich.table import Table
@@ -39,7 +37,7 @@ def format_list(ctx: typer.Context) -> None:
 @app.command("list")
 def list_profiles(
     ctx: typer.Context,
-    distribution_id: Optional[str] = typer.Option(None, "--dist"),
+    distribution_id: str | None = typer.Option(None, "--dist"),
 ) -> None:
     """List SDK profiles."""
     with sync_session(_db(ctx)) as s:
@@ -53,7 +51,10 @@ def list_profiles(
     t.add_column("Hash", style="dim")
     for p in profiles:
         t.add_row(
-            p.id, p.name, p.export_format, p.python_version,
+            p.id,
+            p.name,
+            p.export_format,
+            p.python_version,
             "[green]yes[/green]" if p.include_debug_symbols else "no",
             (p.content_hash or "")[:16] + "…" if p.content_hash else "—",
         )
@@ -65,7 +66,7 @@ def create_profile(
     ctx: typer.Context,
     name: str = typer.Argument(...),
     export_format: str = typer.Option("shell-env", "--format", "-f"),
-    distribution_id: Optional[str] = typer.Option(None, "--dist"),
+    distribution_id: str | None = typer.Option(None, "--dist"),
     description: str = typer.Option("", "--desc"),
     python_version: str = typer.Option("3.11", "--python"),
     include_debug_symbols: bool = typer.Option(False, "--debug/--no-debug"),
@@ -74,8 +75,13 @@ def create_profile(
     with sync_session(_db(ctx)) as s:
         try:
             p = sdk.create_sdk_profile(
-                s, name, export_format, distribution_id, description,
-                python_version, include_debug_symbols,
+                s,
+                name,
+                export_format,
+                distribution_id,
+                description,
+                python_version,
+                include_debug_symbols,
             )
             s.commit()
             console.print(f"[green]Created[/green] SDK profile [cyan]{p.id}[/cyan]")
@@ -121,10 +127,10 @@ def show_profile(ctx: typer.Context, profile_id: str) -> None:
 def update_profile(
     ctx: typer.Context,
     profile_id: str = typer.Argument(...),
-    export_format: Optional[str] = typer.Option(None, "--format"),
-    python_version: Optional[str] = typer.Option(None, "--python"),
-    description: Optional[str] = typer.Option(None, "--desc"),
-    include_debug_symbols: Optional[bool] = typer.Option(None, "--debug/--no-debug"),
+    export_format: str | None = typer.Option(None, "--format"),
+    python_version: str | None = typer.Option(None, "--python"),
+    description: str | None = typer.Option(None, "--desc"),
+    include_debug_symbols: bool | None = typer.Option(None, "--debug/--no-debug"),
 ) -> None:
     """Update SDK profile settings."""
     updates: dict = {}

@@ -2,10 +2,10 @@
 
 from osfabricum.services.service import (
     VALID_INIT_SYSTEMS,
+    VALID_OVERRIDE_SECTIONS,
     VALID_RESTART_POLICIES,
     VALID_UDEV_ACTIONS,
     VALID_UNIT_TYPES,
-    VALID_OVERRIDE_SECTIONS,
     add_device_rule,
     add_service_entry,
     create_service_profile,

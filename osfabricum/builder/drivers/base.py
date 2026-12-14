@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import subprocess
-from typing import Any
 from abc import ABC, abstractmethod
+from typing import Any
 
 from osfabricum.builder.context import BuildContext
 

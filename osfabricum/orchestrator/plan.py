@@ -14,6 +14,7 @@ from sqlalchemy import or_, select
 
 from osfabricum.db.models import Distribution, Kernel, PackageSet, Toolchain
 from osfabricum.db.session import sync_session
+from osfabricum.pipeline.preflight import build_blockers
 from osfabricum.resolver import resolve_plan
 
 
@@ -71,10 +72,10 @@ def resolve_plan_request(
     overrides: dict[str, Any] | None = None,
     db_url: str | None = None,
 ) -> dict[str, Any]:
-    """Resolve a plan (with name-based overrides) and return it as a dict."""
+    """Resolve a plan with name-based overrides and report any build blockers."""
     id_overrides = resolve_override_ids(overrides, distribution, db_url)
     plan = resolve_plan(distribution, profile, board, db_url=db_url, overrides=id_overrides)
-    return plan.to_dict()
+    return {**plan.to_dict(), "build_errors": build_blockers(plan)}
 
 
 def validate_plan(
@@ -97,8 +98,8 @@ def validate_plan(
     except ValueError as exc:
         return {"valid": False, "errors": [str(exc)], "missing_artifacts": [], "required_jobs": []}
     return {
-        "valid": True,
-        "errors": [],
+        "valid": not plan["build_errors"],
+        "errors": plan["build_errors"],
         "missing_artifacts": plan["missing_artifacts"],
         "required_jobs": plan["required_jobs"],
         "resolution_hash": plan["resolution_hash"],

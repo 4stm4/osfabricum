@@ -13,6 +13,7 @@ BUILD_ID = "build-uuid-0064"
 @pytest.fixture()
 def db_engine(tmp_path):
     from sqlalchemy import create_engine
+
     url = f"sqlite:///{tmp_path}/test_analysis.db"
     engine = create_engine(url)
     Base.metadata.create_all(engine)
@@ -22,6 +23,7 @@ def db_engine(tmp_path):
 @pytest.fixture()
 def session(db_engine):
     from sqlalchemy.orm import Session
+
     with Session(db_engine) as s:
         yield s
 
@@ -29,6 +31,7 @@ def session(db_engine):
 # ---------------------------------------------------------------------------
 # analyze_build
 # ---------------------------------------------------------------------------
+
 
 def test_analyze_time(session):
     a = an_svc.analyze_build(session, build_id=BUILD_ID, analysis_kind="time")
@@ -74,6 +77,7 @@ def test_analyze_invalid_kind(session):
 # list_build_analyses
 # ---------------------------------------------------------------------------
 
+
 def test_list_empty(session):
     assert an_svc.list_build_analyses(session, build_id=BUILD_ID) == []
 
@@ -99,6 +103,7 @@ def test_list_filter_by_kind(session):
 # get_build_analysis
 # ---------------------------------------------------------------------------
 
+
 def test_get_existing(session):
     a = an_svc.analyze_build(session, build_id=BUILD_ID, analysis_kind="time")
     session.commit()
@@ -115,6 +120,7 @@ def test_get_missing_raises(session):
 # determinism
 # ---------------------------------------------------------------------------
 
+
 def test_report_deterministic(session):
     a1 = an_svc.analyze_build(session, build_id=BUILD_ID, analysis_kind="time")
     session.commit()
@@ -127,6 +133,7 @@ def test_report_deterministic(session):
 
 def test_summary_json_present(session):
     import json
+
     a = an_svc.analyze_build(session, build_id=BUILD_ID, analysis_kind="time")
     session.commit()
     if a.summary_json:

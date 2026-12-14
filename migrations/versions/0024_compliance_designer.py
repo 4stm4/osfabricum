@@ -64,9 +64,7 @@ def upgrade() -> None:
         sa.Column("rendered_at", sa.DateTime, nullable=True),
         sa.Column("created_at", sa.DateTime, nullable=False),
         sa.Column("updated_at", sa.DateTime, nullable=False),
-        sa.UniqueConstraint(
-            "distribution_id", "name", name="uq_compliance_profiles_dist_name"
-        ),
+        sa.UniqueConstraint("distribution_id", "name", name="uq_compliance_profiles_dist_name"),
     )
     op.create_index(
         "ix_compliance_profiles_distribution_id",
@@ -86,9 +84,7 @@ def upgrade() -> None:
         sa.Column("spdx_id", sa.String(64), nullable=False),
         sa.Column("policy", sa.String(8), nullable=False, default="allow"),
         sa.Column("reason", sa.Text, nullable=True),
-        sa.UniqueConstraint(
-            "profile_id", "spdx_id", name="uq_license_rules_profile_spdx"
-        ),
+        sa.UniqueConstraint("profile_id", "spdx_id", name="uq_license_rules_profile_spdx"),
     )
     op.create_index("ix_license_rules_profile_id", "license_rules", ["profile_id"])
 
@@ -107,9 +103,7 @@ def upgrade() -> None:
         sa.Column("package_name", sa.String(128), nullable=True),
         sa.Column("affected_version", sa.String(64), nullable=True),
         sa.Column("reason", sa.Text, nullable=True),
-        sa.UniqueConstraint(
-            "profile_id", "cve_id", name="uq_vuln_gates_profile_cve"
-        ),
+        sa.UniqueConstraint("profile_id", "cve_id", name="uq_vuln_gates_profile_cve"),
     )
     op.create_index("ix_vuln_gates_profile_id", "vuln_gates", ["profile_id"])
 
@@ -130,7 +124,9 @@ def upgrade() -> None:
         sa.Column("source_url", sa.String(512), nullable=True),
         sa.Column("is_source_available", sa.Boolean, nullable=False, default=True),
         sa.UniqueConstraint(
-            "profile_id", "package_name", "package_version",
+            "profile_id",
+            "package_name",
+            "package_version",
             name="uq_sbom_entries_profile_pkg_ver",
         ),
     )
@@ -148,10 +144,7 @@ def upgrade() -> None:
         sa.column("display_order", sa.Integer),
     )
     existing = {
-        row[0]
-        for row in bind.execute(
-            sa.text("SELECT spdx_id FROM spdx_license_kinds")
-        ).fetchall()
+        row[0] for row in bind.execute(sa.text("SELECT spdx_id FROM spdx_license_kinds")).fetchall()
     }
     for spdx_id, name, is_copyleft, is_permissive, display_order in SPDX_LICENSE_KINDS:
         if spdx_id in existing:

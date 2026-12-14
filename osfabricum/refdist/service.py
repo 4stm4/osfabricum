@@ -59,20 +59,16 @@ class RefDistProfile:
 REFERENCE_DIST_NAMES = ("tinywifi", "netos", "ocultum")
 
 
-def list_reference_distributions(session: "Session") -> list[RefDistSummary]:
+def list_reference_distributions(session: Session) -> list[RefDistSummary]:
     """Return summary records for all known reference distributions."""
     class_map = {c.id: c.name for c in session.scalars(select(DistributionClass)).all()}
     summaries: list[RefDistSummary] = []
     for dist_name in REFERENCE_DIST_NAMES:
-        dist = session.scalars(
-            select(Distribution).where(Distribution.name == dist_name)
-        ).first()
+        dist = session.scalars(select(Distribution).where(Distribution.name == dist_name)).first()
         if dist is None:
             continue
 
-        profiles = session.scalars(
-            select(Profile).where(Profile.distribution_id == dist.id)
-        ).all()
+        profiles = session.scalars(select(Profile).where(Profile.distribution_id == dist.id)).all()
         profile_names = [p.name for p in profiles]
 
         package_count = _count_packages_for_dist(session, dist.id)
@@ -83,41 +79,37 @@ def list_reference_distributions(session: "Session") -> list[RefDistSummary]:
             select(PackageSet).where(PackageSet.distribution_id == dist.id)
         ).all()
 
-        summaries.append(RefDistSummary(
-            id=dist.id,
-            name=dist.name,
-            description=dist.description,
-            class_name=class_map.get(dist.class_id) if dist.class_id else None,
-            default_channel=dist.default_channel,
-            profiles=profile_names,
-            package_count=package_count,
-            group_count=len(group_count),
-            set_count=len(set_count),
-        ))
+        summaries.append(
+            RefDistSummary(
+                id=dist.id,
+                name=dist.name,
+                description=dist.description,
+                class_name=class_map.get(dist.class_id) if dist.class_id else None,
+                default_channel=dist.default_channel,
+                profiles=profile_names,
+                package_count=package_count,
+                group_count=len(group_count),
+                set_count=len(set_count),
+            )
+        )
     return summaries
 
 
-def get_reference_distribution(
-    session: "Session", name: str
-) -> RefDistSummary | None:
+def get_reference_distribution(session: Session, name: str) -> RefDistSummary | None:
     """Return summary for a single reference distribution by name."""
     summaries = list_reference_distributions(session)
     return next((s for s in summaries if s.name == name), None)
 
 
-def get_reference_distribution_by_id(
-    session: "Session", dist_id: str
-) -> RefDistSummary | None:
+def get_reference_distribution_by_id(session: Session, dist_id: str) -> RefDistSummary | None:
     """Return summary for a single reference distribution by id."""
     summaries = list_reference_distributions(session)
     return next((s for s in summaries if s.id == dist_id), None)
 
 
-def list_reference_profiles(session: "Session", dist_name: str) -> list[RefDistProfile]:
+def list_reference_profiles(session: Session, dist_name: str) -> list[RefDistProfile]:
     """Return detailed profile info for a reference distribution."""
-    dist = session.scalars(
-        select(Distribution).where(Distribution.name == dist_name)
-    ).first()
+    dist = session.scalars(select(Distribution).where(Distribution.name == dist_name)).first()
     if dist is None:
         return []
 
@@ -125,13 +117,14 @@ def list_reference_profiles(session: "Session", dist_name: str) -> list[RefDistP
     arch_map = {a.id: a.name for a in session.scalars(select(Architecture)).all()}
     kernel_map = {k.id: k for k in session.scalars(select(Kernel)).all()}
     tc_map = {t.id: t.name for t in session.scalars(select(Toolchain)).all()}
-    pset_map = {ps.id: ps.name for ps in session.scalars(
-        select(PackageSet).where(PackageSet.distribution_id == dist.id)
-    ).all()}
+    pset_map = {
+        ps.id: ps.name
+        for ps in session.scalars(
+            select(PackageSet).where(PackageSet.distribution_id == dist.id)
+        ).all()
+    }
 
-    profiles = session.scalars(
-        select(Profile).where(Profile.distribution_id == dist.id)
-    ).all()
+    profiles = session.scalars(select(Profile).where(Profile.distribution_id == dist.id)).all()
 
     result: list[RefDistProfile] = []
     for prof in profiles:
@@ -142,21 +135,23 @@ def list_reference_profiles(session: "Session", dist_name: str) -> list[RefDistP
         if prof.package_set_id:
             packages = _packages_for_set(session, prof.package_set_id)
 
-        result.append(RefDistProfile(
-            id=prof.id,
-            name=prof.name,
-            distribution_id=dist.id,
-            board_name=board.name if board else None,
-            arch_name=arch_map.get(board.arch_id) if board else None,
-            kernel_name=f"{kern.name}-{kern.version}" if kern else None,
-            toolchain_name=tc_map.get(prof.toolchain_id) if prof.toolchain_id else None,
-            package_set_name=pset_map.get(prof.package_set_id) if prof.package_set_id else None,
-            packages=packages,
-        ))
+        result.append(
+            RefDistProfile(
+                id=prof.id,
+                name=prof.name,
+                distribution_id=dist.id,
+                board_name=board.name if board else None,
+                arch_name=arch_map.get(board.arch_id) if board else None,
+                kernel_name=f"{kern.name}-{kern.version}" if kern else None,
+                toolchain_name=tc_map.get(prof.toolchain_id) if prof.toolchain_id else None,
+                package_set_name=pset_map.get(prof.package_set_id) if prof.package_set_id else None,
+                packages=packages,
+            )
+        )
     return result
 
 
-def _count_packages_for_dist(session: "Session", dist_id: str) -> int:
+def _count_packages_for_dist(session: Session, dist_id: str) -> int:
     """Count distinct packages reachable from any package set of a distribution."""
     pkg_ids: set[str] = set()
     for pset in session.scalars(
@@ -167,16 +162,14 @@ def _count_packages_for_dist(session: "Session", dist_id: str) -> int:
     return len(pkg_ids)
 
 
-def _package_ids_for_set(session: "Session", set_id: str) -> list[str]:
+def _package_ids_for_set(session: Session, set_id: str) -> list[str]:
     pkg_ids: list[str] = []
     for member in session.scalars(
         select(PackageSetMember).where(PackageSetMember.set_id == set_id)
     ).all():
         if member.member_kind == "group" and member.group_id:
             for gm in session.scalars(
-                select(PackageGroupMember).where(
-                    PackageGroupMember.group_id == member.group_id
-                )
+                select(PackageGroupMember).where(PackageGroupMember.group_id == member.group_id)
             ).all():
                 pkg_ids.append(gm.package_id)
         elif member.member_kind == "package" and member.package_id:
@@ -184,32 +177,24 @@ def _package_ids_for_set(session: "Session", set_id: str) -> list[str]:
     return pkg_ids
 
 
-def _packages_for_set(session: "Session", set_id: str) -> list[str]:
+def _packages_for_set(session: Session, set_id: str) -> list[str]:
     """Return sorted list of package names reachable from a package set."""
     pkg_ids = _package_ids_for_set(session, set_id)
     if not pkg_ids:
         return []
-    pkgs = session.scalars(
-        select(Package).where(Package.id.in_(list(set(pkg_ids))))
-    ).all()
+    pkgs = session.scalars(select(Package).where(Package.id.in_(list(set(pkg_ids))))).all()
     return sorted(p.name for p in pkgs)
 
 
-def validate_reference_distribution(
-    session: "Session", dist_name: str
-) -> dict[str, Any]:
+def validate_reference_distribution(session: Session, dist_name: str) -> dict[str, Any]:
     """Validate that a reference distribution is fully seeded."""
-    dist = session.scalars(
-        select(Distribution).where(Distribution.name == dist_name)
-    ).first()
+    dist = session.scalars(select(Distribution).where(Distribution.name == dist_name)).first()
     if dist is None:
         return {"valid": False, "errors": [f"Distribution '{dist_name}' not found"]}
 
     errors: list[str] = []
 
-    profiles = session.scalars(
-        select(Profile).where(Profile.distribution_id == dist.id)
-    ).all()
+    profiles = session.scalars(select(Profile).where(Profile.distribution_id == dist.id)).all()
     if not profiles:
         errors.append("No profiles defined")
     else:

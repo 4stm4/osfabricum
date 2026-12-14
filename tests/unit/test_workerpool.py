@@ -11,6 +11,7 @@ from osfabricum.db.models import Base
 @pytest.fixture()
 def db_engine(tmp_path):
     from sqlalchemy import create_engine
+
     url = f"sqlite:///{tmp_path}/test_workerpool.db"
     engine = create_engine(url)
     Base.metadata.create_all(engine)
@@ -20,6 +21,7 @@ def db_engine(tmp_path):
 @pytest.fixture()
 def session(db_engine):
     from sqlalchemy.orm import Session
+
     with Session(db_engine) as s:
         yield s
 
@@ -34,6 +36,7 @@ def pool(session):
 # ---------------------------------------------------------------------------
 # create_worker_pool
 # ---------------------------------------------------------------------------
+
 
 def test_create_pool(session):
     p = wp_svc.create_worker_pool(session, name="test-pool", pool_kind="local")
@@ -51,6 +54,7 @@ def test_create_pool_invalid_kind(session):
 # ---------------------------------------------------------------------------
 # list_worker_pools
 # ---------------------------------------------------------------------------
+
 
 def test_list_empty(session):
     assert wp_svc.list_worker_pools(session) == []
@@ -75,6 +79,7 @@ def test_list_pools_filter_by_kind(session, pool):
 # get_worker_pool
 # ---------------------------------------------------------------------------
 
+
 def test_get_pool(session, pool):
     fetched = wp_svc.get_worker_pool(session, pool.id)
     assert fetched.id == pool.id
@@ -88,6 +93,7 @@ def test_get_pool_missing(session):
 # ---------------------------------------------------------------------------
 # update_worker_pool
 # ---------------------------------------------------------------------------
+
 
 def test_update_pool(session, pool):
     updated = wp_svc.update_worker_pool(session, pool.id, label="Updated", max_parallelism=8)
@@ -104,6 +110,7 @@ def test_update_pool_invalid_kind(session, pool):
 # ---------------------------------------------------------------------------
 # add_pool_member
 # ---------------------------------------------------------------------------
+
 
 def test_add_member(session, pool):
     m = wp_svc.add_pool_member(session, pool_id=pool.id, worker_id="worker-001")
@@ -131,6 +138,7 @@ def test_list_pool_members(session, pool):
 # add_job_affinity
 # ---------------------------------------------------------------------------
 
+
 def test_add_affinity(session, pool):
     a = wp_svc.add_job_affinity(session, pool.id, job_kind="build", weight=10)
     session.commit()
@@ -149,6 +157,7 @@ def test_list_affinities(session, pool):
 # ---------------------------------------------------------------------------
 # set_pool_quota
 # ---------------------------------------------------------------------------
+
 
 def test_set_quota(session, pool):
     q = wp_svc.set_pool_quota(session, pool.id, resource_kind="cpu", limit_value=8)

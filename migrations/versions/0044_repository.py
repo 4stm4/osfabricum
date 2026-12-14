@@ -46,8 +46,10 @@ def upgrade() -> None:
         "repository_indexes",
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column(
-            "repository_id", sa.String(36),
-            sa.ForeignKey("repositories.id", ondelete="CASCADE"), nullable=False,
+            "repository_id",
+            sa.String(36),
+            sa.ForeignKey("repositories.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("channel", sa.String(32), nullable=False),
         sa.Column("rendered_index", sa.Text, nullable=True),
@@ -60,8 +62,10 @@ def upgrade() -> None:
         "published_releases",
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column(
-            "distribution_id", sa.String(36),
-            sa.ForeignKey("distributions.id", ondelete="SET NULL"), nullable=True,
+            "distribution_id",
+            sa.String(36),
+            sa.ForeignKey("distributions.id", ondelete="SET NULL"),
+            nullable=True,
         ),
         sa.Column("channel", sa.String(32), nullable=False),
         sa.Column("version", sa.String(128), nullable=False),
@@ -77,18 +81,20 @@ def upgrade() -> None:
         "release_artifacts",
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column(
-            "release_id", sa.String(36),
-            sa.ForeignKey("published_releases.id", ondelete="CASCADE"), nullable=False,
+            "release_id",
+            sa.String(36),
+            sa.ForeignKey("published_releases.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column(
-            "artifact_id", sa.String(36),
-            sa.ForeignKey("artifacts.id", ondelete="SET NULL"), nullable=True,
+            "artifact_id",
+            sa.String(36),
+            sa.ForeignKey("artifacts.id", ondelete="SET NULL"),
+            nullable=True,
         ),
         sa.Column("artifact_role", sa.String(32), nullable=False, server_default="image"),
         sa.Column("artifact_uri", sa.String(512), nullable=True),
-        sa.UniqueConstraint(
-            "release_id", "artifact_role", name="uq_release_artifacts_rel_role"
-        ),
+        sa.UniqueConstraint("release_id", "artifact_role", name="uq_release_artifacts_rel_role"),
     )
 
     with Session(bind) as session:

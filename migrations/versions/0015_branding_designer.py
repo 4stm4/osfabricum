@@ -71,9 +71,7 @@ def upgrade() -> None:
         sa.Column("width_px", sa.Integer, nullable=True),
         sa.Column("height_px", sa.Integer, nullable=True),
         sa.Column("created_at", sa.DateTime, nullable=False),
-        sa.UniqueConstraint(
-            "branding_profile_id", "name", name="uq_branding_assets_profile_name"
-        ),
+        sa.UniqueConstraint("branding_profile_id", "name", name="uq_branding_assets_profile_name"),
     )
     op.create_index("ix_branding_assets_profile_id", "branding_assets", ["branding_profile_id"])
 
@@ -94,9 +92,7 @@ def upgrade() -> None:
             "branding_profile_id", "stage", name="uq_branding_targets_profile_stage"
         ),
     )
-    op.create_index(
-        "ix_branding_targets_profile_id", "branding_targets", ["branding_profile_id"]
-    )
+    op.create_index("ix_branding_targets_profile_id", "branding_targets", ["branding_profile_id"])
 
     op.create_table(
         "os_release_templates",

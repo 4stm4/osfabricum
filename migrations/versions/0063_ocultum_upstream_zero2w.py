@@ -8,10 +8,17 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from osfabricum.db.models import (
-    Board, Distribution, PackageGroup, PackageSet, PackageSetMember, Profile,
+    Board,
+    Distribution,
+    PackageGroup,
+    PackageSet,
+    PackageSetMember,
+    Profile,
 )
 from osfabricum.db.seed_data import (
-    seed_distribution_catalog, seed_kernels_from_yaml, seed_ocultum_reference,
+    seed_distribution_catalog,
+    seed_kernels_from_yaml,
+    seed_ocultum_reference,
 )
 from osfabricum.firmware.fetch import register_firmware
 
@@ -23,15 +30,19 @@ depends_on = None
 
 def _remove_minimal_groups(session: Session, names: tuple[str, ...]) -> None:
     dist_id = select(Distribution.id).where(Distribution.name == "ocultum").scalar_subquery()
-    set_id = select(PackageSet.id).where(
-        PackageSet.distribution_id == dist_id, PackageSet.name == "ocultum-minimal"
-    ).scalar_subquery()
+    set_id = (
+        select(PackageSet.id)
+        .where(PackageSet.distribution_id == dist_id, PackageSet.name == "ocultum-minimal")
+        .scalar_subquery()
+    )
     groups = select(PackageGroup.id).where(
         PackageGroup.distribution_id == dist_id, PackageGroup.name.in_(names)
     )
-    session.execute(delete(PackageSetMember).where(
-        PackageSetMember.set_id == set_id, PackageSetMember.group_id.in_(groups)
-    ))
+    session.execute(
+        delete(PackageSetMember).where(
+            PackageSetMember.set_id == set_id, PackageSetMember.group_id.in_(groups)
+        )
+    )
 
 
 def upgrade() -> None:
@@ -51,9 +62,12 @@ def downgrade() -> None:
         _remove_minimal_groups(session, ("ocultum-core",))
         previous_board = session.scalar(select(Board.id).where(Board.name == "qemu-x86_64"))
         dist_id = session.scalar(select(Distribution.id).where(Distribution.name == "ocultum"))
-        profiles = session.scalars(select(Profile).where(
-            Profile.distribution_id == dist_id, Profile.name.in_(("minimal", "communicator", "dev"))
-        ))
+        profiles = session.scalars(
+            select(Profile).where(
+                Profile.distribution_id == dist_id,
+                Profile.name.in_(("minimal", "communicator", "dev")),
+            )
+        )
         for profile in profiles:
             inputs = dict(profile.inputs_json or {})
             inputs.pop("lock_board", None)

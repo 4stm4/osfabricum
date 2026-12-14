@@ -8,7 +8,6 @@ from osfabricum import sdk
 from osfabricum.db.models import Base
 from osfabricum.db.seed_data import seed_sdk_export_kinds
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -111,7 +110,8 @@ def test_create_profile_duplicate(session, profile):
 
 def test_create_profile_with_options(session):
     p = sdk.create_sdk_profile(
-        session, "full-sdk",
+        session,
+        "full-sdk",
         export_format="pip",
         python_version="3.12",
         include_debug_symbols=True,
@@ -152,7 +152,8 @@ def test_get_profile_not_found(session):
 
 def test_update_profile(session, profile):
     sdk.update_sdk_profile(
-        session, profile.id,
+        session,
+        profile.id,
         export_format="pip",
         python_version="3.12",
         include_debug_symbols=True,
@@ -207,17 +208,18 @@ def test_set_variable_upsert(session, profile):
 
 
 def test_set_variable_secret(session, profile):
-    v = sdk.set_sdk_variable(
-        session, profile.id, "API_TOKEN", "s3cr3t", is_secret=True
-    )
+    v = sdk.set_sdk_variable(session, profile.id, "API_TOKEN", "s3cr3t", is_secret=True)
     session.commit()
     assert v.is_secret is True
 
 
 def test_set_variable_with_description(session, profile):
     v = sdk.set_sdk_variable(
-        session, profile.id, "CROSS_COMPILE", "aarch64-linux-gnu-",
-        description="Cross-compiler prefix"
+        session,
+        profile.id,
+        "CROSS_COMPILE",
+        "aarch64-linux-gnu-",
+        description="Cross-compiler prefix",
     )
     session.commit()
     assert v.description == "Cross-compiler prefix"
@@ -332,9 +334,7 @@ def test_render_docker_debug_symbols(session):
 
 
 def test_render_pip_python_version(session):
-    p = sdk.create_sdk_profile(
-        session, "pip312", export_format="pip", python_version="3.12"
-    )
+    p = sdk.create_sdk_profile(session, "pip312", export_format="pip", python_version="3.12")
     session.flush()
     p = sdk.render_sdk_export(session, p.id)
     assert "3.12" in p.rendered_setup_script

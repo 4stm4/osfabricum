@@ -12,10 +12,12 @@ from osfabricum.db.seed_data import seed_import_kinds
 @pytest.fixture()
 def db_engine(tmp_path):
     from sqlalchemy import create_engine
+
     url = f"sqlite:///{tmp_path}/test_importers.db"
     engine = create_engine(url)
     Base.metadata.create_all(engine)
     from sqlalchemy.orm import Session
+
     with Session(engine) as s:
         seed_import_kinds(s)
         s.commit()
@@ -25,6 +27,7 @@ def db_engine(tmp_path):
 @pytest.fixture()
 def session(db_engine):
     from sqlalchemy.orm import Session
+
     with Session(db_engine) as s:
         yield s
 
@@ -32,6 +35,7 @@ def session(db_engine):
 # ---------------------------------------------------------------------------
 # list_import_kinds
 # ---------------------------------------------------------------------------
+
 
 def test_list_import_kinds(session):
     kinds = imp_svc.list_import_kinds(session)
@@ -46,8 +50,11 @@ def test_list_import_kinds(session):
 # create_import_job
 # ---------------------------------------------------------------------------
 
+
 def test_create_job(session):
-    job = imp_svc.create_import_job(session, import_kind="buildroot", source_data="BR2_PACKAGE_BUSYBOX=y\n")
+    job = imp_svc.create_import_job(
+        session, import_kind="buildroot", source_data="BR2_PACKAGE_BUSYBOX=y\n"
+    )
     session.commit()
     assert job.id
     assert job.import_kind == "buildroot"
@@ -62,6 +69,7 @@ def test_create_job_invalid_kind(session):
 # ---------------------------------------------------------------------------
 # list_import_jobs
 # ---------------------------------------------------------------------------
+
 
 def test_list_empty(session):
     assert imp_svc.list_import_jobs(session) == []
@@ -78,6 +86,7 @@ def test_list_filter_by_kind(session):
 # ---------------------------------------------------------------------------
 # get_import_job
 # ---------------------------------------------------------------------------
+
 
 def test_get_existing(session):
     job = imp_svc.create_import_job(session, import_kind="alpine")
@@ -103,6 +112,7 @@ BR2_PACKAGE_GZIP=y
 # BR2_PACKAGE_COMMENTED is not set
 """
 
+
 def test_run_import_buildroot(session):
     job = imp_svc.create_import_job(session, import_kind="buildroot", source_data=BR2_CONFIG)
     session.commit()
@@ -127,6 +137,7 @@ def test_run_import_buildroot_no_data(session):
 
 DEBIAN_PACKAGES = "busybox\nbash\ngzip\n\n# comment\n"
 
+
 def test_run_import_debian(session):
     job = imp_svc.create_import_job(session, import_kind="debian", source_data=DEBIAN_PACKAGES)
     session.commit()
@@ -145,6 +156,7 @@ CONFIG_BASH=y
 # CONFIG_THING is not set
 """
 
+
 def test_run_import_kconfig(session):
     job = imp_svc.create_import_job(session, import_kind="kconfig", source_data=KCONFIG)
     session.commit()
@@ -156,6 +168,7 @@ def test_run_import_kconfig(session):
 # ---------------------------------------------------------------------------
 # get_import_report
 # ---------------------------------------------------------------------------
+
 
 def test_get_report_after_run(session):
     job = imp_svc.create_import_job(session, import_kind="buildroot", source_data=BR2_CONFIG)

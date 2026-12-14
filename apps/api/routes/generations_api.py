@@ -20,8 +20,12 @@ def list_rollback_kinds(req: Request) -> list[dict]:
     with sync_session(_db(req)) as s:
         kinds = gen_svc.list_rollback_kinds(s)
     return [
-        {"kind": k.kind, "label": k.label, "description": k.description,
-         "display_order": k.display_order}
+        {
+            "kind": k.kind,
+            "label": k.label,
+            "description": k.description,
+            "display_order": k.display_order,
+        }
         for k in kinds
     ]
 
@@ -53,7 +57,8 @@ def create_generation(req: Request, body: dict) -> dict:
             s.refresh(g)
         except (KeyError, ValueError) as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return _gen_dict(g)
 
 
@@ -64,7 +69,8 @@ def get_generation(req: Request, generation_id: str) -> dict:
             g = gen_svc.get_generation(s, generation_id)
         except KeyError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=404, detail=str(exc))
+
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     return _gen_dict(g)
 
 
@@ -73,7 +79,8 @@ def update_generation(req: Request, generation_id: str, body: dict) -> dict:
     with sync_session(_db(req)) as s:
         try:
             g = gen_svc.update_generation(
-                s, generation_id,
+                s,
+                generation_id,
                 status=body.get("status"),
                 description=body.get("description"),
             )
@@ -81,10 +88,12 @@ def update_generation(req: Request, generation_id: str, body: dict) -> dict:
             s.refresh(g)
         except KeyError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=404, detail=str(exc))
+
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return _gen_dict(g)
 
 
@@ -93,7 +102,8 @@ def add_generation_artifact(req: Request, generation_id: str, body: dict) -> dic
     with sync_session(_db(req)) as s:
         try:
             a = gen_svc.add_generation_artifact(
-                s, generation_id,
+                s,
+                generation_id,
                 artifact_role=body["artifact_role"],
                 artifact_id=body.get("artifact_id"),
                 artifact_uri=body.get("artifact_uri"),
@@ -102,10 +112,13 @@ def add_generation_artifact(req: Request, generation_id: str, body: dict) -> dic
             s.refresh(a)
         except (KeyError, ValueError) as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {
-        "id": a.id, "generation_id": a.generation_id,
-        "artifact_role": a.artifact_role, "artifact_id": a.artifact_id,
+        "id": a.id,
+        "generation_id": a.generation_id,
+        "artifact_role": a.artifact_role,
+        "artifact_id": a.artifact_id,
         "artifact_uri": a.artifact_uri,
     }
 
@@ -118,7 +131,8 @@ def add_rollback_target(req: Request, generation_id: str, body: dict) -> dict:
     with sync_session(_db(req)) as s:
         try:
             t = gen_svc.add_rollback_target(
-                s, generation_id,
+                s,
+                generation_id,
                 target_generation_number=body["target_generation_number"],
                 rollback_kind=body.get("rollback_kind", "full"),
                 priority=body.get("priority", 0),
@@ -127,11 +141,14 @@ def add_rollback_target(req: Request, generation_id: str, body: dict) -> dict:
             s.refresh(t)
         except (KeyError, ValueError) as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {
-        "id": t.id, "generation_id": t.generation_id,
+        "id": t.id,
+        "generation_id": t.generation_id,
         "target_generation_number": t.target_generation_number,
-        "rollback_kind": t.rollback_kind, "priority": t.priority,
+        "rollback_kind": t.rollback_kind,
+        "priority": t.priority,
         "created_at": t.created_at.isoformat() if t.created_at else None,
     }
 
@@ -145,7 +162,8 @@ def render_generation_manifest(req: Request, generation_id: str) -> dict:
             s.refresh(g)
         except KeyError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=404, detail=str(exc))
+
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     return _gen_dict(g, include_rendered=True)
 
 
@@ -157,18 +175,22 @@ def render_rollback_plan(req: Request, generation_id: str, body: dict) -> dict:
     with sync_session(_db(req)) as s:
         try:
             t = gen_svc.render_rollback_plan(
-                s, generation_id,
+                s,
+                generation_id,
                 target_generation_number=body["target_generation_number"],
             )
             s.commit()
             s.refresh(t)
         except (KeyError, ValueError) as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {
-        "id": t.id, "generation_id": t.generation_id,
+        "id": t.id,
+        "generation_id": t.generation_id,
         "target_generation_number": t.target_generation_number,
-        "rollback_kind": t.rollback_kind, "priority": t.priority,
+        "rollback_kind": t.rollback_kind,
+        "priority": t.priority,
         "rendered_rollback_plan": t.rendered_rollback_plan,
     }
 

@@ -95,7 +95,7 @@ def download_artifact(artifact_id: str, request: Request) -> FileResponse:
     try:
         store_root = Path(request.app.state.settings.store.root)
     except AttributeError:
-        raise HTTPException(status_code=503, detail="Store not configured")
+        raise HTTPException(status_code=503, detail="Store not configured") from None
     with sync_session(db_url) as session:
         art = session.scalar(select(Artifact).where(Artifact.id == artifact_id))
         if art is None:

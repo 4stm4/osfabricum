@@ -253,9 +253,9 @@ def test_http_create_and_publish_feed(client):
 
 
 def test_http_get_feed(client):
-    fid = client.post(
-        "/v1/package-feeds", json={"name": "show-feed", "channel": "stable"}
-    ).json()["id"]
+    fid = client.post("/v1/package-feeds", json={"name": "show-feed", "channel": "stable"}).json()[
+        "id"
+    ]
     client.post(
         f"/v1/package-feeds/{fid}/index",
         json={"package_name": "musl", "version": "1.2.5", "cache_key": "pkgcache:xyz"},
@@ -278,9 +278,9 @@ def test_http_get_feed_not_found(client):
 
 
 def test_http_scope_feed(client):
-    fid = client.post(
-        "/v1/package-feeds", json={"name": "scoped-feed", "channel": "lts"}
-    ).json()["id"]
+    fid = client.post("/v1/package-feeds", json={"name": "scoped-feed", "channel": "lts"}).json()[
+        "id"
+    ]
     r = client.post(
         f"/v1/package-feeds/{fid}/scope",
         json={"distribution": "tinywifi", "arch": "armv6", "kernel_release": "6.1.90"},

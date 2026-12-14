@@ -44,9 +44,7 @@ from osfabricum.db.session import sync_session
 # ---------------------------------------------------------------------------
 
 VALID_MAC_KINDS: frozenset[str] = frozenset(name for name, *_ in SECURITY_MAC_KINDS)
-VALID_MODULE_TYPES: frozenset[str] = frozenset(
-    {"auth", "account", "session", "password"}
-)
+VALID_MODULE_TYPES: frozenset[str] = frozenset({"auth", "account", "session", "password"})
 VALID_CONTROL_FLAGS: frozenset[str] = frozenset(
     {"required", "requisite", "sufficient", "optional", "include", "substack"}
 )
@@ -125,8 +123,7 @@ def create_security_profile(
 ) -> dict[str, Any]:
     if mac_policy not in VALID_MAC_KINDS:
         raise ValueError(
-            f"unknown MAC policy {mac_policy!r}; "
-            f"valid: {', '.join(sorted(VALID_MAC_KINDS))}"
+            f"unknown MAC policy {mac_policy!r}; valid: {', '.join(sorted(VALID_MAC_KINDS))}"
         )
     now = _now()
     with sync_session(db_url) as s:
@@ -163,9 +160,7 @@ def list_security_profiles(
         return [_profile_to_dict(p) for p in s.scalars(q).all()]
 
 
-def get_security_profile(
-    profile_id: str, *, db_url: str | None = None
-) -> dict[str, Any]:
+def get_security_profile(profile_id: str, *, db_url: str | None = None) -> dict[str, Any]:
     """Return full profile with sysctl settings, MAC rules, PAM rules, capability grants."""
     with sync_session(db_url) as s:
         p = s.get(SecurityProfile, profile_id)
@@ -250,8 +245,7 @@ def update_security_profile(
     """Update profile fields; clears rendered cache."""
     if mac_policy is not None and mac_policy not in VALID_MAC_KINDS:
         raise ValueError(
-            f"unknown MAC policy {mac_policy!r}; "
-            f"valid: {', '.join(sorted(VALID_MAC_KINDS))}"
+            f"unknown MAC policy {mac_policy!r}; valid: {', '.join(sorted(VALID_MAC_KINDS))}"
         )
     with sync_session(db_url) as s:
         p = s.get(SecurityProfile, profile_id)
@@ -376,8 +370,7 @@ def add_pam_rule(
     """Add a PAM service configuration entry to a security profile."""
     if module_type not in VALID_MODULE_TYPES:
         raise ValueError(
-            f"unknown module type {module_type!r}; "
-            f"valid: {', '.join(sorted(VALID_MODULE_TYPES))}"
+            f"unknown module type {module_type!r}; valid: {', '.join(sorted(VALID_MODULE_TYPES))}"
         )
     if control_flag not in VALID_CONTROL_FLAGS:
         raise ValueError(
@@ -396,9 +389,7 @@ def add_pam_rule(
             )
         ).first()
         if existing is not None:
-            raise ValueError(
-                f"PAM rule for {service!r}/{module_type}/{module_path} already exists"
-            )
+            raise ValueError(f"PAM rule for {service!r}/{module_type}/{module_path} already exists")
         pr = PamRule(
             profile_id=profile_id,
             service=service,
@@ -505,11 +496,7 @@ def _build_sysctl(settings: list[SysctlSetting]) -> str:
 
 def _build_mac_rules(mac_rules: list[MacRule], mac_policy: str) -> str:
     if not mac_rules:
-        return (
-            _MAC_HEADER
-            + f"# MAC policy: {mac_policy}\n"
-            + "# no MAC rules configured\n"
-        )
+        return _MAC_HEADER + f"# MAC policy: {mac_policy}\n" + "# no MAC rules configured\n"
     sorted_rules = sorted(mac_rules, key=lambda mr: (mr.priority, mr.subject))
     lines: list[str] = [_MAC_HEADER, f"# MAC policy: {mac_policy}\n\n"]
     current_subject = None
@@ -548,9 +535,7 @@ def _build_pam_config(pam_rules: list[PamRule]) -> str:
         )
         for pr in sorted_rules:
             args = f" {pr.module_args}" if pr.module_args else ""
-            lines.append(
-                f"{pr.module_type:<12}{pr.control_flag:<16}{pr.module_path}{args}\n"
-            )
+            lines.append(f"{pr.module_type:<12}{pr.control_flag:<16}{pr.module_path}{args}\n")
     return "".join(lines)
 
 
@@ -573,9 +558,7 @@ def _build_capabilities(capability_grants: list[CapabilityGrant]) -> str:
     return "".join(lines)
 
 
-def render_security_config(
-    profile_id: str, *, db_url: str | None = None
-) -> dict[str, Any]:
+def render_security_config(profile_id: str, *, db_url: str | None = None) -> dict[str, Any]:
     """Generate sysctl conf, MAC rules, PAM config, capability manifest; store on row.
 
     All outputs are concatenated for the deterministic sha256: hash.
@@ -588,12 +571,8 @@ def render_security_config(
         sysctl_settings = s.scalars(
             select(SysctlSetting).where(SysctlSetting.profile_id == profile_id)
         ).all()
-        mac_rules = s.scalars(
-            select(MacRule).where(MacRule.profile_id == profile_id)
-        ).all()
-        pam_rules = s.scalars(
-            select(PamRule).where(PamRule.profile_id == profile_id)
-        ).all()
+        mac_rules = s.scalars(select(MacRule).where(MacRule.profile_id == profile_id)).all()
+        pam_rules = s.scalars(select(PamRule).where(PamRule.profile_id == profile_id)).all()
         capability_grants = s.scalars(
             select(CapabilityGrant).where(CapabilityGrant.profile_id == profile_id)
         ).all()

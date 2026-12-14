@@ -20,8 +20,12 @@ def list_channels(req: Request) -> list[dict]:
     with sync_session(_db(req)) as s:
         channels = repo_svc.list_release_channels(s)
     return [
-        {"channel": c.channel, "label": c.label, "description": c.description,
-         "display_order": c.display_order}
+        {
+            "channel": c.channel,
+            "label": c.label,
+            "description": c.description,
+            "display_order": c.display_order,
+        }
         for c in channels
     ]
 
@@ -38,7 +42,8 @@ def create_repository(req: Request, body: dict) -> dict:
     with sync_session(_db(req)) as s:
         try:
             r = repo_svc.create_repository(
-                s, name=body["name"],
+                s,
+                name=body["name"],
                 repo_kind=body.get("repo_kind", "image"),
                 label=body.get("label", ""),
                 description=body.get("description", ""),
@@ -49,7 +54,8 @@ def create_repository(req: Request, body: dict) -> dict:
             s.refresh(r)
         except ValueError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return _repo_dict(r)
 
 
@@ -60,7 +66,8 @@ def get_repository(req: Request, repo_id: str) -> dict:
             r = repo_svc.get_repository(s, repo_id)
         except KeyError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=404, detail=str(exc))
+
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     return _repo_dict(r)
 
 
@@ -75,10 +82,13 @@ def index_repository(req: Request, repo_id: str, body: dict | None = None) -> di
             s.refresh(idx)
         except KeyError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=404, detail=str(exc))
+
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {
-        "id": idx.id, "repository_id": idx.repository_id,
-        "channel": idx.channel, "content_hash": idx.content_hash,
+        "id": idx.id,
+        "repository_id": idx.repository_id,
+        "channel": idx.channel,
+        "content_hash": idx.content_hash,
         "indexed_at": idx.indexed_at.isoformat() if idx.indexed_at else None,
         "rendered_index": idx.rendered_index,
     }
@@ -100,7 +110,9 @@ def list_releases(
 def create_release(req: Request, body: dict) -> dict:
     with sync_session(_db(req)) as s:
         r = repo_svc.create_release(
-            s, channel=body["channel"], version=body["version"],
+            s,
+            channel=body["channel"],
+            version=body["version"],
             distribution_id=body.get("distribution_id"),
         )
         s.commit()
@@ -115,7 +127,8 @@ def get_release(req: Request, release_id: str) -> dict:
             r = repo_svc.get_release(s, release_id)
         except KeyError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=404, detail=str(exc))
+
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     return _rel_dict(r, include_rendered=True)
 
 
@@ -129,7 +142,8 @@ def publish_release(req: Request, release_id: str, body: dict | None = None) -> 
             s.refresh(r)
         except (KeyError, ValueError) as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return _rel_dict(r)
 
 
@@ -138,7 +152,8 @@ def add_release_artifact(req: Request, release_id: str, body: dict) -> dict:
     with sync_session(_db(req)) as s:
         try:
             a = repo_svc.add_release_artifact(
-                s, release_id,
+                s,
+                release_id,
                 artifact_role=body["artifact_role"],
                 artifact_id=body.get("artifact_id"),
                 artifact_uri=body.get("artifact_uri"),
@@ -147,10 +162,13 @@ def add_release_artifact(req: Request, release_id: str, body: dict) -> dict:
             s.refresh(a)
         except (KeyError, ValueError) as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {
-        "id": a.id, "release_id": a.release_id,
-        "artifact_role": a.artifact_role, "artifact_uri": a.artifact_uri,
+        "id": a.id,
+        "release_id": a.release_id,
+        "artifact_role": a.artifact_role,
+        "artifact_uri": a.artifact_uri,
     }
 
 
@@ -163,22 +181,29 @@ def render_release(req: Request, release_id: str) -> dict:
             s.refresh(r)
         except KeyError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=404, detail=str(exc))
+
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     return _rel_dict(r, include_rendered=True)
 
 
 def _repo_dict(r) -> dict:
     return {
-        "id": r.id, "name": r.name, "label": r.label,
-        "repo_kind": r.repo_kind, "base_url": r.base_url,
+        "id": r.id,
+        "name": r.name,
+        "label": r.label,
+        "repo_kind": r.repo_kind,
+        "base_url": r.base_url,
         "is_published": r.is_published,
     }
 
 
 def _rel_dict(r, include_rendered: bool = False) -> dict:
     d: dict = {
-        "id": r.id, "channel": r.channel, "version": r.version,
-        "status": r.status, "distribution_id": r.distribution_id,
+        "id": r.id,
+        "channel": r.channel,
+        "version": r.version,
+        "status": r.status,
+        "distribution_id": r.distribution_id,
         "content_hash": r.content_hash,
         "created_at": r.created_at.isoformat() if r.created_at else None,
     }

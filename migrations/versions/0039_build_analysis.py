@@ -21,8 +21,10 @@ def upgrade() -> None:
         "build_analyses",
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column(
-            "build_id", sa.String(36),
-            sa.ForeignKey("builds.id", ondelete="CASCADE"), nullable=True,
+            "build_id",
+            sa.String(36),
+            sa.ForeignKey("builds.id", ondelete="CASCADE"),
+            nullable=True,
         ),
         sa.Column("analysis_kind", sa.String(32), nullable=False, server_default="time"),
         sa.Column("rendered_report", sa.Text, nullable=True),

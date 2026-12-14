@@ -11,9 +11,7 @@ from rich.table import Table
 
 from osfabricum import graphical as gr
 
-graphical_app = typer.Typer(
-    help="Manage graphical shell profiles (M40)", no_args_is_help=True
-)
+graphical_app = typer.Typer(help="Manage graphical shell profiles (M40)", no_args_is_help=True)
 
 _DbUrl = Annotated[
     str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL", help="DB URL override")
@@ -217,9 +215,7 @@ def session_add(
     name: Annotated[str, typer.Option("--name", "-n", help="Session name")],
     session_type: Annotated[
         str,
-        typer.Option(
-            "--type", "-t", help=f"Session type: {', '.join(gr.SESSION_TYPES)}"
-        ),
+        typer.Option("--type", "-t", help=f"Session type: {', '.join(gr.SESSION_TYPES)}"),
     ] = "wayland",
     exec_cmd: Annotated[str | None, typer.Option("--exec")] = None,
     default: Annotated[bool, typer.Option("--default")] = False,

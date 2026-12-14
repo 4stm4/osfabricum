@@ -280,18 +280,12 @@ from osfabricum import board
 
 # Create SoC family
 soc = board.create_soc_family(
-    name="BCM2711",
-    vendor="Broadcom",
-    description="ARM Cortex-A72 SoC",
-    metadata={"cores": 4}
+    name="BCM2711", vendor="Broadcom", description="ARM Cortex-A72 SoC", metadata={"cores": 4}
 )
 
 # Create board revision
 rev = board.create_board_revision(
-    board_id="rpi4",
-    revision="1.4",
-    soc_family_id=soc["id"],
-    is_default=True
+    board_id="rpi4", revision="1.4", soc_family_id=soc["id"], is_default=True
 )
 
 # Add firmware
@@ -299,7 +293,7 @@ firmware = board.add_board_firmware(
     board_id="rpi4",
     filename="start4.elf",
     source_uri="https://github.com/raspberrypi/firmware",
-    required=True
+    required=True,
 )
 
 # Get complete BSP data
@@ -362,15 +356,10 @@ Flash methods provide standardized flashing procedures:
 bsp = board.get_board_with_bsp("rpi4")
 
 # Get default flash method
-default_method = next(
-    m for m in bsp["flash_methods"] if m["is_default"]
-)
+default_method = next(m for m in bsp["flash_methods"] if m["is_default"])
 
 # Execute flash command
-command = default_method["command_template"].format(
-    image="myimage.img",
-    device="/dev/sdb"
-)
+command = default_method["command_template"].format(image="myimage.img", device="/dev/sdb")
 # subprocess.run(command, shell=True)
 ```
 

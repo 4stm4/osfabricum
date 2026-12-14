@@ -8,7 +8,6 @@ from osfabricum import overrides
 from osfabricum.db.models import Base
 from osfabricum.db.seed_data import seed_override_kinds
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -157,9 +156,7 @@ def test_add_rule_all_actions(session, profile, action):
 
 def test_add_rule_invalid_action_raises(session, profile):
     with pytest.raises(ValueError, match="Invalid action"):
-        overrides.add_override_rule(
-            session, profile.id, "sysctl", "key", action="bad-action"
-        )
+        overrides.add_override_rule(session, profile.id, "sysctl", "key", action="bad-action")
 
 
 # ---------------------------------------------------------------------------
@@ -350,8 +347,9 @@ def test_render_service_section(session, profile):
 
 
 def test_render_deterministic(session, profile):
-    overrides.add_override_rule(session, profile.id, "sysctl", "net.ipv4.ip_forward",
-                                action="set", value="1")
+    overrides.add_override_rule(
+        session, profile.id, "sysctl", "net.ipv4.ip_forward", action="set", value="1"
+    )
     session.commit()
     p1 = overrides.render_override_policy(session, profile.id)
     h1 = p1.content_hash

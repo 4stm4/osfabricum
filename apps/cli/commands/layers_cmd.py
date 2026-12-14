@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 import typer
 from rich.console import Console
 from rich.table import Table
@@ -37,7 +35,9 @@ def kind_list(ctx: typer.Context) -> None:
 
 
 @app.command("list")
-def list_profiles(ctx: typer.Context, distribution_id: Optional[str] = typer.Option(None, "--dist")) -> None:
+def list_profiles(
+    ctx: typer.Context, distribution_id: str | None = typer.Option(None, "--dist")
+) -> None:
     """List layer profiles."""
     with sync_session(_db(ctx)) as s:
         profiles = layers.list_layer_profiles(s, distribution_id)
@@ -47,8 +47,9 @@ def list_profiles(ctx: typer.Context, distribution_id: Optional[str] = typer.Opt
     t.add_column("Base Layer")
     t.add_column("Hash", style="dim")
     for p in profiles:
-        t.add_row(p.id, p.name, p.base_layer,
-                  (p.content_hash or "")[:16] + "…" if p.content_hash else "—")
+        t.add_row(
+            p.id, p.name, p.base_layer, (p.content_hash or "")[:16] + "…" if p.content_hash else "—"
+        )
     console.print(t)
 
 
@@ -56,7 +57,7 @@ def list_profiles(ctx: typer.Context, distribution_id: Optional[str] = typer.Opt
 def create_profile(
     ctx: typer.Context,
     name: str = typer.Argument(...),
-    distribution_id: Optional[str] = typer.Option(None, "--dist"),
+    distribution_id: str | None = typer.Option(None, "--dist"),
     base_layer: str = typer.Option("base", "--base"),
     description: str = typer.Option("", "--desc"),
 ) -> None:
@@ -77,8 +78,8 @@ def entry_add(
     profile_id: str = typer.Argument(...),
     name: str = typer.Argument(...),
     layer_kind: str = typer.Argument(..., help="base|bsp|extension|app|compliance|debug"),
-    source_url: Optional[str] = typer.Option(None, "--url"),
-    sha256_hint: Optional[str] = typer.Option(None, "--sha256"),
+    source_url: str | None = typer.Option(None, "--url"),
+    sha256_hint: str | None = typer.Option(None, "--sha256"),
     priority: int = typer.Option(0, "--priority"),
     is_enabled: bool = typer.Option(True, "--enabled/--disabled"),
     description: str = typer.Option("", "--desc"),
@@ -87,8 +88,15 @@ def entry_add(
     with sync_session(_db(ctx)) as s:
         try:
             e = layers.add_layer_entry(
-                s, profile_id, name, layer_kind,
-                source_url, sha256_hint, priority, is_enabled, description,
+                s,
+                profile_id,
+                name,
+                layer_kind,
+                source_url,
+                sha256_hint,
+                priority,
+                is_enabled,
+                description,
             )
             s.commit()
             console.print(f"[green]Set[/green] layer entry [cyan]{e.name}[/cyan] [{e.layer_kind}]")

@@ -8,7 +8,6 @@ from osfabricum import layers
 from osfabricum.db.models import Base
 from osfabricum.db.seed_data import seed_layer_kinds
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -171,8 +170,9 @@ def test_add_entry_default_is_extension(session, profile):
 
 
 def test_add_entry_with_source_url(session, profile):
-    e = layers.add_layer_entry(session, profile.id, "fw",
-                               source_url="https://example.com/fw.tar.gz")
+    e = layers.add_layer_entry(
+        session, profile.id, "fw", source_url="https://example.com/fw.tar.gz"
+    )
     assert e.source_url == "https://example.com/fw.tar.gz"
 
 
@@ -194,7 +194,7 @@ def test_add_entry_disabled(session, profile):
 def test_add_entry_upsert_updates_existing(session, profile):
     layers.add_layer_entry(session, profile.id, "fw", priority=5)
     session.commit()
-    updated = layers.add_layer_entry(session, profile.id, "fw", priority=99)
+    _updated = layers.add_layer_entry(session, profile.id, "fw", priority=99)
     session.commit()
     entries = layers.list_layer_entries(session, profile.id)
     assert len(entries) == 1
@@ -313,7 +313,7 @@ def test_render_deterministic(session, profile):
     layers.add_layer_entry(session, profile.id, "e1", priority=1)
     session.commit()
     p1 = layers.render_layer_manifest(session, profile.id)
-    h1 = p1.content_hash
+    _h1 = p1.content_hash
     layers.update_layer_profile(session, profile.id, description="same")
     session.commit()
     layers.add_layer_entry(session, profile.id, "e1", priority=1)

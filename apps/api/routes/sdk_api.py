@@ -1,7 +1,9 @@
 """M50 — SDK / dev-shell export designer API."""
 
 from __future__ import annotations
+
 from typing import Any
+
 from fastapi import APIRouter, Request
 
 from osfabricum import sdk
@@ -64,6 +66,7 @@ def create_profile(req: Request, body: dict) -> dict:
             return _profile_dict(p)
         except (ValueError, KeyError) as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
@@ -75,6 +78,7 @@ def get_profile(req: Request, profile_id: str) -> dict:
             return _profile_dict(p)
         except KeyError as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
@@ -87,9 +91,11 @@ def update_profile(req: Request, profile_id: str, body: dict) -> dict:
             return _profile_dict(p)
         except KeyError as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
@@ -106,6 +112,7 @@ def list_variables(req: Request, profile_id: str) -> list[dict]:
             return [_var_dict(v) for v in variables]
         except KeyError as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
@@ -125,6 +132,7 @@ def set_variable(req: Request, profile_id: str, key: str, body: dict) -> dict:
             return _var_dict(v)
         except KeyError as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
@@ -148,6 +156,7 @@ def render(req: Request, profile_id: str) -> dict:
             }
         except KeyError as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
@@ -156,7 +165,7 @@ def render(req: Request, profile_id: str) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def _profile_dict( p: Any) -> dict:
+def _profile_dict(p: Any) -> dict:
     return {
         "id": p.id,
         "name": p.name,

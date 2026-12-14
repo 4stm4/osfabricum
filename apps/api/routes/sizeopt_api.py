@@ -20,8 +20,12 @@ def list_budget_kinds(req: Request) -> list[dict]:
     with sync_session(_db(req)) as s:
         kinds = size_svc.list_size_budget_kinds(s)
     return [
-        {"kind": k.kind, "label": k.label, "description": k.description,
-         "display_order": k.display_order}
+        {
+            "kind": k.kind,
+            "label": k.label,
+            "description": k.description,
+            "display_order": k.display_order,
+        }
         for k in kinds
     ]
 
@@ -38,7 +42,8 @@ def set_size_budget(req: Request, profile_id: str, body: dict) -> dict:
     with sync_session(_db(req)) as s:
         try:
             b = size_svc.set_size_budget(
-                s, profile_id=profile_id,
+                s,
+                profile_id=profile_id,
                 budget_kind=body["budget_kind"],
                 budget_bytes=body["budget_bytes"],
                 is_hard_limit=body.get("is_hard_limit", False),
@@ -47,7 +52,8 @@ def set_size_budget(req: Request, profile_id: str, body: dict) -> dict:
             s.refresh(b)
         except ValueError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return _budget_dict(b)
 
 
@@ -63,7 +69,8 @@ def analyze_size(req: Request, build_id: str, body: dict | None = None) -> dict:
     b = body or {}
     with sync_session(_db(req)) as s:
         r = size_svc.analyze_size(
-            s, build_id=build_id,
+            s,
+            build_id=build_id,
             profile_id=b.get("profile_id"),
             size_data=b.get("size_data"),
         )
@@ -74,15 +81,21 @@ def analyze_size(req: Request, build_id: str, body: dict | None = None) -> dict:
 
 def _budget_dict(b) -> dict:
     return {
-        "id": b.id, "profile_id": b.profile_id, "budget_kind": b.budget_kind,
-        "budget_bytes": b.budget_bytes, "is_hard_limit": b.is_hard_limit,
+        "id": b.id,
+        "profile_id": b.profile_id,
+        "budget_kind": b.budget_kind,
+        "budget_bytes": b.budget_bytes,
+        "is_hard_limit": b.is_hard_limit,
     }
 
 
 def _report_dict(r, include_rendered: bool = False) -> dict:
     d: dict = {
-        "id": r.id, "build_id": r.build_id, "profile_id": r.profile_id,
-        "content_hash": r.content_hash, "summary_json": r.summary_json,
+        "id": r.id,
+        "build_id": r.build_id,
+        "profile_id": r.profile_id,
+        "content_hash": r.content_hash,
+        "summary_json": r.summary_json,
         "created_at": r.created_at.isoformat() if r.created_at else None,
     }
     if include_rendered:

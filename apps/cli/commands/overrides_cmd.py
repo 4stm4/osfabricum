@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 import typer
 from rich.console import Console
 from rich.table import Table
@@ -37,7 +35,9 @@ def action_list(ctx: typer.Context) -> None:
 
 
 @app.command("list")
-def list_profiles(ctx: typer.Context, distribution_id: Optional[str] = typer.Option(None, "--dist")) -> None:
+def list_profiles(
+    ctx: typer.Context, distribution_id: str | None = typer.Option(None, "--dist")
+) -> None:
     """List override profiles."""
     with sync_session(_db(ctx)) as s:
         profiles = overrides.list_override_profiles(s, distribution_id)
@@ -54,7 +54,7 @@ def list_profiles(ctx: typer.Context, distribution_id: Optional[str] = typer.Opt
 def create_profile(
     ctx: typer.Context,
     name: str = typer.Argument(...),
-    distribution_id: Optional[str] = typer.Option(None, "--dist"),
+    distribution_id: str | None = typer.Option(None, "--dist"),
     description: str = typer.Option("", "--desc"),
 ) -> None:
     """Create an override profile."""
@@ -75,7 +75,7 @@ def rule_add(
     target_type: str = typer.Argument(..., help="package|config|kernel-param|service|sysctl"),
     target_key: str = typer.Argument(...),
     action: str = typer.Argument(..., help="set|unset|mask|append|prepend|replace"),
-    value: Optional[str] = typer.Option(None, "--value", "-v"),
+    value: str | None = typer.Option(None, "--value", "-v"),
     reason: str = typer.Option("", "--reason"),
     priority: int = typer.Option(0, "--priority"),
 ) -> None:
@@ -83,12 +83,19 @@ def rule_add(
     with sync_session(_db(ctx)) as s:
         try:
             r = overrides.add_override_rule(
-                s, profile_id, target_type, target_key,
-                action, value, reason, priority,
+                s,
+                profile_id,
+                target_type,
+                target_key,
+                action,
+                value,
+                reason,
+                priority,
             )
             s.commit()
             console.print(
-                f"[green]Set[/green] rule [cyan]{r.target_type}:{r.target_key}[/cyan] → [yellow]{r.action}[/yellow]"
+                f"[green]Set[/green] rule [cyan]{r.target_type}:{r.target_key}[/cyan]"
+                f" → [yellow]{r.action}[/yellow]"
             )
         except (KeyError, ValueError) as exc:
             console.print(f"[red]Error:[/red] {exc}")
@@ -99,7 +106,7 @@ def rule_add(
 def list_rules(
     ctx: typer.Context,
     profile_id: str = typer.Argument(...),
-    target_type: Optional[str] = typer.Option(None, "--type"),
+    target_type: str | None = typer.Option(None, "--type"),
 ) -> None:
     """List override rules for a profile."""
     with sync_session(_db(ctx)) as s:
@@ -115,8 +122,7 @@ def list_rules(
     t.add_column("Value")
     t.add_column("Priority")
     for r in rules:
-        t.add_row(r.target_type, r.target_key[:60], r.action,
-                  (r.value or "")[:40], str(r.priority))
+        t.add_row(r.target_type, r.target_key[:60], r.action, (r.value or "")[:40], str(r.priority))
     console.print(t)
 
 

@@ -18,16 +18,14 @@ VALID_BUDGET_KINDS: frozenset[str] = frozenset(
 )
 
 
-def list_size_budget_kinds(session: "Session") -> list[SizeBudgetKind]:
+def list_size_budget_kinds(session: Session) -> list[SizeBudgetKind]:
     return list(
-        session.scalars(
-            select(SizeBudgetKind).order_by(SizeBudgetKind.display_order)
-        ).all()
+        session.scalars(select(SizeBudgetKind).order_by(SizeBudgetKind.display_order)).all()
     )
 
 
 def set_size_budget(
-    session: "Session",
+    session: Session,
     profile_id: str,
     budget_kind: str,
     budget_bytes: int,
@@ -48,17 +46,19 @@ def set_size_budget(
         existing.is_hard_limit = is_hard_limit
     else:
         existing = SizeBudget(
-            id=_uuid(), profile_id=profile_id, budget_kind=budget_kind,
-            budget_bytes=budget_bytes, is_hard_limit=is_hard_limit, created_at=_now(),
+            id=_uuid(),
+            profile_id=profile_id,
+            budget_kind=budget_kind,
+            budget_bytes=budget_bytes,
+            is_hard_limit=is_hard_limit,
+            created_at=_now(),
         )
         session.add(existing)
     session.flush()
     return existing
 
 
-def list_size_budgets(
-    session: "Session", profile_id: str | None = None
-) -> list[SizeBudget]:
+def list_size_budgets(session: Session, profile_id: str | None = None) -> list[SizeBudget]:
     q = select(SizeBudget).order_by(SizeBudget.budget_kind)
     if profile_id is not None:
         q = q.where(SizeBudget.profile_id == profile_id)
@@ -66,7 +66,7 @@ def list_size_budgets(
 
 
 def analyze_size(
-    session: "Session",
+    session: Session,
     build_id: str | None = None,
     profile_id: str | None = None,
     size_data: dict[str, Any] | None = None,
@@ -94,12 +94,8 @@ def analyze_size(
             status = "ok"
             if actual > b.budget_bytes:
                 status = "EXCEEDED" if b.is_hard_limit else "warning"
-                violations.append(
-                    f"{b.budget_kind}: {actual} > {b.budget_bytes}"
-                )
-            lines.append(
-                f"{b.budget_kind:20s} = {actual}/{b.budget_bytes} [{status}]"
-            )
+                violations.append(f"{b.budget_kind}: {actual} > {b.budget_bytes}")
+            lines.append(f"{b.budget_kind:20s} = {actual}/{b.budget_bytes} [{status}]")
         if violations:
             lines.extend(["", "[violations]"])
             for v in violations:
@@ -124,9 +120,13 @@ def analyze_size(
     }
     content_hash = "sha256:" + hashlib.sha256(rendered.encode()).hexdigest()
     report = SizeReport(
-        id=_uuid(), build_id=build_id, profile_id=profile_id,
-        rendered_report=rendered, summary_json=json.dumps(summary),
-        content_hash=content_hash, created_at=_now(),
+        id=_uuid(),
+        build_id=build_id,
+        profile_id=profile_id,
+        rendered_report=rendered,
+        summary_json=json.dumps(summary),
+        content_hash=content_hash,
+        created_at=_now(),
     )
     session.add(report)
     session.flush()
@@ -134,7 +134,7 @@ def analyze_size(
 
 
 def list_size_reports(
-    session: "Session",
+    session: Session,
     build_id: str | None = None,
     profile_id: str | None = None,
 ) -> list[SizeReport]:

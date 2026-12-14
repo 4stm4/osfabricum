@@ -81,9 +81,12 @@ class RootfsComposeSpec:
     distribution_id: str | None = None
     disabled_services: list[str] = field(default_factory=list)
     kernel_modules_artifact_id: str | None = None
+    build_id: str | None = None
 
     def store_key(self) -> str:
-        return f"rootfs/{self.distribution}/{self.profile}/{self.board}/composed.tar.gz"
+        prefix = f"rootfs/{self.distribution}/{self.profile}/{self.board}"
+        directory = f"{prefix}/{self.build_id}" if self.build_id else prefix
+        return f"{directory}/composed.tar.gz"
 
 
 @dataclass
@@ -255,7 +258,8 @@ def compose_rootfs(
     env_hash = compute_env_hash(env_spec)
     config_hash = hashlib.sha256(
         (
-            spec.base_artifact_id + "".join(sorted(spec.package_artifact_ids))
+            spec.base_artifact_id
+            + "".join(sorted(spec.package_artifact_ids))
             + (spec.kernel_modules_artifact_id or "")
         ).encode()
     ).hexdigest()

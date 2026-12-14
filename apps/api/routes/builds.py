@@ -368,9 +368,11 @@ def build_artifacts_api(build_id: str, request: Request) -> list[dict[str, Any]]
 # Delete endpoints
 # ---------------------------------------------------------------------------
 
+
 def _delete_builds(build_ids: list[str], db_url: str | None) -> int:
     """Delete builds and all their associated rows. Returns deleted count."""
     from sqlalchemy import delete as _del  # noqa: PLC0415
+
     from osfabricum.db.models import Build, BuildEvent, BuildJob, BuildLog  # noqa: PLC0415
     from osfabricum.db.session import sync_session  # noqa: PLC0415
 
@@ -387,9 +389,7 @@ def _delete_builds(build_ids: list[str], db_url: str | None) -> int:
 
 
 @router.delete("/{build_id}", status_code=200)
-def delete_build_api(
-    build_id: str, request: Request, _auth: WriteAuthDep = None
-) -> dict[str, Any]:
+def delete_build_api(build_id: str, request: Request, _auth: WriteAuthDep = None) -> dict[str, Any]:
     """Delete a single build and all its jobs/events/logs."""
     from osfabricum.db.models import Build  # noqa: PLC0415
     from osfabricum.db.session import sync_session  # noqa: PLC0415
@@ -413,9 +413,15 @@ def delete_build_api(
 def delete_builds_bulk_api(
     request: Request,
     _auth: WriteAuthDep = None,
-    status: str | None = Query(default=None, description="Only delete builds with this status (e.g. 'failed', 'success')"),
-    distribution: str | None = Query(default=None, description="Only delete builds for this distribution name"),
-    keep_latest: int = Query(default=0, ge=0, description="Keep this many most-recent builds (0 = delete all matching)"),
+    status: str | None = Query(
+        default=None, description="Only delete builds with this status (e.g. 'failed', 'success')"
+    ),
+    distribution: str | None = Query(
+        default=None, description="Only delete builds for this distribution name"
+    ),
+    keep_latest: int = Query(
+        default=0, ge=0, description="Keep this many most-recent builds (0 = delete all matching)"
+    ),
 ) -> dict[str, Any]:
     """Bulk-delete builds matching the given filters.
 
@@ -424,6 +430,7 @@ def delete_builds_bulk_api(
     Running/queued builds are always skipped.
     """
     from sqlalchemy import select as _sel  # noqa: PLC0415
+
     from osfabricum.db.models import Build, Distribution  # noqa: PLC0415
     from osfabricum.db.session import sync_session  # noqa: PLC0415
 
@@ -443,7 +450,9 @@ def delete_builds_bulk_api(
         if distribution is not None:
             dist_row = s.scalar(_sel(Distribution).where(Distribution.name == distribution))
             if dist_row is None:
-                raise HTTPException(status_code=404, detail=f"Distribution {distribution!r} not found")
+                raise HTTPException(
+                    status_code=404, detail=f"Distribution {distribution!r} not found"
+                )
             q = q.where(Build.distribution_id == dist_row.id)
 
         q = q.order_by(Build.created_at.desc())

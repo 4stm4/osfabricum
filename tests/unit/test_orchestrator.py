@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 
 from apps.api.app import create_app
 from osfabricum import orchestrator
@@ -26,6 +26,7 @@ from osfabricum.db.models import (
     Board,
     Build,
     Distribution,
+    Kernel,
     Package,
     PackageSet,
     PackageSetMember,
@@ -54,12 +55,13 @@ def db_url(tmp_path: Path) -> str:
         arch = Architecture(name="aarch64")
         s.add(arch)
         s.flush()
-        s.add(Board(name="rpi", arch_id=arch.id, boot_scheme="direct-kernel"))
+        board = Board(name="rpi", arch_id=arch.id, boot_scheme="rpi-firmware")
         dist = Distribution(name="edge-os")
-        s.add(dist)
+        s.add_all([board, dist])
         s.flush()
+        s.add(Kernel(name="linux-rpi", version="6.6", arch_id=arch.id, board_id=board.id))
         # two package sets with distinct members
-        for set_name, pkg_name in (("set-default", "pkg-default"), ("set-x", "pkg-x")):
+        for set_name, pkg_name in (("set-default", "busybox"), ("set-x", "dropbear")):
             pkg = Package(name=pkg_name, package_type="native")
             s.add(pkg)
             s.flush()
@@ -107,7 +109,8 @@ def test_plan_request_override_changes_packages(db_url: str) -> None:
     base = orchestrator.resolve_plan_request(
         distribution="edge-os", profile="default", board="rpi", db_url=db_url
     )
-    assert {p["name"] for p in base["packages"]} == {"pkg-default"}
+    assert {p["name"] for p in base["packages"]} == {"busybox"}
+    assert base["build_errors"] == []
 
     overridden = orchestrator.resolve_plan_request(
         distribution="edge-os",
@@ -116,7 +119,7 @@ def test_plan_request_override_changes_packages(db_url: str) -> None:
         overrides={"package_set": "set-x"},
         db_url=db_url,
     )
-    assert {p["name"] for p in overridden["packages"]} == {"pkg-x"}
+    assert {p["name"] for p in overridden["packages"]} == {"dropbear"}
     assert base["resolution_hash"] != overridden["resolution_hash"]
 
 
@@ -139,8 +142,8 @@ def test_plan_diff(db_url: str) -> None:
         b={"profile": "default", "overrides": {"package_set": "set-x"}},
         db_url=db_url,
     )
-    assert diff["packages_added"] == ["pkg-x:1.0"]
-    assert diff["packages_removed"] == ["pkg-default:1.0"]
+    assert diff["packages_added"] == ["dropbear:1.0"]
+    assert diff["packages_removed"] == ["busybox:1.0"]
     assert diff["identical"] is False
 
 
@@ -293,7 +296,7 @@ def test_prefetch_report(db_url: str) -> None:
         distribution="edge-os", profile="default", board="rpi", db_url=db_url
     )
     assert "resolution_hash" in report
-    assert any("pkg-default" in j for j in report["fetch_jobs"])
+    assert any("busybox" in j for j in report["fetch_jobs"])
 
 
 # ---------------------------------------------------------------------------
@@ -312,7 +315,7 @@ def test_api_plan_validate_diff_prefetch(client: TestClient) -> None:
         },
     )
     assert r.status_code == 200, r.text
-    assert {p["name"] for p in r.json()["packages"]} == {"pkg-x"}
+    assert {p["name"] for p in r.json()["packages"]} == {"dropbear"}
 
     assert (
         client.post(
@@ -331,7 +334,7 @@ def test_api_plan_validate_diff_prefetch(client: TestClient) -> None:
             "b": {"profile": "default", "overrides": {"package_set": "set-x"}},
         },
     ).json()
-    assert diff["packages_added"] == ["pkg-x:1.0"]
+    assert diff["packages_added"] == ["dropbear:1.0"]
 
     pf = client.post(
         "/v1/prefetch",
@@ -361,6 +364,40 @@ def test_api_create_build_and_rebuild(client: TestClient) -> None:
     cp = client.post(f"/v1/builds/{build_id}/clone-as-profile", json={"name": "api-from-build"})
     assert cp.status_code == 201
     assert cp.json()["name"] == "api-from-build"
+
+
+def test_unbuildable_plan_reports_blockers_and_never_queues(
+    client: TestClient, db_url: str
+) -> None:
+    with sync_session(db_url) as session:
+        session.execute(update(Board).values(boot_scheme="qemu"))
+        session.execute(delete(Kernel))
+        session.execute(update(Package).where(Package.name == "dropbear").values(name="pkg-x"))
+        session.commit()
+
+    target = {
+        "distribution": "edge-os",
+        "profile": "default",
+        "board": "rpi",
+        "overrides": {"package_set": "set-x"},
+    }
+    preview = client.post("/v1/plan", json=target)
+    assert preview.status_code == 200, preview.text
+    blockers = preview.json()["build_errors"]
+    assert len(blockers) == 3
+    assert any("pkg-x" in reason for reason in blockers)
+    assert any("boot scheme 'qemu'" in reason for reason in blockers)
+    assert any("requires a kernel" in reason for reason in blockers)
+
+    validation = client.post("/v1/plan/validate", json=target).json()
+    assert validation["valid"] is False
+    assert validation["errors"] == blockers
+
+    rejected = client.post("/v1/builds", json=target)
+    assert rejected.status_code == 400, rejected.text
+    assert all(reason in rejected.json()["detail"] for reason in blockers)
+    assert client.get("/v1/builds").json() == []
+    assert not JobBackend(db_url).queue_depth()
 
 
 def test_api_plan_invalid_profile_404(client: TestClient) -> None:

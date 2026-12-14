@@ -21,25 +21,8 @@ from sqlalchemy import select
 
 from osfabricum.db.models import (
     AppCategory,
+    Architecture,
     Board,
-    InitSystemKind,
-    MimeTypeDefinition,
-    NetworkInterfaceKind,
-    SecurityMacKind,
-    SpdxLicenseKind,
-    ThemeAssetKind,
-    UpdateStrategyKind,
-    SDKExportKind,
-    CachePolicyKind,
-    ProbeSourceKind,
-    LayerKind,
-    OverrideKind,
-    PatchTargetKind,
-    GraphKind,
-    ExplainTraceKind,
-    DiffReportKind,
-    RollbackKind,
-    UserShellKind,
     BoardDeviceTree,
     BoardFirmware,
     BoardFlashMethod,
@@ -47,13 +30,44 @@ from osfabricum.db.models import (
     BoardRevision,
     BoardTestMethod,
     BootScheme,
+    CachePolicyKind,
     CompositorBackend,
+    DiffReportKind,
     DisplayManagerBackend,
+    Distribution,
     DistributionClass,
+    ExplainTraceKind,
+    GraphKind,
+    ImportKind,
+    InitSystemKind,
+    Kernel,
+    LayerKind,
+    MimeTypeDefinition,
+    NetworkInterfaceKind,
+    OverrideKind,
+    Package,
+    PackageGroup,
+    PackageGroupMember,
     PackageKind,
     PackageLayer,
+    PackageSet,
+    PackageSetMember,
+    PackageVersion,
+    PatchTargetKind,
+    ProbeSourceKind,
+    Profile,
+    ReleaseChannel,
+    RollbackKind,
     RuntimePackageBackend,
+    SDKExportKind,
+    SecurityMacKind,
+    SizeBudgetKind,
     SocFamily,
+    SpdxLicenseKind,
+    ThemeAssetKind,
+    Toolchain,
+    UpdateStrategyKind,
+    UserShellKind,
 )
 
 if TYPE_CHECKING:
@@ -373,7 +387,12 @@ APP_CATEGORIES: list[tuple[str, str, str | None, int]] = [
     ("utilities", "System tools, file managers, archivers", "applications-utilities", 7),
     ("system", "Core system administration tools", "applications-system", 8),
     ("education", "Educational apps and language tools", "applications-education", 9),
-    ("accessibility", "Accessibility and assistive technologies", "preferences-desktop-accessibility", 10),
+    (
+        "accessibility",
+        "Accessibility and assistive technologies",
+        "preferences-desktop-accessibility",
+        10,
+    ),
 ]
 
 # M41: valid default-app role names
@@ -505,9 +524,7 @@ def seed_theme_asset_kinds(session: Session) -> int:
     for name, description, display_order in THEME_ASSET_KINDS:
         if name in existing:
             continue
-        session.add(
-            ThemeAssetKind(name=name, description=description, display_order=display_order)
-        )
+        session.add(ThemeAssetKind(name=name, description=description, display_order=display_order))
         added += 1
     if added:
         session.flush()
@@ -535,9 +552,7 @@ def seed_network_interface_kinds(session: Session) -> int:
         if name in existing:
             continue
         session.add(
-            NetworkInterfaceKind(
-                name=name, description=description, display_order=display_order
-            )
+            NetworkInterfaceKind(name=name, description=description, display_order=display_order)
         )
         added += 1
     if added:
@@ -563,9 +578,7 @@ def seed_user_shell_kinds(session: Session) -> int:
     for path, description, display_order in USER_SHELL_KINDS:
         if path in existing:
             continue
-        session.add(
-            UserShellKind(path=path, description=description, display_order=display_order)
-        )
+        session.add(UserShellKind(path=path, description=description, display_order=display_order))
         added += 1
     if added:
         session.flush()
@@ -576,8 +589,8 @@ def seed_user_shell_kinds(session: Session) -> int:
 SPDX_LICENSE_KINDS: list[tuple[str, str, bool, bool, int]] = [
     ("MIT", "MIT License", False, True, 0),
     ("Apache-2.0", "Apache License 2.0", False, True, 1),
-    ("BSD-2-Clause", "BSD 2-Clause \"Simplified\" License", False, True, 2),
-    ("BSD-3-Clause", "BSD 3-Clause \"New\" or \"Revised\" License", False, True, 3),
+    ("BSD-2-Clause", 'BSD 2-Clause "Simplified" License', False, True, 2),
+    ("BSD-3-Clause", 'BSD 3-Clause "New" or "Revised" License', False, True, 3),
     ("ISC", "ISC License", False, True, 4),
     ("MPL-2.0", "Mozilla Public License 2.0", True, False, 5),
     ("LGPL-2.1-only", "GNU Lesser General Public License v2.1 only", True, False, 6),
@@ -657,9 +670,7 @@ def seed_init_system_kinds(session: Session) -> int:
     for name, description, display_order in INIT_SYSTEM_KINDS:
         if name in existing:
             continue
-        session.add(
-            InitSystemKind(name=name, description=description, display_order=display_order)
-        )
+        session.add(InitSystemKind(name=name, description=description, display_order=display_order))
         added += 1
     if added:
         session.flush()
@@ -1258,13 +1269,8 @@ UPDATE_STRATEGY_KINDS: list[tuple[str, str, str, int]] = [
 ]
 
 
-def seed_update_strategy_kinds(session: "Session") -> int:
-    existing = {
-        row[0]
-        for row in session.execute(
-            select(UpdateStrategyKind.kind)
-        ).fetchall()
-    }
+def seed_update_strategy_kinds(session: Session) -> int:
+    existing = {row[0] for row in session.execute(select(UpdateStrategyKind.kind)).fetchall()}
     inserted = 0
     for kind, label, description, display_order in UPDATE_STRATEGY_KINDS:
         if kind in existing:
@@ -1322,11 +1328,8 @@ SDK_EXPORT_KINDS = [
 ]
 
 
-def seed_sdk_export_kinds(session: "Session") -> int:
-    existing = {
-        row[0]
-        for row in session.execute(select(SDKExportKind.kind)).fetchall()
-    }
+def seed_sdk_export_kinds(session: Session) -> int:
+    existing = {row[0] for row in session.execute(select(SDKExportKind.kind)).fetchall()}
     inserted = 0
     for kind, label, description, display_order in SDK_EXPORT_KINDS:
         if kind in existing:
@@ -1377,11 +1380,8 @@ CACHE_POLICY_KINDS = [
 ]
 
 
-def seed_cache_policy_kinds(session: "Session") -> int:
-    existing = {
-        row[0]
-        for row in session.execute(select(CachePolicyKind.kind)).fetchall()
-    }
+def seed_cache_policy_kinds(session: Session) -> int:
+    existing = {row[0] for row in session.execute(select(CachePolicyKind.kind)).fetchall()}
     inserted = 0
     for kind, label, description, display_order in CACHE_POLICY_KINDS:
         if kind in existing:
@@ -1413,19 +1413,18 @@ PROBE_SOURCE_KINDS = [
 ]
 
 
-def seed_probe_source_kinds(session: "Session") -> int:
-    existing = {
-        row[0]
-        for row in session.execute(select(ProbeSourceKind.kind)).fetchall()
-    }
+def seed_probe_source_kinds(session: Session) -> int:
+    existing = {row[0] for row in session.execute(select(ProbeSourceKind.kind)).fetchall()}
     inserted = 0
     for kind, label, description, display_order in PROBE_SOURCE_KINDS:
         if kind in existing:
             continue
         session.add(
             ProbeSourceKind(
-                kind=kind, label=label,
-                description=description, display_order=display_order,
+                kind=kind,
+                label=label,
+                description=description,
+                display_order=display_order,
             )
         )
         inserted += 1
@@ -1448,19 +1447,18 @@ LAYER_KINDS = [
 ]
 
 
-def seed_layer_kinds(session: "Session") -> int:
-    existing = {
-        row[0]
-        for row in session.execute(select(LayerKind.kind)).fetchall()
-    }
+def seed_layer_kinds(session: Session) -> int:
+    existing = {row[0] for row in session.execute(select(LayerKind.kind)).fetchall()}
     inserted = 0
     for kind, label, description, display_order in LAYER_KINDS:
         if kind in existing:
             continue
         session.add(
             LayerKind(
-                kind=kind, label=label,
-                description=description, display_order=display_order,
+                kind=kind,
+                label=label,
+                description=description,
+                display_order=display_order,
             )
         )
         inserted += 1
@@ -1483,19 +1481,18 @@ OVERRIDE_KINDS = [
 ]
 
 
-def seed_override_kinds(session: "Session") -> int:
-    existing = {
-        row[0]
-        for row in session.execute(select(OverrideKind.kind)).fetchall()
-    }
+def seed_override_kinds(session: Session) -> int:
+    existing = {row[0] for row in session.execute(select(OverrideKind.kind)).fetchall()}
     inserted = 0
     for kind, label, description, display_order in OVERRIDE_KINDS:
         if kind in existing:
             continue
         session.add(
             OverrideKind(
-                kind=kind, label=label,
-                description=description, display_order=display_order,
+                kind=kind,
+                label=label,
+                description=description,
+                display_order=display_order,
             )
         )
         inserted += 1
@@ -1542,19 +1539,18 @@ PATCH_TARGET_KINDS: list[tuple[str, str, str, int]] = [
 ]
 
 
-def seed_patch_target_kinds(session: "Session") -> int:
-    existing = {
-        row[0]
-        for row in session.execute(select(PatchTargetKind.kind)).fetchall()
-    }
+def seed_patch_target_kinds(session: Session) -> int:
+    existing = {row[0] for row in session.execute(select(PatchTargetKind.kind)).fetchall()}
     inserted = 0
     for kind, label, description, display_order in PATCH_TARGET_KINDS:
         if kind in existing:
             continue
         session.add(
             PatchTargetKind(
-                kind=kind, label=label,
-                description=description, display_order=display_order,
+                kind=kind,
+                label=label,
+                description=description,
+                display_order=display_order,
             )
         )
         inserted += 1
@@ -1568,31 +1564,40 @@ def seed_patch_target_kinds(session: "Session") -> int:
 # ---------------------------------------------------------------------------
 
 GRAPH_KINDS: list[tuple[str, str, str, int]] = [
-    ("package", "Package Dependency Graph",
-     "Directed graph of package build/runtime/test dependencies.", 10),
-    ("build", "Build Graph",
-     "Dependencies between build jobs and produced artifacts.", 20),
-    ("runtime", "Runtime Dependency Graph",
-     "Runtime package dependencies resolved from the build plan.", 30),
-    ("kernel", "Kernel Module Graph",
-     "Kernel module and driver inclusion dependencies.", 40),
-    ("service", "Service Dependency Graph",
-     "Service ordering and dependency chains (systemd units).", 50),
-    ("image", "Image Composition Graph",
-     "Layers and artifacts composing the final image.", 60),
-    ("layer", "Layer Composition Graph",
-     "Layer overlay order and dependencies.", 70),
+    (
+        "package",
+        "Package Dependency Graph",
+        "Directed graph of package build/runtime/test dependencies.",
+        10,
+    ),
+    ("build", "Build Graph", "Dependencies between build jobs and produced artifacts.", 20),
+    (
+        "runtime",
+        "Runtime Dependency Graph",
+        "Runtime package dependencies resolved from the build plan.",
+        30,
+    ),
+    ("kernel", "Kernel Module Graph", "Kernel module and driver inclusion dependencies.", 40),
+    (
+        "service",
+        "Service Dependency Graph",
+        "Service ordering and dependency chains (systemd units).",
+        50,
+    ),
+    ("image", "Image Composition Graph", "Layers and artifacts composing the final image.", 60),
+    ("layer", "Layer Composition Graph", "Layer overlay order and dependencies.", 70),
 ]
 
 
-def seed_graph_kinds(session: "Session") -> int:
+def seed_graph_kinds(session: Session) -> int:
     existing = {row[0] for row in session.execute(select(GraphKind.kind)).fetchall()}
     inserted = 0
     for kind, label, description, display_order in GRAPH_KINDS:
         if kind in existing:
             continue
-        session.add(GraphKind(kind=kind, label=label,
-                              description=description, display_order=display_order))
+        session.add(
+            GraphKind(kind=kind, label=label, description=description, display_order=display_order)
+        )
         inserted += 1
     if inserted:
         session.flush()
@@ -1604,31 +1609,42 @@ def seed_graph_kinds(session: "Session") -> int:
 # ---------------------------------------------------------------------------
 
 EXPLAIN_TRACE_KINDS: list[tuple[str, str, str, int]] = [
-    ("profile-explicit", "Profile Explicit",
-     "Package/config/service explicitly listed in the profile.", 10),
-    ("group", "Package Group",
-     "Included via package group membership.", 20),
-    ("dependency", "Transitive Dependency",
-     "Required by another included package (transitive).", 30),
-    ("driver", "Hardware Driver",
-     "Required by the board hardware profile or probe data.", 40),
-    ("security", "Security Policy",
-     "Enforced by a security/hardening rule or compliance profile.", 50),
-    ("layer", "Layer Override",
-     "Introduced or modified by a composition layer entry.", 60),
-    ("override", "Explicit Override",
-     "Added or modified by an override/masking rule.", 70),
+    (
+        "profile-explicit",
+        "Profile Explicit",
+        "Package/config/service explicitly listed in the profile.",
+        10,
+    ),
+    ("group", "Package Group", "Included via package group membership.", 20),
+    (
+        "dependency",
+        "Transitive Dependency",
+        "Required by another included package (transitive).",
+        30,
+    ),
+    ("driver", "Hardware Driver", "Required by the board hardware profile or probe data.", 40),
+    (
+        "security",
+        "Security Policy",
+        "Enforced by a security/hardening rule or compliance profile.",
+        50,
+    ),
+    ("layer", "Layer Override", "Introduced or modified by a composition layer entry.", 60),
+    ("override", "Explicit Override", "Added or modified by an override/masking rule.", 70),
 ]
 
 
-def seed_explain_trace_kinds(session: "Session") -> int:
+def seed_explain_trace_kinds(session: Session) -> int:
     existing = {row[0] for row in session.execute(select(ExplainTraceKind.kind)).fetchall()}
     inserted = 0
     for kind, label, description, display_order in EXPLAIN_TRACE_KINDS:
         if kind in existing:
             continue
-        session.add(ExplainTraceKind(kind=kind, label=label,
-                                     description=description, display_order=display_order))
+        session.add(
+            ExplainTraceKind(
+                kind=kind, label=label, description=description, display_order=display_order
+            )
+        )
         inserted += 1
     if inserted:
         session.flush()
@@ -1640,31 +1656,37 @@ def seed_explain_trace_kinds(session: "Session") -> int:
 # ---------------------------------------------------------------------------
 
 DIFF_REPORT_KINDS: list[tuple[str, str, str, int]] = [
-    ("package", "Package Set Diff",
-     "Added, removed, or version-changed packages.", 10),
-    ("kernel-config", "Kernel Config Diff",
-     "Changed Kconfig options between two builds or profiles.", 20),
-    ("service", "Service Diff",
-     "Added, removed, or changed service units.", 30),
-    ("filesystem", "Filesystem Diff",
-     "Added, removed files and permission changes in the image.", 40),
-    ("sbom", "SBOM Diff",
-     "Changes in the software bill of materials.", 50),
-    ("size", "Size Diff",
-     "Image and per-package size changes.", 60),
-    ("hash", "Artifact Hash Diff",
-     "Changed artifact content hashes.", 70),
+    ("package", "Package Set Diff", "Added, removed, or version-changed packages.", 10),
+    (
+        "kernel-config",
+        "Kernel Config Diff",
+        "Changed Kconfig options between two builds or profiles.",
+        20,
+    ),
+    ("service", "Service Diff", "Added, removed, or changed service units.", 30),
+    (
+        "filesystem",
+        "Filesystem Diff",
+        "Added, removed files and permission changes in the image.",
+        40,
+    ),
+    ("sbom", "SBOM Diff", "Changes in the software bill of materials.", 50),
+    ("size", "Size Diff", "Image and per-package size changes.", 60),
+    ("hash", "Artifact Hash Diff", "Changed artifact content hashes.", 70),
 ]
 
 
-def seed_diff_report_kinds(session: "Session") -> int:
+def seed_diff_report_kinds(session: Session) -> int:
     existing = {row[0] for row in session.execute(select(DiffReportKind.kind)).fetchall()}
     inserted = 0
     for kind, label, description, display_order in DIFF_REPORT_KINDS:
         if kind in existing:
             continue
-        session.add(DiffReportKind(kind=kind, label=label,
-                                   description=description, display_order=display_order))
+        session.add(
+            DiffReportKind(
+                kind=kind, label=label, description=description, display_order=display_order
+            )
+        )
         inserted += 1
     if inserted:
         session.flush()
@@ -1676,35 +1698,44 @@ def seed_diff_report_kinds(session: "Session") -> int:
 # ---------------------------------------------------------------------------
 
 ROLLBACK_KINDS: list[tuple[str, str, str, int]] = [
-    ("full", "Full Rollback",
-     "Roll back all components to the target generation state.", 10),
-    ("partial", "Partial Rollback",
-     "Roll back only changed packages, preserving user data.", 20),
-    ("config-only", "Config-Only Rollback",
-     "Roll back configuration files only, keep binaries.", 30),
-    ("data-preserve", "Data-Preserving Rollback",
-     "Full rollback but preserve /home and /var/data.", 40),
+    ("full", "Full Rollback", "Roll back all components to the target generation state.", 10),
+    ("partial", "Partial Rollback", "Roll back only changed packages, preserving user data.", 20),
+    (
+        "config-only",
+        "Config-Only Rollback",
+        "Roll back configuration files only, keep binaries.",
+        30,
+    ),
+    (
+        "data-preserve",
+        "Data-Preserving Rollback",
+        "Full rollback but preserve /home and /var/data.",
+        40,
+    ),
 ]
 
 
-def seed_rollback_kinds(session: "Session") -> int:
+def seed_rollback_kinds(session: Session) -> int:
     existing = {row[0] for row in session.execute(select(RollbackKind.kind)).fetchall()}
     inserted = 0
     for kind, label, description, display_order in ROLLBACK_KINDS:
         if kind in existing:
             continue
-        session.add(RollbackKind(kind=kind, label=label,
-                                 description=description, display_order=display_order))
+        session.add(
+            RollbackKind(
+                kind=kind, label=label, description=description, display_order=display_order
+            )
+        )
         inserted += 1
     if inserted:
         session.flush()
     return inserted
 
+
 # ---------------------------------------------------------------------------
 # M63 — Importers
 # ---------------------------------------------------------------------------
 
-from osfabricum.db.models import ImportKind, SizeBudgetKind, ReleaseChannel
 
 IMPORT_KINDS: list[tuple[str, str, str, int]] = [
     ("buildroot", "Buildroot .config", "Import from Buildroot minimal .config", 10),
@@ -1736,9 +1767,10 @@ RELEASE_CHANNELS: list[tuple[str, str, str, int]] = [
 ]
 
 
-def seed_import_kinds(session: "Session") -> int:
+def seed_import_kinds(session: Session) -> int:
     existing = {
-        r for (r,) in session.execute(
+        r
+        for (r,) in session.execute(
             __import__("sqlalchemy", fromlist=["select"]).select(ImportKind.kind)
         ).all()
     }
@@ -1746,17 +1778,19 @@ def seed_import_kinds(session: "Session") -> int:
     for kind, label, description, display_order in IMPORT_KINDS:
         if kind in existing:
             continue
-        session.add(ImportKind(kind=kind, label=label,
-                               description=description, display_order=display_order))
+        session.add(
+            ImportKind(kind=kind, label=label, description=description, display_order=display_order)
+        )
         inserted += 1
     if inserted:
         session.flush()
     return inserted
 
 
-def seed_size_budget_kinds(session: "Session") -> int:
+def seed_size_budget_kinds(session: Session) -> int:
     existing = {
-        r for (r,) in session.execute(
+        r
+        for (r,) in session.execute(
             __import__("sqlalchemy", fromlist=["select"]).select(SizeBudgetKind.kind)
         ).all()
     }
@@ -1764,17 +1798,21 @@ def seed_size_budget_kinds(session: "Session") -> int:
     for kind, label, description, display_order in SIZE_BUDGET_KINDS:
         if kind in existing:
             continue
-        session.add(SizeBudgetKind(kind=kind, label=label,
-                                   description=description, display_order=display_order))
+        session.add(
+            SizeBudgetKind(
+                kind=kind, label=label, description=description, display_order=display_order
+            )
+        )
         inserted += 1
     if inserted:
         session.flush()
     return inserted
 
 
-def seed_release_channels(session: "Session") -> int:
+def seed_release_channels(session: Session) -> int:
     existing = {
-        r for (r,) in session.execute(
+        r
+        for (r,) in session.execute(
             __import__("sqlalchemy", fromlist=["select"]).select(ReleaseChannel.channel)
         ).all()
     }
@@ -1782,33 +1820,23 @@ def seed_release_channels(session: "Session") -> int:
     for channel, label, description, display_order in RELEASE_CHANNELS:
         if channel in existing:
             continue
-        session.add(ReleaseChannel(channel=channel, label=label,
-                                   description=description, display_order=display_order))
+        session.add(
+            ReleaseChannel(
+                channel=channel, label=label, description=description, display_order=display_order
+            )
+        )
         inserted += 1
     if inserted:
         session.flush()
     return inserted
 
+
 # ---------------------------------------------------------------------------
 # Phase 5 — Reference Distribution Catalog Loaders
 # ---------------------------------------------------------------------------
 
-from osfabricum.db.models import (
-    Architecture,
-    Toolchain,
-    Kernel,
-    Distribution,
-    Package,
-    PackageVersion,
-    PackageGroup,
-    PackageGroupMember,
-    PackageSet,
-    PackageSetMember,
-    Profile,
-)
 
-
-def seed_architectures_from_yaml(session: "Session", yaml_path: Path | None = None) -> int:
+def seed_architectures_from_yaml(session: Session, yaml_path: Path | None = None) -> int:
     """Insert architectures from catalog/seed/architectures.yaml (idempotent)."""
     if yaml_path is None:
         yaml_path = Path(__file__).parents[2] / "catalog" / "seed" / "architectures.yaml"
@@ -1831,7 +1859,7 @@ def seed_architectures_from_yaml(session: "Session", yaml_path: Path | None = No
     return added
 
 
-def seed_boards_from_yaml(session: "Session", yaml_path: Path | None = None) -> int:
+def seed_boards_from_yaml(session: Session, yaml_path: Path | None = None) -> int:
     """Insert boards from catalog/seed/boards.yaml (idempotent)."""
     if yaml_path is None:
         yaml_path = Path(__file__).parents[2] / "catalog" / "seed" / "boards.yaml"
@@ -1850,12 +1878,16 @@ def seed_boards_from_yaml(session: "Session", yaml_path: Path | None = None) -> 
         arch_id = arch_map.get(item.get("arch", ""))
         if not arch_id:
             continue
-        session.add(Board(
-            id=str(uuid4()), name=name, arch_id=arch_id,
-            boot_scheme=item.get("boot_scheme", "direct-kernel"),
-            firmware_required=item.get("firmware_required", False),
-            metadata_json=item.get("metadata"),
-        ))
+        session.add(
+            Board(
+                id=str(uuid4()),
+                name=name,
+                arch_id=arch_id,
+                boot_scheme=item.get("boot_scheme", "direct-kernel"),
+                firmware_required=item.get("firmware_required", False),
+                metadata_json=item.get("metadata"),
+            )
+        )
         existing.add(name)
         added += 1
     if added:
@@ -1863,7 +1895,7 @@ def seed_boards_from_yaml(session: "Session", yaml_path: Path | None = None) -> 
     return added
 
 
-def seed_toolchains_from_yaml(session: "Session", yaml_path: Path | None = None) -> int:
+def seed_toolchains_from_yaml(session: Session, yaml_path: Path | None = None) -> int:
     """Insert toolchains from catalog/seed/toolchains.yaml (idempotent)."""
     if yaml_path is None:
         yaml_path = Path(__file__).parents[2] / "catalog" / "seed" / "toolchains.yaml"
@@ -1882,13 +1914,17 @@ def seed_toolchains_from_yaml(session: "Session", yaml_path: Path | None = None)
         arch_id = arch_map.get(item.get("arch", ""))
         if not arch_id:
             continue
-        session.add(Toolchain(
-            id=str(uuid4()), name=name, arch_id=arch_id,
-            libc=item.get("libc", "musl"),
-            version=item.get("version", ""),
-            source_type=item.get("source_type", "bootlin-prebuilt"),
-            metadata_json=item.get("metadata"),
-        ))
+        session.add(
+            Toolchain(
+                id=str(uuid4()),
+                name=name,
+                arch_id=arch_id,
+                libc=item.get("libc", "musl"),
+                version=item.get("version", ""),
+                source_type=item.get("source_type", "bootlin-prebuilt"),
+                metadata_json=item.get("metadata"),
+            )
+        )
         existing.add(name)
         added += 1
     if added:
@@ -1896,7 +1932,7 @@ def seed_toolchains_from_yaml(session: "Session", yaml_path: Path | None = None)
     return added
 
 
-def seed_kernels_from_yaml(session: "Session", yaml_path: Path | None = None) -> int:
+def seed_kernels_from_yaml(session: Session, yaml_path: Path | None = None) -> int:
     """Insert kernels from catalog/seed/kernels.yaml (idempotent)."""
     if yaml_path is None:
         yaml_path = Path(__file__).parents[2] / "catalog" / "seed" / "kernels.yaml"
@@ -1907,10 +1943,7 @@ def seed_kernels_from_yaml(session: "Session", yaml_path: Path | None = None) ->
         data = yaml.safe_load(f)
     arch_map = {a.name: a.id for a in session.scalars(select(Architecture)).all()}
     board_map = {b.name: b.id for b in session.scalars(select(Board)).all()}
-    existing = {
-        (k.name, k.version, k.arch_id)
-        for k in session.scalars(select(Kernel)).all()
-    }
+    existing = {(k.name, k.version, k.arch_id) for k in session.scalars(select(Kernel)).all()}
     added = 0
     for item in (data or {}).get("items", []):
         arch_id = arch_map.get(item.get("arch", ""))
@@ -1922,13 +1955,18 @@ def seed_kernels_from_yaml(session: "Session", yaml_path: Path | None = None) ->
         if key in existing:
             continue
         board_id = board_map.get(item.get("board", ""))
-        session.add(Kernel(
-            id=str(uuid4()), name=name, version=version, arch_id=arch_id,
-            board_id=board_id,
-            source_uri=item.get("source_uri"),
-            source_ref=item.get("source_ref"),
-            metadata_json=item.get("metadata"),
-        ))
+        session.add(
+            Kernel(
+                id=str(uuid4()),
+                name=name,
+                version=version,
+                arch_id=arch_id,
+                board_id=board_id,
+                source_uri=item.get("source_uri"),
+                source_ref=item.get("source_ref"),
+                metadata_json=item.get("metadata"),
+            )
+        )
         existing.add(key)
         added += 1
     if added:
@@ -1937,7 +1975,7 @@ def seed_kernels_from_yaml(session: "Session", yaml_path: Path | None = None) ->
 
 
 def seed_distributions_from_yaml(
-    session: "Session",
+    session: Session,
     yaml_path: Path | None = None,
     class_name: str | None = None,
 ) -> int:
@@ -1949,10 +1987,7 @@ def seed_distributions_from_yaml(
         return 0
     with yaml_path.open() as f:
         data = yaml.safe_load(f)
-    class_map = {
-        c.name: c.id
-        for c in session.scalars(select(DistributionClass)).all()
-    }
+    class_map = {c.name: c.id for c in session.scalars(select(DistributionClass)).all()}
     existing = {d.name for d in session.scalars(select(Distribution)).all()}
     added = 0
     for item in (data or {}).get("items", []):
@@ -1961,12 +1996,15 @@ def seed_distributions_from_yaml(
             continue
         cname = item.get("class", class_name)
         cid = class_map.get(cname) if cname else None
-        session.add(Distribution(
-            id=str(uuid4()), name=name,
-            description=item.get("description"),
-            default_channel=item.get("default_channel", "dev"),
-            class_id=cid,
-        ))
+        session.add(
+            Distribution(
+                id=str(uuid4()),
+                name=name,
+                description=item.get("description"),
+                default_channel=item.get("default_channel", "dev"),
+                class_id=cid,
+            )
+        )
         existing.add(name)
         added += 1
     if added:
@@ -1975,7 +2013,7 @@ def seed_distributions_from_yaml(
 
 
 def seed_distribution_catalog(
-    session: "Session",
+    session: Session,
     catalog_dir: Path | None = None,
     *,
     distribution_name: str | None = None,
@@ -2004,6 +2042,7 @@ def seed_distribution_catalog(
               - name: default
                 board: rpi-zero-2w
                 lock_board: true             # optional
+                inputs: {hostname: my-host}  # optional
                 kernel: [linux-rpi, "6.6.y"]   # optional
                 toolchain: aarch64-linux-musl-bootlin
     """
@@ -2021,7 +2060,13 @@ def seed_distribution_catalog(
     dist_map = {d.name: d.id for d in session.scalars(select(Distribution)).all()}
     class_map = {c.name: c.id for c in session.scalars(select(DistributionClass)).all()}
 
-    totals: dict[str, int] = {"distributions": 0, "packages": 0, "groups": 0, "sets": 0, "profiles": 0}
+    totals: dict[str, int] = {
+        "distributions": 0,
+        "packages": 0,
+        "groups": 0,
+        "sets": 0,
+        "profiles": 0,
+    }
 
     for yaml_file in sorted(catalog_dir.glob("*.yaml")):
         with yaml_file.open() as f:
@@ -2038,7 +2083,8 @@ def seed_distribution_catalog(
         if dist_name not in dist_map:
             cid = class_map.get(data.get("class", "")) or None
             d = Distribution(
-                id=str(uuid4()), name=dist_name,
+                id=str(uuid4()),
+                name=dist_name,
                 description=data.get("description"),
                 default_channel=data.get("default_channel", "dev"),
                 class_id=cid,
@@ -2056,18 +2102,20 @@ def seed_distribution_catalog(
         dist_id = dist_map[dist_name]
 
         # Packages
-        pkg_map: dict[str, "Package"] = {}
+        pkg_map: dict[str, Package] = {}
         for p in data.get("packages", []):
-            pkg = _get_or_create_package(session, p["name"], p.get("kind", "system"), p.get("layer", "system"))
+            pkg = _get_or_create_package(
+                session, p["name"], p.get("kind", "system"), p.get("layer", "system")
+            )
             pkg_map[p["name"]] = pkg
             _get_or_create_package_version(session, pkg, "latest", arch_id)
             totals["packages"] += 1
 
         # Groups
-        group_objs: dict[str, "PackageGroup"] = {}
+        group_objs: dict[str, PackageGroup] = {}
         for gname, members in (data.get("groups") or {}).items():
             grp = _get_or_create_package_group(session, gname, dist_id, f"{dist_name} {gname}")
-            for pname in (members or []):
+            for pname in members or []:
                 if pname in pkg_map:
                     _add_package_to_group(session, grp, pkg_map[pname])
             group_objs[gname] = grp
@@ -2082,7 +2130,7 @@ def seed_distribution_catalog(
                     _add_group_to_set(session, pset, group_objs[gname])
             totals["sets"] += 1
 
-            for prof in (set_data.get("profiles", []) if isinstance(set_data, dict) else []):
+            for prof in set_data.get("profiles", []) if isinstance(set_data, dict) else []:
                 board_id = board_map.get(prof.get("board", "")) or None
                 kernel_spec = prof.get("kernel")
                 kernel_id = None
@@ -2090,10 +2138,16 @@ def seed_distribution_catalog(
                     kernel_id = kernel_map.get(tuple(kernel_spec))
                 tc_id = toolchain_map.get(prof.get("toolchain", "")) or None
                 profile = _get_or_create_profile(
-                    session, prof["name"], dist_id,
-                    board_id=board_id, kernel_id=kernel_id,
-                    toolchain_id=tc_id, package_set_id=pset.id,
+                    session,
+                    prof["name"],
+                    dist_id,
+                    board_id=board_id,
+                    kernel_id=kernel_id,
+                    toolchain_id=tc_id,
+                    package_set_id=pset.id,
                 )
+                if prof.get("inputs"):
+                    profile.inputs_json = {**prof["inputs"], **(profile.inputs_json or {})}
                 if prof.get("lock_board") and board_id is not None:
                     profile.inputs_json = {**(profile.inputs_json or {}), "lock_board": True}
                 totals["profiles"] += 1
@@ -2103,7 +2157,9 @@ def seed_distribution_catalog(
     return totals
 
 
-def _get_or_create_package(session: "Session", name: str, kind: str = "system", layer: str = "system") -> "Package":
+def _get_or_create_package(
+    session: Session, name: str, kind: str = "system", layer: str = "system"
+) -> Package:
     """Get an existing package by name or create it (idempotent)."""
     pkg = session.scalars(select(Package).where(Package.name == name)).first()
     if pkg is None:
@@ -2114,8 +2170,8 @@ def _get_or_create_package(session: "Session", name: str, kind: str = "system", 
 
 
 def _get_or_create_package_version(
-    session: "Session", pkg: "Package", version: str, arch_id: str
-) -> "PackageVersion":
+    session: Session, pkg: Package, version: str, arch_id: str
+) -> PackageVersion:
     existing = session.scalars(
         select(PackageVersion).where(
             PackageVersion.package_id == pkg.id,
@@ -2125,8 +2181,11 @@ def _get_or_create_package_version(
     ).first()
     if existing is None:
         existing = PackageVersion(
-            id=str(uuid4()), package_id=pkg.id,
-            version=version, arch_id=arch_id, status="available",
+            id=str(uuid4()),
+            package_id=pkg.id,
+            version=version,
+            arch_id=arch_id,
+            status="available",
         )
         session.add(existing)
         session.flush()
@@ -2134,8 +2193,8 @@ def _get_or_create_package_version(
 
 
 def _get_or_create_package_group(
-    session: "Session", name: str, dist_id: str, description: str = ""
-) -> "PackageGroup":
+    session: Session, name: str, dist_id: str, description: str = ""
+) -> PackageGroup:
     grp = session.scalars(
         select(PackageGroup).where(
             PackageGroup.distribution_id == dist_id,
@@ -2144,15 +2203,17 @@ def _get_or_create_package_group(
     ).first()
     if grp is None:
         grp = PackageGroup(
-            id=str(uuid4()), name=name,
-            distribution_id=dist_id, description=description,
+            id=str(uuid4()),
+            name=name,
+            distribution_id=dist_id,
+            description=description,
         )
         session.add(grp)
         session.flush()
     return grp
 
 
-def _add_package_to_group(session: "Session", group: "PackageGroup", pkg: "Package") -> None:
+def _add_package_to_group(session: Session, group: PackageGroup, pkg: Package) -> None:
     exists = session.scalars(
         select(PackageGroupMember).where(
             PackageGroupMember.group_id == group.id,
@@ -2165,8 +2226,8 @@ def _add_package_to_group(session: "Session", group: "PackageGroup", pkg: "Packa
 
 
 def _get_or_create_package_set(
-    session: "Session", name: str, dist_id: str, description: str = ""
-) -> "PackageSet":
+    session: Session, name: str, dist_id: str, description: str = ""
+) -> PackageSet:
     ps = session.scalars(
         select(PackageSet).where(
             PackageSet.distribution_id == dist_id,
@@ -2175,15 +2236,17 @@ def _get_or_create_package_set(
     ).first()
     if ps is None:
         ps = PackageSet(
-            id=str(uuid4()), name=name,
-            distribution_id=dist_id, description=description,
+            id=str(uuid4()),
+            name=name,
+            distribution_id=dist_id,
+            description=description,
         )
         session.add(ps)
         session.flush()
     return ps
 
 
-def _add_group_to_set(session: "Session", pset: "PackageSet", grp: "PackageGroup") -> None:
+def _add_group_to_set(session: Session, pset: PackageSet, grp: PackageGroup) -> None:
     exists = session.scalars(
         select(PackageSetMember).where(
             PackageSetMember.set_id == pset.id,
@@ -2192,22 +2255,26 @@ def _add_group_to_set(session: "Session", pset: "PackageSet", grp: "PackageGroup
         )
     ).first()
     if exists is None:
-        session.add(PackageSetMember(
-            id=str(uuid4()), set_id=pset.id,
-            member_kind="group", group_id=grp.id,
-        ))
+        session.add(
+            PackageSetMember(
+                id=str(uuid4()),
+                set_id=pset.id,
+                member_kind="group",
+                group_id=grp.id,
+            )
+        )
         session.flush()
 
 
 def _get_or_create_profile(
-    session: "Session",
+    session: Session,
     name: str,
     dist_id: str,
     board_id: str | None,
     kernel_id: str | None,
     toolchain_id: str | None,
     package_set_id: str | None,
-) -> "Profile":
+) -> Profile:
     prof = session.scalars(
         select(Profile).where(
             Profile.distribution_id == dist_id,
@@ -2216,17 +2283,23 @@ def _get_or_create_profile(
     ).first()
     if prof is None:
         prof = Profile(
-            id=str(uuid4()), name=name, distribution_id=dist_id,
-            board_id=board_id, kernel_id=kernel_id,
-            toolchain_id=toolchain_id, package_set_id=package_set_id,
+            id=str(uuid4()),
+            name=name,
+            distribution_id=dist_id,
+            board_id=board_id,
+            kernel_id=kernel_id,
+            toolchain_id=toolchain_id,
+            package_set_id=package_set_id,
         )
         session.add(prof)
         session.flush()
     else:
         updated = False
         for attr, val in [
-            ("board_id", board_id), ("kernel_id", kernel_id),
-            ("toolchain_id", toolchain_id), ("package_set_id", package_set_id),
+            ("board_id", board_id),
+            ("kernel_id", kernel_id),
+            ("toolchain_id", toolchain_id),
+            ("package_set_id", package_set_id),
         ]:
             if val is not None and getattr(prof, attr) != val:
                 setattr(prof, attr, val)
@@ -2272,10 +2345,7 @@ def seed_tinywifi_reference(
 
     arch_map = {a.name: a.id for a in session.scalars(select(Architecture)).all()}
     board_map = {b.name: b.id for b in session.scalars(select(Board)).all()}
-    kernel_map = {
-        (k.name, k.version): k.id
-        for k in session.scalars(select(Kernel)).all()
-    }
+    kernel_map = {(k.name, k.version): k.id for k in session.scalars(select(Kernel)).all()}
     toolchain_map = {t.name: t.id for t in session.scalars(select(Toolchain)).all()}
     dist_map = {d.name: d.id for d in session.scalars(select(Distribution)).all()}
     class_map = {c.name: c.id for c in session.scalars(select(DistributionClass)).all()}
@@ -2285,7 +2355,8 @@ def seed_tinywifi_reference(
     # Distribution
     if "tinywifi" not in dist_map:
         d = Distribution(
-            id=str(uuid4()), name="tinywifi",
+            id=str(uuid4()),
+            name="tinywifi",
             description="Minimal Wi-Fi access point OS",
             default_channel="dev",
             class_id=class_map.get("router"),
@@ -2320,7 +2391,9 @@ def seed_tinywifi_reference(
         counts["groups"] += 1
 
     # Package set
-    pset = _get_or_create_package_set(session, "tinywifi-default", dist_id, "TinyWifi default package set")
+    pset = _get_or_create_package_set(
+        session, "tinywifi-default", dist_id, "TinyWifi default package set"
+    )
     for grp in group_objs.values():
         _add_group_to_set(session, pset, grp)
 
@@ -2329,9 +2402,13 @@ def seed_tinywifi_reference(
     kernel_id = kernel_map.get(("linux-rpi", "6.6.y"))
     tc_id = toolchain_map.get("aarch64-linux-musl-bootlin")
     _get_or_create_profile(
-        session, "default", dist_id,
-        board_id=board_id, kernel_id=kernel_id,
-        toolchain_id=tc_id, package_set_id=pset.id,
+        session,
+        "default",
+        dist_id,
+        board_id=board_id,
+        kernel_id=kernel_id,
+        toolchain_id=tc_id,
+        package_set_id=pset.id,
     )
     counts["profiles"] += 1
     session.flush()
@@ -2343,10 +2420,12 @@ def seed_tinywifi_reference(
     return counts
 
 
-def _seed_tinywifi_config_values(session: "Session", dist_id: str) -> None:
+def _seed_tinywifi_config_values(session: Session, dist_id: str) -> None:
     """Seed default config key-value pairs for tinywifi. Idempotent."""
-    from datetime import datetime, UTC  # noqa: PLC0415
+    from datetime import UTC, datetime  # noqa: PLC0415
+
     from sqlalchemy import select  # noqa: PLC0415
+
     from osfabricum.db.models import DistributionConfigValue  # noqa: PLC0415
 
     defaults = {
@@ -2375,27 +2454,29 @@ def _seed_tinywifi_config_values(session: "Session", dist_id: str) -> None:
     }
     for key, value in defaults.items():
         if key not in existing:
-            session.add(DistributionConfigValue(
-                id=str(uuid4()),
-                distribution_id=dist_id,
-                key=key,
-                value=value,
-                updated_at=now,
-            ))
+            session.add(
+                DistributionConfigValue(
+                    id=str(uuid4()),
+                    distribution_id=dist_id,
+                    key=key,
+                    value=value,
+                    updated_at=now,
+                )
+            )
     session.flush()
 
 
-def _seed_tinywifi_service_profile(session: "Session", dist_id: str) -> None:
+def _seed_tinywifi_service_profile(session: Session, dist_id: str) -> None:
     """Seed default service profile for tinywifi. Idempotent."""
-    from datetime import datetime, UTC  # noqa: PLC0415
+    from datetime import UTC, datetime  # noqa: PLC0415
+
     from sqlalchemy import select  # noqa: PLC0415
+
     from osfabricum.db.models import ServiceEntry, ServiceProfile  # noqa: PLC0415
 
     now = datetime.now(UTC).replace(tzinfo=None)
 
-    sp = session.scalar(
-        select(ServiceProfile).where(ServiceProfile.distribution_id == dist_id)
-    )
+    sp = session.scalar(select(ServiceProfile).where(ServiceProfile.distribution_id == dist_id))
     if sp is None:
         sp = ServiceProfile(
             id=str(uuid4()),
@@ -2418,22 +2499,22 @@ def _seed_tinywifi_service_profile(session: "Session", dist_id: str) -> None:
     ]
     existing_svc = {
         e.name
-        for e in session.scalars(
-            select(ServiceEntry).where(ServiceEntry.profile_id == sp.id)
-        ).all()
+        for e in session.scalars(select(ServiceEntry).where(ServiceEntry.profile_id == sp.id)).all()
     }
     for svc_name, description in services:
         if svc_name not in existing_svc:
-            session.add(ServiceEntry(
-                id=str(uuid4()),
-                profile_id=sp.id,
-                name=svc_name,
-                unit_type="service",
-                description=description,
-                is_enabled=True,
-                is_masked=False,
-                priority=100,
-            ))
+            session.add(
+                ServiceEntry(
+                    id=str(uuid4()),
+                    profile_id=sp.id,
+                    name=svc_name,
+                    unit_type="service",
+                    description=description,
+                    is_enabled=True,
+                    is_masked=False,
+                    priority=100,
+                )
+            )
     session.flush()
 
 
@@ -2470,7 +2551,7 @@ NETOS_SETS: dict[str, list[str]] = {
 }
 
 
-def seed_netos_reference(session: "Session") -> dict[str, int]:
+def seed_netos_reference(session: Session) -> dict[str, int]:
     """Seed NetOS reference distribution (M72). Idempotent."""
     from sqlalchemy import select
 
@@ -2490,7 +2571,8 @@ def seed_netos_reference(session: "Session") -> dict[str, int]:
     # Distribution
     if "netos" not in dist_map:
         d = Distribution(
-            id=str(uuid4()), name="netos",
+            id=str(uuid4()),
+            name="netos",
             description="NetOS network operating system — infrastructure/SDN server class",
             default_channel="dev",
             class_id=class_map.get("server"),
@@ -2528,14 +2610,20 @@ def seed_netos_reference(session: "Session") -> dict[str, int]:
     tc_id = toolchain_map.get("x86_64-linux-musl-bootlin")
     for set_name, group_names in NETOS_SETS.items():
         profile_name = set_name.removeprefix("netos-")
-        pset = _get_or_create_package_set(session, set_name, dist_id, f"NetOS {profile_name} package set")
+        pset = _get_or_create_package_set(
+            session, set_name, dist_id, f"NetOS {profile_name} package set"
+        )
         for gname in group_names:
             if gname in group_objs:
                 _add_group_to_set(session, pset, group_objs[gname])
         _get_or_create_profile(
-            session, profile_name, dist_id,
-            board_id=board_id, kernel_id=None,
-            toolchain_id=tc_id, package_set_id=pset.id,
+            session,
+            profile_name,
+            dist_id,
+            board_id=board_id,
+            kernel_id=None,
+            toolchain_id=tc_id,
+            package_set_id=pset.id,
         )
         counts["sets"] += 1
         counts["profiles"] += 1
@@ -2574,18 +2662,24 @@ OCULTUM_GROUPS: dict[str, list[str]] = {
 
 OCULTUM_SETS: dict[str, list[str]] = {
     "ocultum-communicator": [
-        "ocultum-base", "ocultum-ui", "ocultum-audio",
-        "ocultum-telephony", "ocultum-apps",
+        "ocultum-base",
+        "ocultum-ui",
+        "ocultum-audio",
+        "ocultum-telephony",
+        "ocultum-apps",
     ],
     "ocultum-minimal": ["ocultum-base", "ocultum-ui"],
     "ocultum-dev": [
-        "ocultum-base", "ocultum-ui", "ocultum-audio",
-        "ocultum-telephony", "ocultum-apps",
+        "ocultum-base",
+        "ocultum-ui",
+        "ocultum-audio",
+        "ocultum-telephony",
+        "ocultum-apps",
     ],
 }
 
 
-def seed_ocultum_reference(session: "Session") -> dict[str, int]:
+def seed_ocultum_reference(session: Session) -> dict[str, int]:
     """Seed Ocultum reference distribution (M73). Idempotent."""
     from sqlalchemy import select
 
@@ -2605,7 +2699,8 @@ def seed_ocultum_reference(session: "Session") -> dict[str, int]:
     # Distribution
     if "ocultum" not in dist_map:
         d = Distribution(
-            id=str(uuid4()), name="ocultum",
+            id=str(uuid4()),
+            name="ocultum",
             description="Ocultum secure mobile OS — mobile/handheld class",
             default_channel="dev",
             class_id=class_map.get("mobile-handheld"),
@@ -2643,14 +2738,20 @@ def seed_ocultum_reference(session: "Session") -> dict[str, int]:
     tc_id = toolchain_map.get("aarch64-linux-musl-bootlin")
     for set_name, group_names in OCULTUM_SETS.items():
         profile_name = set_name.removeprefix("ocultum-")
-        pset = _get_or_create_package_set(session, set_name, dist_id, f"Ocultum {profile_name} package set")
+        pset = _get_or_create_package_set(
+            session, set_name, dist_id, f"Ocultum {profile_name} package set"
+        )
         for gname in group_names:
             if gname in group_objs:
                 _add_group_to_set(session, pset, group_objs[gname])
         _get_or_create_profile(
-            session, profile_name, dist_id,
-            board_id=board_id, kernel_id=None,
-            toolchain_id=tc_id, package_set_id=pset.id,
+            session,
+            profile_name,
+            dist_id,
+            board_id=board_id,
+            kernel_id=None,
+            toolchain_id=tc_id,
+            package_set_id=pset.id,
         )
         counts["sets"] += 1
         counts["profiles"] += 1
@@ -2678,12 +2779,19 @@ TINYDESK_PACKAGES: list[tuple[str, str, str]] = [
 TINYDESK_GROUPS: dict[str, list[str]] = {
     "tinydesk-base": ["busybox"],
     "tinydesk-desktop": [
-        "xterm", "openbox", "xorg-server", "xcalc", "xli", "nnn", "dillo", "tinydesk-controls",
+        "xterm",
+        "openbox",
+        "xorg-server",
+        "xcalc",
+        "xli",
+        "nnn",
+        "dillo",
+        "tinydesk-controls",
     ],
 }
 
 
-def seed_tinydesk_reference(session: "Session") -> dict[str, int]:
+def seed_tinydesk_reference(session: Session) -> dict[str, int]:
     """Seed TinyDesk reference distribution (M74). Idempotent.
 
     Minimal desktop distribution: BusyBox userland + Xorg + Openbox + xterm,
@@ -2699,10 +2807,7 @@ def seed_tinydesk_reference(session: "Session") -> dict[str, int]:
 
     arch_map = {a.name: a.id for a in session.scalars(select(Architecture)).all()}
     board_map = {b.name: b.id for b in session.scalars(select(Board)).all()}
-    kernel_map = {
-        (k.name, k.version): k.id
-        for k in session.scalars(select(Kernel)).all()
-    }
+    kernel_map = {(k.name, k.version): k.id for k in session.scalars(select(Kernel)).all()}
     toolchain_map = {t.name: t.id for t in session.scalars(select(Toolchain)).all()}
     dist_map = {d.name: d.id for d in session.scalars(select(Distribution)).all()}
     class_map = {c.name: c.id for c in session.scalars(select(DistributionClass)).all()}
@@ -2712,7 +2817,8 @@ def seed_tinydesk_reference(session: "Session") -> dict[str, int]:
     # Distribution
     if "tinydesk" not in dist_map:
         d = Distribution(
-            id=str(uuid4()), name="tinydesk",
+            id=str(uuid4()),
+            name="tinydesk",
             description="Minimal desktop OS — Openbox + xterm on Orange Pi",
             default_channel="dev",
             class_id=class_map.get("desktop"),
@@ -2746,7 +2852,9 @@ def seed_tinydesk_reference(session: "Session") -> dict[str, int]:
         counts["groups"] += 1
 
     # Package set
-    pset = _get_or_create_package_set(session, "tinydesk-default", dist_id, "TinyDesk default package set")
+    pset = _get_or_create_package_set(
+        session, "tinydesk-default", dist_id, "TinyDesk default package set"
+    )
     for grp in group_objs.values():
         _add_group_to_set(session, pset, grp)
 
@@ -2757,9 +2865,13 @@ def seed_tinydesk_reference(session: "Session") -> dict[str, int]:
     kernel_id = kernel_map.get(("linux-rpi", "6.6.y"))
     tc_id = toolchain_map.get("aarch64-linux-musl-bootlin")
     _get_or_create_profile(
-        session, "orange-pi-5", dist_id,
-        board_id=board_id, kernel_id=kernel_id,
-        toolchain_id=tc_id, package_set_id=pset.id,
+        session,
+        "orange-pi-5",
+        dist_id,
+        board_id=board_id,
+        kernel_id=kernel_id,
+        toolchain_id=tc_id,
+        package_set_id=pset.id,
     )
     counts["profiles"] += 1
     session.flush()

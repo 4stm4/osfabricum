@@ -5,8 +5,8 @@ table, which conflicts with our revision chain. We create job_tasks here
 so a single ``alembic upgrade head`` is the only startup command needed.
 """
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0048"
 down_revision = "0047"

@@ -32,8 +32,10 @@ def upgrade() -> None:
         "explain_traces",
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column(
-            "build_id", sa.String(36),
-            sa.ForeignKey("builds.id", ondelete="SET NULL"), nullable=True,
+            "build_id",
+            sa.String(36),
+            sa.ForeignKey("builds.id", ondelete="SET NULL"),
+            nullable=True,
         ),
         sa.Column("target_kind", sa.String(32), nullable=False),
         sa.Column("target_key", sa.String(256), nullable=False),

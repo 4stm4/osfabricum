@@ -41,15 +41,11 @@ from osfabricum.db.session import sync_session
 # ---------------------------------------------------------------------------
 
 VALID_INIT_SYSTEMS: frozenset[str] = frozenset(name for name, *_ in INIT_SYSTEM_KINDS)
-VALID_UNIT_TYPES: frozenset[str] = frozenset(
-    {"service", "socket", "timer", "target", "path"}
-)
+VALID_UNIT_TYPES: frozenset[str] = frozenset({"service", "socket", "timer", "target", "path"})
 VALID_RESTART_POLICIES: frozenset[str] = frozenset(
     {"no", "on-failure", "always", "on-abnormal", "on-watchdog", "on-abort"}
 )
-VALID_UDEV_ACTIONS: frozenset[str] = frozenset(
-    {"add", "remove", "change", "bind", "unbind", "any"}
-)
+VALID_UDEV_ACTIONS: frozenset[str] = frozenset({"add", "remove", "change", "bind", "unbind", "any"})
 VALID_OVERRIDE_SECTIONS: frozenset[str] = frozenset(
     {"Unit", "Service", "Socket", "Timer", "Install", "Mount", "Automount"}
 )
@@ -105,9 +101,7 @@ def list_init_system_kinds(*, db_url: str | None = None) -> list[dict[str, Any]]
                 "description": k.description,
                 "display_order": k.display_order,
             }
-            for k in s.scalars(
-                select(InitSystemKind).order_by(InitSystemKind.display_order)
-            ).all()
+            for k in s.scalars(select(InitSystemKind).order_by(InitSystemKind.display_order)).all()
         ]
 
 
@@ -126,8 +120,7 @@ def create_service_profile(
 ) -> dict[str, Any]:
     if init_system not in VALID_INIT_SYSTEMS:
         raise ValueError(
-            f"unknown init system {init_system!r}; "
-            f"valid: {', '.join(sorted(VALID_INIT_SYSTEMS))}"
+            f"unknown init system {init_system!r}; valid: {', '.join(sorted(VALID_INIT_SYSTEMS))}"
         )
     now = _now()
     with sync_session(db_url) as s:
@@ -164,9 +157,7 @@ def list_service_profiles(
         return [_profile_to_dict(p) for p in s.scalars(q).all()]
 
 
-def get_service_profile(
-    profile_id: str, *, db_url: str | None = None
-) -> dict[str, Any]:
+def get_service_profile(profile_id: str, *, db_url: str | None = None) -> dict[str, Any]:
     """Return full profile with service entries, device rules, and unit overrides."""
     with sync_session(db_url) as s:
         p = s.get(ServiceProfile, profile_id)
@@ -252,8 +243,7 @@ def update_service_profile(
     """Update profile fields; clears rendered cache."""
     if init_system is not None and init_system not in VALID_INIT_SYSTEMS:
         raise ValueError(
-            f"unknown init system {init_system!r}; "
-            f"valid: {', '.join(sorted(VALID_INIT_SYSTEMS))}"
+            f"unknown init system {init_system!r}; valid: {', '.join(sorted(VALID_INIT_SYSTEMS))}"
         )
     with sync_session(db_url) as s:
         p = s.get(ServiceProfile, profile_id)
@@ -301,8 +291,7 @@ def add_service_entry(
     """Add a service/socket/timer/target/path unit to a service profile."""
     if unit_type not in VALID_UNIT_TYPES:
         raise ValueError(
-            f"unknown unit type {unit_type!r}; "
-            f"valid: {', '.join(sorted(VALID_UNIT_TYPES))}"
+            f"unknown unit type {unit_type!r}; valid: {', '.join(sorted(VALID_UNIT_TYPES))}"
         )
     if restart_policy not in VALID_RESTART_POLICIES:
         raise ValueError(
@@ -320,9 +309,7 @@ def add_service_entry(
             )
         ).first()
         if existing is not None:
-            raise ValueError(
-                f"service entry {name!r} ({unit_type}) already exists in profile"
-            )
+            raise ValueError(f"service entry {name!r} ({unit_type}) already exists in profile")
         e = ServiceEntry(
             profile_id=profile_id,
             name=name,
@@ -392,8 +379,7 @@ def add_device_rule(
     """Add a udev rule to a service profile."""
     if udev_action not in VALID_UDEV_ACTIONS:
         raise ValueError(
-            f"unknown udev action {udev_action!r}; "
-            f"valid: {', '.join(sorted(VALID_UDEV_ACTIONS))}"
+            f"unknown udev action {udev_action!r}; valid: {', '.join(sorted(VALID_UDEV_ACTIONS))}"
         )
     with sync_session(db_url) as s:
         if s.get(ServiceProfile, profile_id) is None:
@@ -447,8 +433,7 @@ def set_unit_override(
     """Upsert a drop-in override fragment for an existing systemd unit."""
     if section not in VALID_OVERRIDE_SECTIONS:
         raise ValueError(
-            f"unknown section {section!r}; "
-            f"valid: {', '.join(sorted(VALID_OVERRIDE_SECTIONS))}"
+            f"unknown section {section!r}; valid: {', '.join(sorted(VALID_OVERRIDE_SECTIONS))}"
         )
     with sync_session(db_url) as s:
         p = s.get(ServiceProfile, profile_id)
@@ -626,9 +611,7 @@ def _build_overrides(unit_overrides: list[SystemdUnitOverride]) -> str:
     return "".join(sections)
 
 
-def render_service_config(
-    profile_id: str, *, db_url: str | None = None
-) -> dict[str, Any]:
+def render_service_config(profile_id: str, *, db_url: str | None = None) -> dict[str, Any]:
     """Generate unit files, udev rules, override manifests; store on row.
 
     All outputs are concatenated for the deterministic sha256: hash.
@@ -638,29 +621,19 @@ def render_service_config(
         if p is None:
             raise ValueError(f"service profile not found: {profile_id!r}")
 
-        entries = s.scalars(
-            select(ServiceEntry).where(ServiceEntry.profile_id == profile_id)
-        ).all()
+        entries = s.scalars(select(ServiceEntry).where(ServiceEntry.profile_id == profile_id)).all()
         device_rules = s.scalars(
             select(DeviceRule).where(DeviceRule.profile_id == profile_id)
         ).all()
         unit_overrides = s.scalars(
-            select(SystemdUnitOverride).where(
-                SystemdUnitOverride.profile_id == profile_id
-            )
+            select(SystemdUnitOverride).where(SystemdUnitOverride.profile_id == profile_id)
         ).all()
 
         rendered_units = _build_units(list(entries))
         rendered_udev = _build_udev(list(device_rules))
         rendered_overrides = _build_overrides(list(unit_overrides))
 
-        body = (
-            rendered_units
-            + "\n---\n"
-            + rendered_udev
-            + "\n---\n"
-            + rendered_overrides
-        )
+        body = rendered_units + "\n---\n" + rendered_udev + "\n---\n" + rendered_overrides
         content_hash = "sha256:" + _sha(body)
         now = _now()
 

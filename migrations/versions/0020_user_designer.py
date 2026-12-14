@@ -52,9 +52,7 @@ def upgrade() -> None:
         sa.Column("rendered_at", sa.DateTime, nullable=True),
         sa.Column("created_at", sa.DateTime, nullable=False),
         sa.Column("updated_at", sa.DateTime, nullable=False),
-        sa.UniqueConstraint(
-            "distribution_id", "name", name="uq_os_user_profiles_dist_name"
-        ),
+        sa.UniqueConstraint("distribution_id", "name", name="uq_os_user_profiles_dist_name"),
     )
     op.create_index(
         "ix_os_user_profiles_distribution_id",
@@ -97,9 +95,7 @@ def upgrade() -> None:
         sa.Column("is_system", sa.Boolean, nullable=False, default=False),
         sa.Column("is_locked", sa.Boolean, nullable=False, default=False),
         sa.Column("password_hash", sa.String(256), nullable=True),
-        sa.UniqueConstraint(
-            "profile_id", "username", name="uq_os_users_profile_username"
-        ),
+        sa.UniqueConstraint("profile_id", "username", name="uq_os_users_profile_username"),
     )
     op.create_index("ix_os_users_profile_id", "os_users", ["profile_id"])
 
@@ -137,13 +133,9 @@ def upgrade() -> None:
         sa.Column("description", sa.Text, nullable=False, default=""),
         sa.Column("masked_value", sa.String(256), nullable=True),
         sa.Column("is_required", sa.Boolean, nullable=False, default=True),
-        sa.UniqueConstraint(
-            "profile_id", "name", name="uq_secret_variables_profile_name"
-        ),
+        sa.UniqueConstraint("profile_id", "name", name="uq_secret_variables_profile_name"),
     )
-    op.create_index(
-        "ix_secret_variables_profile_id", "secret_variables", ["profile_id"]
-    )
+    op.create_index("ix_secret_variables_profile_id", "secret_variables", ["profile_id"])
 
     # Seed login shell kinds
     from osfabricum.db.seed_data import USER_SHELL_KINDS  # noqa: PLC0415
@@ -155,10 +147,7 @@ def upgrade() -> None:
         sa.column("display_order", sa.Integer),
     )
     existing_shells = {
-        row[0]
-        for row in bind.execute(
-            sa.text("SELECT path FROM user_shell_kinds")
-        ).fetchall()
+        row[0] for row in bind.execute(sa.text("SELECT path FROM user_shell_kinds")).fetchall()
     }
     for path, description, display_order in USER_SHELL_KINDS:
         if path in existing_shells:

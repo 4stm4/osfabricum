@@ -163,9 +163,7 @@ def asset_add(
     name: Annotated[str, typer.Option("--name", "-n", help="Asset name")],
     kind: Annotated[
         str,
-        typer.Option(
-            "--kind", "-k", help=f"Asset kind: {', '.join(br.ASSET_KINDS)}"
-        ),
+        typer.Option("--kind", "-k", help=f"Asset kind: {', '.join(br.ASSET_KINDS)}"),
     ],
     source_path: Annotated[str | None, typer.Option(help="Source file path")] = None,
     mime_type: Annotated[str | None, typer.Option()] = None,

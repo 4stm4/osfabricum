@@ -13,21 +13,15 @@ from osfabricum.db.models import SDKExportKind, SDKProfile, SDKVariable, _now, _
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-VALID_EXPORT_FORMATS: frozenset[str] = frozenset(
-    {"pip", "conda", "nix", "shell-env", "docker"}
-)
+VALID_EXPORT_FORMATS: frozenset[str] = frozenset({"pip", "conda", "nix", "shell-env", "docker"})
 
 # ---------------------------------------------------------------------------
 # Export kinds
 # ---------------------------------------------------------------------------
 
 
-def list_sdk_export_kinds(session: "Session") -> list[SDKExportKind]:
-    return list(
-        session.scalars(
-            select(SDKExportKind).order_by(SDKExportKind.display_order)
-        ).all()
-    )
+def list_sdk_export_kinds(session: Session) -> list[SDKExportKind]:
+    return list(session.scalars(select(SDKExportKind).order_by(SDKExportKind.display_order)).all())
 
 
 # ---------------------------------------------------------------------------
@@ -36,7 +30,7 @@ def list_sdk_export_kinds(session: "Session") -> list[SDKExportKind]:
 
 
 def create_sdk_profile(
-    session: "Session",
+    session: Session,
     name: str,
     export_format: str = "shell-env",
     distribution_id: str | None = None,
@@ -46,8 +40,7 @@ def create_sdk_profile(
 ) -> SDKProfile:
     if export_format not in VALID_EXPORT_FORMATS:
         raise ValueError(
-            f"Invalid export_format {export_format!r}. "
-            f"Valid: {sorted(VALID_EXPORT_FORMATS)}"
+            f"Invalid export_format {export_format!r}. Valid: {sorted(VALID_EXPORT_FORMATS)}"
         )
     existing = session.scalar(
         select(SDKProfile).where(
@@ -77,7 +70,7 @@ def create_sdk_profile(
 
 
 def list_sdk_profiles(
-    session: "Session",
+    session: Session,
     distribution_id: str | None = None,
 ) -> list[SDKProfile]:
     q = select(SDKProfile).order_by(SDKProfile.name)
@@ -86,14 +79,14 @@ def list_sdk_profiles(
     return list(session.scalars(q).all())
 
 
-def get_sdk_profile(session: "Session", profile_id: str) -> SDKProfile:
+def get_sdk_profile(session: Session, profile_id: str) -> SDKProfile:
     p = session.get(SDKProfile, profile_id)
     if p is None:
         raise KeyError(f"SDK profile {profile_id!r} not found")
     return p
 
 
-def update_sdk_profile(session: "Session", profile_id: str, **kwargs: object) -> SDKProfile:
+def update_sdk_profile(session: Session, profile_id: str, **kwargs: object) -> SDKProfile:
     p = get_sdk_profile(session, profile_id)
     if "export_format" in kwargs and kwargs["export_format"] not in VALID_EXPORT_FORMATS:
         raise ValueError(
@@ -114,7 +107,7 @@ def update_sdk_profile(session: "Session", profile_id: str, **kwargs: object) ->
 
 
 def set_sdk_variable(
-    session: "Session",
+    session: Session,
     profile_id: str,
     key: str,
     value: str,
@@ -149,7 +142,7 @@ def set_sdk_variable(
     return var
 
 
-def list_sdk_variables(session: "Session", profile_id: str) -> list[SDKVariable]:
+def list_sdk_variables(session: Session, profile_id: str) -> list[SDKVariable]:
     get_sdk_profile(session, profile_id)
     return list(
         session.scalars(
@@ -165,7 +158,7 @@ def list_sdk_variables(session: "Session", profile_id: str) -> list[SDKVariable]
 # ---------------------------------------------------------------------------
 
 
-def render_sdk_export(session: "Session", profile_id: str) -> SDKProfile:
+def render_sdk_export(session: Session, profile_id: str) -> SDKProfile:
     p = get_sdk_profile(session, profile_id)
     variables = list_sdk_variables(session, profile_id)
 
@@ -195,7 +188,7 @@ def _render_setup_script(profile: SDKProfile, variables: list[SDKVariable]) -> s
     if profile.export_format == "pip":
         lines += [
             "# --- Pip / venv ---",
-            f'python{profile.python_version} -m venv .venv',
+            f"python{profile.python_version} -m venv .venv",
             "source .venv/bin/activate",
             "",
             "# requirements.txt",
@@ -282,7 +275,7 @@ def _render_env_script(profile: SDKProfile, variables: list[SDKVariable]) -> str
 # ---------------------------------------------------------------------------
 
 
-def _invalidate(session: "Session", profile_id: str) -> None:
+def _invalidate(session: Session, profile_id: str) -> None:
     p = session.get(SDKProfile, profile_id)
     if p is not None:
         p.content_hash = None

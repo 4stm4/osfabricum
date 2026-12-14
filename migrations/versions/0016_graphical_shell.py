@@ -44,9 +44,7 @@ def upgrade() -> None:
     existing_cols = {c["name"] for c in sa.inspect(bind).get_columns("graphical_profiles")}
     for col_name, col_type in _NEW_COLS:
         if col_name not in existing_cols:
-            op.add_column(
-                "graphical_profiles", sa.Column(col_name, col_type, nullable=True)
-            )
+            op.add_column("graphical_profiles", sa.Column(col_name, col_type, nullable=True))
 
     if not fresh:
         return  # tables already created by create_all (fresh install)
@@ -70,9 +68,7 @@ def upgrade() -> None:
         sa.Column("package_name", sa.String(128), nullable=True),
         sa.Column("config_template", sa.Text, nullable=False, default=""),
     )
-    op.create_index(
-        "ix_display_manager_backends_name", "display_manager_backends", ["name"]
-    )
+    op.create_index("ix_display_manager_backends_name", "display_manager_backends", ["name"])
 
     op.create_table(
         "graphical_components",
@@ -158,10 +154,7 @@ def upgrade() -> None:
     import uuid  # noqa: PLC0415
 
     existing_compositors = {
-        row[0]
-        for row in bind.execute(
-            sa.text("SELECT name FROM compositor_backends")
-        ).fetchall()
+        row[0] for row in bind.execute(sa.text("SELECT name FROM compositor_backends")).fetchall()
     }
     for name, description, protocol, package_name, config_template in COMPOSITOR_BACKENDS:
         if name in existing_compositors:
@@ -179,9 +172,7 @@ def upgrade() -> None:
 
     existing_dms = {
         row[0]
-        for row in bind.execute(
-            sa.text("SELECT name FROM display_manager_backends")
-        ).fetchall()
+        for row in bind.execute(sa.text("SELECT name FROM display_manager_backends")).fetchall()
     }
     for name, description, package_name, config_template in DISPLAY_MANAGER_BACKENDS:
         if name in existing_dms:
@@ -209,10 +200,7 @@ def downgrade() -> None:
         except Exception:
             pass
 
-    existing_cols = {
-        c["name"]
-        for c in sa.inspect(op.get_bind()).get_columns("graphical_profiles")
-    }
+    existing_cols = {c["name"] for c in sa.inspect(op.get_bind()).get_columns("graphical_profiles")}
     for col_name, _ in reversed(_NEW_COLS):
         if col_name in existing_cols:
             try:

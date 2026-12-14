@@ -321,8 +321,7 @@ def add_autostart_entry(
     """Add an XDG autostart entry to a desktop integration profile."""
     if condition not in VALID_CONDITIONS:
         raise ValueError(
-            f"unknown condition {condition!r}; "
-            f"valid: {', '.join(sorted(VALID_CONDITIONS))}"
+            f"unknown condition {condition!r}; valid: {', '.join(sorted(VALID_CONDITIONS))}"
         )
     with sync_session(db_url) as s:
         if s.get(DesktopIntegrationProfile, profile_id) is None:
@@ -334,9 +333,7 @@ def add_autostart_entry(
             )
         ).first()
         if existing is not None:
-            raise ValueError(
-                f"autostart entry {name!r} already exists in profile {profile_id!r}"
-            )
+            raise ValueError(f"autostart entry {name!r} already exists in profile {profile_id!r}")
         desktop_entry = _autostart_desktop(name, exec_cmd, comment, condition)
         e = AutostartEntry(
             profile_id=profile_id,
@@ -375,8 +372,7 @@ def set_user_dir(
     """Override an XDG user directory path (upsert by dir_name)."""
     if dir_name not in VALID_XDG_DIRS:
         raise ValueError(
-            f"unknown XDG dir {dir_name!r}; "
-            f"valid: {', '.join(sorted(VALID_XDG_DIRS))}"
+            f"unknown XDG dir {dir_name!r}; valid: {', '.join(sorted(VALID_XDG_DIRS))}"
         )
     with sync_session(db_url) as s:
         if s.get(DesktopIntegrationProfile, profile_id) is None:
@@ -450,9 +446,7 @@ def _build_user_dirs(user_dirs: list[XdgUserDir]) -> str:
     return "".join(lines)
 
 
-def render_desktop_integration(
-    profile_id: str, *, db_url: str | None = None
-) -> dict[str, Any]:
+def render_desktop_integration(profile_id: str, *, db_url: str | None = None) -> dict[str, Any]:
     """Generate mimeapps.list and user-dirs.defaults; store on profile row.
 
     The body (both files concatenated) is hashed deterministically.
@@ -465,9 +459,7 @@ def render_desktop_integration(
         associations = s.scalars(
             select(MimeAssociation).where(MimeAssociation.profile_id == profile_id)
         ).all()
-        user_dirs = s.scalars(
-            select(XdgUserDir).where(XdgUserDir.profile_id == profile_id)
-        ).all()
+        user_dirs = s.scalars(select(XdgUserDir).where(XdgUserDir.profile_id == profile_id)).all()
 
         mimeapps = _build_mimeapps(list(associations))
         user_dirs_text = _build_user_dirs(list(user_dirs))
@@ -491,6 +483,8 @@ def render_desktop_integration(
             "association_count": len(associations),
             "autostart_count": s.scalars(
                 select(AutostartEntry).where(AutostartEntry.profile_id == profile_id)
-            ).all().__len__(),
+            )
+            .all()
+            .__len__(),
             "user_dir_count": len(user_dirs),
         }

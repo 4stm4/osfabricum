@@ -34,9 +34,11 @@ def create_generation(
     """Create a new generation record."""
     with sync_session(_db()) as s:
         g = gen_svc.create_generation(
-            s, distribution_id=distribution_id,
+            s,
+            distribution_id=distribution_id,
             generation_number=generation_number,
-            description=description, status=status,
+            description=description,
+            status=status,
         )
         s.commit()
     typer.echo(f"Generation {g.id}  num={g.generation_number}  status={g.status}")
@@ -51,9 +53,7 @@ def list_generations(
     with sync_session(_db()) as s:
         gens = gen_svc.list_generations(s, distribution_id, status)
     for g in gens:
-        typer.echo(
-            f"{g.id}  gen#{g.generation_number:4d}  {g.status:12s}  {g.description or ''}"
-        )
+        typer.echo(f"{g.id}  gen#{g.generation_number:4d}  {g.status:12s}  {g.description or ''}")
 
 
 @generations_app.command("artifact")
@@ -81,9 +81,7 @@ def add_rollback_target(
 ) -> None:
     """Add a rollback target for a generation."""
     with sync_session(_db()) as s:
-        t = gen_svc.add_rollback_target(
-            s, generation_id, target_num, rollback_kind, priority
-        )
+        t = gen_svc.add_rollback_target(s, generation_id, target_num, rollback_kind, priority)
         s.commit()
     typer.echo(f"RollbackTarget {t.id}  → gen#{t.target_generation_number}  kind={t.rollback_kind}")
 

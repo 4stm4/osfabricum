@@ -21,15 +21,37 @@ from osfabricum.store.ingest import ingest_blob
 _ROOT = Path(__file__).resolve().parents[2]
 _CATALOG = _ROOT / "catalog/tinydesk"
 _APT = (
-    "alsa-utils", "bluez", "cargo", "dbus-daemon", "dbus-bin", "g++", "iproute2",
-    "kmod", "libfltk1.3-dev", "libinput-bin", "tint2", "udev", "wpasupplicant", "wireless-regdb",
+    "alsa-utils",
+    "bluez",
+    "cargo",
+    "dbus-daemon",
+    "dbus-bin",
+    "g++",
+    "iproute2",
+    "kmod",
+    "libfltk1.3-dev",
+    "libinput-bin",
+    "tint2",
+    "udev",
+    "wpasupplicant",
+    "wireless-regdb",
     "xdotool",
 )
 _PROGRAMS = (
-    "/usr/bin/tint2", "/usr/sbin/wpa_supplicant", "/usr/sbin/ip", "/usr/sbin/modprobe",
-    "/usr/bin/dbus-daemon", "/usr/bin/dbus-uuidgen", "/usr/bin/bluetoothctl",
-    "/usr/libexec/bluetooth/bluetoothd", "/usr/bin/amixer", "/usr/bin/aplay",
-    "/usr/bin/arecord", "/usr/bin/udevadm", "/usr/lib/systemd/systemd-udevd", "/usr/bin/xdotool",
+    "/usr/bin/tint2",
+    "/usr/sbin/wpa_supplicant",
+    "/usr/sbin/ip",
+    "/usr/sbin/modprobe",
+    "/usr/bin/dbus-daemon",
+    "/usr/bin/dbus-uuidgen",
+    "/usr/bin/bluetoothctl",
+    "/usr/libexec/bluetooth/bluetoothd",
+    "/usr/bin/amixer",
+    "/usr/bin/aplay",
+    "/usr/bin/arecord",
+    "/usr/bin/udevadm",
+    "/usr/lib/systemd/systemd-udevd",
+    "/usr/bin/xdotool",
 )
 _DATA = (
     "/usr/share/alsa",
@@ -127,15 +149,31 @@ def _compile(stage: Path, work: Path, jobs: int) -> Path:
     bin_dir = stage / "usr/bin"
     bin_dir.mkdir(parents=True)
     for repo, binary in (("nanodhcp", "nanodhcp"), ("nanoDNS", "nanodns")):
-        source = next((root / repo for root in _source_roots()
-                       if (root / repo / "Cargo.toml").is_file()), None)
+        source = next(
+            (root / repo for root in _source_roots() if (root / repo / "Cargo.toml").is_file()),
+            None,
+        )
         if source is None:
             raise ValueError(f"checkout {repo} under OSFABRICUM_TINYDESK_SOURCES")
         target = work / repo
         subprocess.run(
-            ["cargo", "build", "--release", "--locked", "--offline", "--jobs", str(jobs),
-             "--manifest-path", source / "Cargo.toml", "--target-dir", target],
-            check=True, capture_output=True, text=True, timeout=240,
+            [
+                "cargo",
+                "build",
+                "--release",
+                "--locked",
+                "--offline",
+                "--jobs",
+                str(jobs),
+                "--manifest-path",
+                source / "Cargo.toml",
+                "--target-dir",
+                target,
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=240,
         )
         _copy(target / "release" / binary, bin_dir / binary)
         for notice in source.glob("LICENSE*"):
@@ -145,16 +183,36 @@ def _compile(stage: Path, work: Path, jobs: int) -> Path:
     libraries = shlex.split(subprocess.check_output(["fltk-config", "--ldflags"], text=True))
     settings = bin_dir / "tinydesk-settings"
     subprocess.run(
-        ["g++", "-std=c++20", "-pthread", "-Wall", "-Wextra", "-Os", "-s", *flags,
-         _CATALOG / "settings.cpp", "-o", settings, *libraries, "-lX11"],
-        check=True, capture_output=True, text=True, timeout=180,
+        [
+            "g++",
+            "-std=c++20",
+            "-pthread",
+            "-Wall",
+            "-Wextra",
+            "-Os",
+            "-s",
+            *flags,
+            _CATALOG / "settings.cpp",
+            "-o",
+            settings,
+            *libraries,
+            "-lX11",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=180,
     )
     return settings
 
 
 @register("tinydesk-controls")
 def build_tinydesk_controls(
-    *, arch: str, store_root: Path, db_url: str | None = None, jobs: int = 4,
+    *,
+    arch: str,
+    store_root: Path,
+    db_url: str | None = None,
+    jobs: int = 4,
 ) -> TinyDeskAppBuildResult:
     name = "tinydesk-controls"
     version = "1.0.6"
@@ -169,26 +227,41 @@ def build_tinydesk_controls(
                 ["apt-get", "update", "-qq"],
                 ["apt-get", "install", "-y", "-qq", "--no-install-recommends", *_APT],
             ):
-                subprocess.run(command, check=True, capture_output=True, text=True,
-                               timeout=360, env=env)
+                subprocess.run(
+                    command, check=True, capture_output=True, text=True, timeout=360, env=env
+                )
             settings = _compile(stage, work, jobs)
             icon_loaders = list(Path("/usr/lib/aarch64-linux-gnu/imlib2/loaders").glob("xpm.so"))
             _stage_runtime([*map(Path, _PROGRAMS), *icon_loaders, settings], stage)
-            for path in _DATA:
-                _copy(Path(path), stage / path.lstrip("/"))
-            for relative in ("etc/dbus-1/system.d", "etc/bluetooth", "usr/share/dbus-1/interfaces",
-                             "usr/lib/aarch64-linux-gnu/gconv"):
+            for resource in _DATA:
+                _copy(Path(resource), stage / resource.lstrip("/"))
+            for relative in (
+                "etc/dbus-1/system.d",
+                "etc/bluetooth",
+                "usr/share/dbus-1/interfaces",
+                "usr/lib/aarch64-linux-gnu/gconv",
+            ):
                 (stage / relative).mkdir(parents=True, exist_ok=True)
             bus_config = stage / "usr/share/dbus-1/system.conf"
-            bus_config.write_text(bus_config.read_text().replace(
-                "<user>messagebus</user>", "<user>root</user>",
-            ))
+            bus_config.write_text(
+                bus_config.read_text().replace(
+                    "<user>messagebus</user>",
+                    "<user>root</user>",
+                )
+            )
             _stage_firmware(stage)
             for source, dest in _CONTROL_FILES.items():
                 _copy(_CATALOG / source, stage / dest)
-            for package in ("tint2", "bluez", "wpasupplicant", "alsa-utils", "iproute2", "kmod",
-                            "xdotool"):
-                copyright_file = Path("/usr/share/doc") / package / "copyright"
+            for debian_package in (
+                "tint2",
+                "bluez",
+                "wpasupplicant",
+                "alsa-utils",
+                "iproute2",
+                "kmod",
+                "xdotool",
+            ):
+                copyright_file = Path("/usr/share/doc") / debian_package / "copyright"
                 _copy(copyright_file, stage / copyright_file.relative_to("/"))
             (stage / _CONTROL_FILES["init-controls.sh"]).chmod(0o755)
             data = stage / "usr/share/tinydesk"
@@ -204,20 +277,32 @@ def build_tinydesk_controls(
                     inputs.update(hashlib.sha256(path.read_bytes()).digest())
             source_hash = inputs.hexdigest()
             package = build_ofpkg(
-                name=name, version=version, arch=arch, destdir=stage,
-                output_dir=work, build_system="debian-binary", source_hash=source_hash,
+                name=name,
+                version=version,
+                arch=arch,
+                destdir=stage,
+                output_dir=work,
+                build_system="debian-binary",
+                source_hash=source_hash,
             )
             artifact = ingest_blob(
-                data=package.read_bytes(), store_root=store_root,
+                data=package.read_bytes(),
+                store_root=store_root,
                 store_key=f"packages/{name}/{version}/{arch}/{package.name}",
-                kind="package", name=name, version=version, arch=arch,
-                media_type="application/zip", db_url=db_url, retention_class="permanent",
+                kind="package",
+                name=name,
+                version=version,
+                arch=arch,
+                media_type="application/zip",
+                db_url=db_url,
+                retention_class="permanent",
                 input_hash=source_hash,
             )
             return TinyDeskAppBuildResult(True, artifact_id=artifact.id)
         except subprocess.CalledProcessError as error:
             return TinyDeskAppBuildResult(
-                False, error=f"{error.cmd[0]} exited {error.returncode}: "
+                False,
+                error=f"{error.cmd[0]} exited {error.returncode}: "
                 f"{(error.stderr or error.stdout or '')[-4500:]}",
             )
         except (OSError, ValueError, subprocess.TimeoutExpired) as error:

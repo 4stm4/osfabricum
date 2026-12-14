@@ -19,17 +19,19 @@
     .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
     .panel h2 { margin: 0 0 12px; font-size: 13px; color: var(--muted); text-transform: uppercase; }
     label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 12px; }
-    input, select { width: 100%; max-width: 380px; display: block; margin-top: 4px;
+    select { width: 100%; max-width: 380px; display: block; margin-top: 4px;
       background: var(--bg); border: 1px solid var(--border); color: var(--fg); padding: 6px 8px; border-radius: 6px; font-size: 13px; }
-    .hint { color: var(--muted); font-size: 11px; margin-top: 2px; }
+    .field-note { display: block; margin-top: 4px; font-size: 12px; }
+    .field-note:empty { display: none; }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     button { background: var(--panel); border: 1px solid var(--border); color: var(--fg);
       padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; }
-    button:hover { border-color: var(--accent); }
+    button:not(:disabled):hover { border-color: var(--accent); }
     button.primary { background: var(--accent); border-color: var(--accent); color: #0d1117; }
+    button:disabled { opacity: .5; cursor: default; }
     .msg { font-size: 13px; min-height: 18px; margin: 8px 0; }
     .msg.err { color: var(--red); } .msg.ok { color: var(--green); }
-    .kv { color: var(--muted); } .kv b { color: var(--fg); font-weight: 600; }
+    .kv { color: var(--muted); }
     .missing { color: var(--red); }
     pre { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-size: 12px; overflow:auto; }
   </style>
@@ -43,62 +45,87 @@
     <div class="panel">
       <h2>1 · Target</h2>
       <label>Distribution
-        <select id="dist" onchange="onDist()"><option value="">— select —</option></select>
+        <select id="dist" disabled><option value="">— select —</option></select>
       </label>
       <label>Profile
         <select id="profile"><option value="">— select distribution first —</option></select>
       </label>
       <label>Board
-        <select id="board" onchange="onBoard()"><option value="">— select —</option></select>
+        <select id="board" aria-describedby="board-note" disabled><option value="">— select —</option></select>
+        <span id="board-note" class="field-note" role="status"></span>
       </label>
+      <span class="msg" id="catalog-msg" role="status"></span>
     </div>
 
     <div class="panel">
       <h2>2 · Overrides (optional)</h2>
       <label>Package set
         <select id="ov-package-set"><option value="">profile default</option></select>
-        <span class="hint" id="ps-hint"></span>
       </label>
       <label>Kernel
         <select id="ov-kernel"><option value="">profile default</option></select>
-        <span class="hint" id="kernel-hint">select a board to list kernels for its architecture</span>
       </label>
     </div>
 
     <div class="panel">
       <h2>3 · Review &amp; prefetch</h2>
       <div class="actions">
-        <button onclick="preview()">Preview plan</button>
-        <button onclick="prefetch()">Prefetch (download inputs)</button>
-        <span class="msg" id="plan-msg"></span>
+        <button id="preview" onclick="preview()" disabled>Refresh plan</button>
+        <button id="prefetch" onclick="prefetch()" disabled>Check inputs</button>
+        <span class="msg" id="plan-msg" role="status">Select a distribution, profile and board.</span>
       </div>
       <div id="plan"></div>
+      <div id="prefetch-report" role="status"></div>
     </div>
 
     <div class="panel">
       <h2>4 · Actions</h2>
       <div class="actions">
         <button onclick="saveDraft()">Save draft</button>
-        <button class="primary" onclick="build()">Build</button>
-        <span class="msg" id="action-msg"></span>
+        <button id="build" class="primary" onclick="build()" disabled>Build</button>
+        <span class="msg" id="action-msg" role="status"></span>
       </div>
     </div>
   </main>
 
   <script>
-    // Pure client of the M28/M29 write API. No build logic in the UI.
     let draftId = new URLSearchParams(location.search).get("draft");
+    let distributionLoad;
+    let boardLoad;
+    let planLoad;
+    let prefetchLoad;
+    let manualBoard = "";
+    let buildable = false;
+    let submitting = false;
 
+    const $ = (id) => document.getElementById(id);
     async function api(path, opts) {
       const r = await fetch(path, opts);
       if (!r.ok) { let d = `${r.status}`; try { d = (await r.json()).detail || d; } catch {} throw new Error(d); }
       return r.status === 204 ? null : r.json();
     }
-    function msg(id, text, ok) { const el = document.getElementById(id); el.textContent = text || ""; el.className = "msg " + (text ? (ok ? "ok" : "err") : ""); }
-    const $ = (id) => document.getElementById(id);
-    function fill(sel, items, label, def) {
-      sel.innerHTML = `<option value="">${def}</option>`;
+    function sendJson(path, body, { method = "POST", signal } = {}) {
+      return api(path, {
+        method, signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+    }
+    function msg(id, text, ok) {
+      const el = $(id);
+      el.textContent = text;
+      el.classList.toggle("ok", Boolean(text) && ok === true);
+      el.classList.toggle("err", Boolean(text) && ok === false);
+    }
+    function fill(sel, def, items = [], label = item => item.name) {
+      sel.replaceChildren(new Option(def, ""));
       for (const it of items) sel.add(new Option(label(it), it.name));
+    }
+
+    function appendText(parent, tag, value, className = "") {
+      const item = document.createElement(tag);
+      item.textContent = value;
+      item.className = className;
+      parent.append(item);
+      return item;
     }
 
     function request() {
@@ -113,82 +140,160 @@
 
     async function init() {
       try {
-        for (const d of await api("/v1/distributions")) $("dist").add(new Option(d.name, d.name));
-        for (const b of await api("/v1/catalog/boards")) {
-          const o = new Option(`${b.name} (${b.arch})`, b.name); o.dataset.arch = b.arch; $("board").add(o);
-        }
-      } catch (e) {}
-      if (draftId) {
-        try {
-          const d = await api(`/v1/build-drafts/${draftId}`);
-          $("dist").value = d.distribution || ""; await onDist();
-          $("profile").value = d.profile || ""; $("board").value = d.board || ""; await onBoard();
-          if (d.overrides) { $("ov-package-set").value = d.overrides.package_set || ""; $("ov-kernel").value = d.overrides.kernel || ""; }
+        const [distributions, boards] = await Promise.all([
+          api("/v1/distributions"), api("/v1/catalog/boards"),
+        ]);
+        fill($("dist"), "— select —", distributions);
+        fill($("board"), "— select —", boards, b => `${b.name} (${b.arch})`);
+        if (draftId) {
+          const draft = await api(`/v1/build-drafts/${draftId}`);
+          $("dist").value = draft.distribution || "";
+          await loadDistribution();
+          $("profile").value = draft.profile || "";
+          if (!requiredBoard()) manualBoard = draft.board || "";
+          await loadProfileBoard();
+          $("ov-package-set").value = draft.overrides?.package_set || "";
+          if (!draft.board || draft.board === $("board").value) {
+            $("ov-kernel").value = draft.overrides?.kernel || "";
+          }
           msg("action-msg", `Loaded draft ${draftId.slice(0,8)}`, true);
-        } catch (e) {}
+        }
+      } catch (e) {
+        msg("catalog-msg", e.message, false);
+      } finally {
+        $("dist").disabled = false;
+        syncBoardSelection();
+        preview();
       }
     }
 
-    async function onDist() {
-      const sel = $("profile"); sel.innerHTML = `<option value="">— select —</option>`;
-      $("ps-hint").textContent = "";
-      if (!$("dist").value) return;
-      try {
-        for (const p of await api(`/v1/profiles?distribution=${encodeURIComponent($("dist").value)}`)) sel.add(new Option(p.name, p.name));
-        const sets = await api(`/v1/package-sets?distribution=${encodeURIComponent($("dist").value)}`);
-        fill($("ov-package-set"), sets, s => s.name, "profile default");
-        $("ps-hint").textContent = sets.length ? `${sets.length} package set(s) available` : "no package sets defined yet";
-      } catch (e) {}
+    async function loadDistribution() {
+      distributionLoad?.abort();
+      const { signal } = distributionLoad = new AbortController();
+      const distribution = encodeURIComponent($("dist").value);
+      fill($("profile"), "— select —");
+      fill($("ov-package-set"), "profile default");
+      if (!distribution) return;
+      const [profiles, sets] = await Promise.all([
+        api(`/v1/profiles?distribution=${distribution}`, { signal }),
+        api(`/v1/package-sets?distribution=${distribution}`, { signal }),
+      ]);
+      if (signal.aborted) return;
+      for (const profile of profiles) {
+        const option = new Option(profile.name, profile.name);
+        if (profile.required_board) option.dataset.requiredBoard = profile.required_board;
+        $("profile").add(option);
+      }
+      fill($("ov-package-set"), "profile default", sets);
     }
 
-    async function onBoard() {
-      const opt = $("board").selectedOptions[0];
-      const arch = opt ? opt.dataset.arch : "";
-      try {
-        const ks = $("board").value ? await api(`/v1/kernels?board=${encodeURIComponent($("board").value)}`) : [];
-        fill($("ov-kernel"), ks, k => `${k.name} ${k.version} (${k.arch})`, "profile default");
-        $("kernel-hint").textContent = ks.length
-          ? `${ks.length} kernel(s) for ${arch}`
-          : `no kernels registered for ${arch || "this board"} — add one via the kernel catalog`;
-      } catch (e) {}
+    function requiredBoard() {
+      return $("profile").selectedOptions[0]?.dataset.requiredBoard || "";
+    }
+
+    function syncBoardSelection() {
+      const board = $("board");
+      const previous = board.value;
+      const required = requiredBoard();
+      board.value = required || manualBoard;
+      board.disabled = $("dist").disabled || Boolean(required);
+      const note = board.value
+        ? "Set by the profile."
+        : `Required board ${required} is missing from the catalog.`;
+      $("board-note").textContent = required ? note : "";
+      return previous !== board.value;
+    }
+
+    async function loadProfileBoard() {
+      if (syncBoardSelection()) await loadBoard();
+    }
+
+    async function loadBoard() {
+      boardLoad?.abort();
+      const { signal } = boardLoad = new AbortController();
+      const board = encodeURIComponent($("board").value);
+      fill($("ov-kernel"), "profile default");
+      if (!board) return;
+      const kernels = await api(`/v1/kernels?board=${board}`, { signal });
+      if (!signal.aborted) {
+        fill($("ov-kernel"), "profile default", kernels, k => `${k.name} ${k.version} (${k.arch})`);
+      }
+    }
+
+    function updateBuildButton() {
+      $("build").disabled = !buildable || submitting;
+    }
+
+    function showPlan(plan) {
+      const panel = $("plan");
+      if (plan.build_errors.length) {
+        const errors = panel.appendChild(document.createElement("ul"));
+        for (const error of plan.build_errors) appendText(errors, "li", error, "missing");
+      }
+      const hash = plan.resolution_hash.replace("sha256:", "").slice(0, 16);
+      const kernel = plan.kernel ? `${plan.kernel.name} ${plan.kernel.version}` : "—";
+      const toolchain = plan.toolchain?.name || "—";
+      appendText(panel, "p", `Hash ${hash} · Arch ${plan.arch} · Kernel ${kernel} · Toolchain ${toolchain}`, "kv");
+      if (plan.packages.length) {
+        appendText(panel, "p", "Packages", "kv");
+        const packages = panel.appendChild(document.createElement("ul"));
+        for (const p of plan.packages) appendText(packages, "li", `${p.name} ${p.version} (${p.status})`);
+      }
+      if (plan.missing_artifacts.length) {
+        appendText(panel, "p", `Artifacts to prepare: ${plan.missing_artifacts.join(", ")}`, "kv");
+      }
     }
 
     async function preview() {
-      msg("plan-msg", "resolving…");
+      planLoad?.abort();
+      const { signal } = planLoad = new AbortController();
+      const target = request();
+      const complete = Boolean(target.distribution && target.profile && target.board);
+      $("preview").disabled = $("prefetch").disabled = !complete;
+      buildable = false;
+      updateBuildButton();
+      $("plan").replaceChildren();
+      if (!complete) return msg("plan-msg", "Select a distribution, profile and board.");
+
+      msg("plan-msg", "Checking plan…");
       try {
-        const plan = await api("/v1/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request()) });
-        const pkgs = plan.packages.map(p => `${p.name} ${p.version} <span class="${p.status === 'missing' ? 'missing' : ''}">(${p.status})</span>`).join("<br>") || "—";
-        const missing = (plan.missing_artifacts || []).length;
-        $("plan").innerHTML = `
-          <p class="kv">hash: <b>${(plan.resolution_hash||'').replace('sha256:','').slice(0,16)}</b> ·
-             arch: <b>${plan.arch}</b> ·
-             kernel: <b>${plan.kernel ? plan.kernel.name + ' ' + plan.kernel.version : '—'}</b> ·
-             toolchain: <b>${plan.toolchain ? plan.toolchain.name : '—'}</b></p>
-          <p class="kv">packages:</p><p>${pkgs}</p>
-          <p class="${missing ? 'missing' : 'kv'}">missing artifacts: <b>${missing}</b>${missing ? ' — ' + plan.missing_artifacts.join(', ') : ''}</p>`;
-        msg("plan-msg", "resolved", true);
-      } catch (e) { msg("plan-msg", e.message, false); $("plan").innerHTML = ""; }
+        const plan = await sendJson("/v1/plan", target, { signal });
+        if (signal.aborted) return;
+        showPlan(plan);
+        buildable = plan.build_errors.length === 0;
+        updateBuildButton();
+        msg("plan-msg", buildable ? "Ready to build" : "Build unavailable", buildable);
+      } catch (e) {
+        if (!signal.aborted) msg("plan-msg", e.message, false);
+      }
     }
 
     async function prefetch() {
-      msg("plan-msg", "computing prefetch plan…");
+      prefetchLoad?.abort();
+      const { signal } = prefetchLoad = new AbortController();
+      const panel = $("prefetch-report");
+      panel.textContent = "Checking inputs…";
       try {
-        const r = await api("/v1/prefetch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request()) });
-        const jobs = (r.fetch_jobs || []);
-        $("plan").innerHTML = `
-          <p class="kv">Prefetch for this target — toolchain: <b>${r.toolchain || '—'}</b>, kernel: <b>${r.kernel || '—'}</b></p>
-          <p class="kv">inputs to download / build (${jobs.length}):</p>
-          ${jobs.length ? '<pre>' + jobs.join('\n') + '</pre>' : '<p class="kv">nothing to fetch — everything is already in the store.</p>'}`;
-        msg("plan-msg", jobs.length ? `${jobs.length} input(s) needed` : "nothing to fetch", true);
-      } catch (e) { msg("plan-msg", e.message, false); $("plan").innerHTML = ""; }
+        const report = await sendJson("/v1/prefetch", request(), { signal });
+        if (signal.aborted) return;
+        panel.replaceChildren();
+        if (report.fetch_jobs.length) {
+          appendText(panel, "p", "Inputs to download or build", "kv");
+          appendText(panel, "pre", report.fetch_jobs.join("\n"));
+        } else {
+          appendText(panel, "p", "No inputs to fetch.", "kv");
+        }
+      } catch (e) {
+        if (!signal.aborted) panel.textContent = e.message;
+      }
     }
 
     async function saveDraft() {
       try {
         const body = { ...request(), source_kind: "new" };
-        if (draftId) { await api(`/v1/build-drafts/${draftId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+        if (draftId) { await sendJson(`/v1/build-drafts/${draftId}`, body, { method: "PATCH" }); }
         else {
-          const d = await api("/v1/build-drafts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+          const d = await sendJson("/v1/build-drafts", body);
           draftId = d.id; history.replaceState(null, "", `/build/new?draft=${draftId}`);
         }
         msg("action-msg", `Draft saved (${draftId.slice(0,8)})`, true);
@@ -196,15 +301,48 @@
     }
 
     async function build() {
-      if (!$("dist").value || !$("profile").value || !$("board").value)
-        return msg("action-msg", "select distribution, profile and board", false);
+      if (!buildable || submitting) return;
+      submitting = true;
+      updateBuildButton();
+      const submittingDraft = draftId;
       try {
-        const out = await api("/v1/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request()) });
-        if (draftId) await api(`/v1/build-drafts/${draftId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "built" }) }).catch(() => {});
-        msg("action-msg", `Build ${out.build_id.slice(0,8)} queued (hash ${out.resolution_hash.replace('sha256:','').slice(0,12)})`, true);
-      } catch (e) { msg("action-msg", e.message, false); }
+        const out = await sendJson("/v1/builds", request());
+        if (submittingDraft) {
+          await sendJson(`/v1/build-drafts/${submittingDraft}`, { status: "built" }, { method: "PATCH" }).catch(() => {});
+        }
+        location.assign(`/builds/${encodeURIComponent(out.build_id)}`);
+      } catch (e) {
+        msg("action-msg", e.message, false);
+        preview();
+      } finally {
+        submitting = false;
+        updateBuildButton();
+      }
     }
 
+    function targetChanged(loadOptions) {
+      if (loadOptions) {
+        msg("catalog-msg", "");
+        loadOptions().catch(e => {
+          if (e.name !== "AbortError") msg("catalog-msg", e.message, false);
+        });
+      }
+      prefetchLoad?.abort();
+      $("prefetch-report").replaceChildren();
+      preview();
+    }
+
+    $("dist").addEventListener("change", () => targetChanged(async () => {
+      await Promise.all([loadDistribution(), loadProfileBoard()]);
+    }));
+    $("profile").addEventListener("change", () => targetChanged(loadProfileBoard));
+    $("board").addEventListener("change", () => {
+      manualBoard = $("board").value;
+      targetChanged(loadBoard);
+    });
+    for (const id of ["ov-package-set", "ov-kernel"]) {
+      $(id).addEventListener("change", () => targetChanged());
+    }
     init();
   </script>
 </body>

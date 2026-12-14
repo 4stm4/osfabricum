@@ -8,7 +8,6 @@ from osfabricum import patches
 from osfabricum.db.models import Base
 from osfabricum.db.seed_data import seed_patch_target_kinds
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -65,9 +64,7 @@ def test_target_kinds_ordered(session):
 def test_target_kinds_expected_values(session):
     kinds = patches.list_patch_target_kinds(session)
     names = {k.kind for k in kinds}
-    assert names == {
-        "kernel", "package-source", "branding", "config-template", "build-recipe"
-    }
+    assert names == {"kernel", "package-source", "branding", "config-template", "build-recipe"}
 
 
 def test_target_kinds_have_labels(session):
@@ -82,9 +79,9 @@ def test_target_kinds_have_labels(session):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("kind", [
-    "kernel", "package-source", "branding", "config-template", "build-recipe"
-])
+@pytest.mark.parametrize(
+    "kind", ["kernel", "package-source", "branding", "config-template", "build-recipe"]
+)
 def test_create_patch_set_all_target_kinds(session, kind):
     ps = patches.create_patch_set(session, f"ps-{kind}", target_kind=kind)
     session.commit()
@@ -202,7 +199,7 @@ def test_add_patch_disabled(session, patch_set):
 def test_add_patch_upsert_updates_existing(session, patch_set):
     patches.add_patch(session, patch_set.id, 10, "old-name.patch")
     session.commit()
-    updated = patches.add_patch(session, patch_set.id, 10, "new-name.patch")
+    _updated = patches.add_patch(session, patch_set.id, 10, "new-name.patch")
     session.commit()
     all_patches = patches.list_patches(session, patch_set.id)
     assert len(all_patches) == 1
@@ -397,8 +394,7 @@ def test_list_application_results_unknown_set_raises(session):
 
 
 def test_render_deterministic(session, patch_set):
-    patches.add_patch(session, patch_set.id, 10, "stable.patch",
-                      patch_content="--- a\n+++ b\n")
+    patches.add_patch(session, patch_set.id, 10, "stable.patch", patch_content="--- a\n+++ b\n")
     session.commit()
     ps1 = patches.render_patch_manifest(session, patch_set.id)
     h1 = ps1.content_hash

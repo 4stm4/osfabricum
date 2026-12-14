@@ -15,6 +15,7 @@ Reads are public; mutations require auth (WriteAuthDep, G-24).
 """
 
 from __future__ import annotations
+
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
@@ -34,9 +35,7 @@ def _db(req: Request) -> str | None:
 
 
 def _guard(exc: ValueError) -> HTTPException:
-    return HTTPException(
-        status_code=404 if "not found" in str(exc) else 400, detail=str(exc)
-    )
+    return HTTPException(status_code=404 if "not found" in str(exc) else 400, detail=str(exc))
 
 
 # ---------------------------------------------------------------------------
@@ -105,9 +104,7 @@ def list_display_manager_backends(request: Request) -> list[dict[str, Any]]:
 
 
 @router.get("/v1/graphical-profiles")
-def list_profiles(
-    request: Request, distribution_id: str | None = None
-) -> list[dict[str, Any]]:
+def list_profiles(request: Request, distribution_id: str | None = None) -> list[dict[str, Any]]:
     """List graphical profiles, optionally filtered by distribution."""
     return gr.list_graphical_profiles(distribution_id, db_url=_db(request))
 

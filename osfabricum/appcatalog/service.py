@@ -85,9 +85,7 @@ def list_app_categories(*, db_url: str | None = None) -> list[dict[str, Any]]:
                 "icon": c.icon,
                 "display_order": c.display_order,
             }
-            for c in s.scalars(
-                select(AppCategory).order_by(AppCategory.display_order)
-            ).all()
+            for c in s.scalars(select(AppCategory).order_by(AppCategory.display_order)).all()
         ]
 
 
@@ -159,9 +157,7 @@ def list_catalog_profiles(
         return [_profile_to_dict(p) for p in s.scalars(q).all()]
 
 
-def get_catalog_profile(
-    profile_id: str, *, db_url: str | None = None
-) -> dict[str, Any]:
+def get_catalog_profile(profile_id: str, *, db_url: str | None = None) -> dict[str, Any]:
     """Return full profile including apps, groups, and default roles."""
     with sync_session(db_url) as s:
         p = s.get(AppCatalogProfile, profile_id)
@@ -170,9 +166,7 @@ def get_catalog_profile(
         result = _profile_to_dict(p)
 
         apps = s.scalars(
-            select(CatalogApp).where(
-                CatalogApp.catalog_profile_id == profile_id
-            )
+            select(CatalogApp).where(CatalogApp.catalog_profile_id == profile_id)
         ).all()
         result["apps"] = [
             {
@@ -191,9 +185,7 @@ def get_catalog_profile(
             for a in apps
         ]
 
-        groups = s.scalars(
-            select(AppGroup).where(AppGroup.catalog_profile_id == profile_id)
-        ).all()
+        groups = s.scalars(select(AppGroup).where(AppGroup.catalog_profile_id == profile_id)).all()
         group_list = []
         for g in groups:
             members = s.scalars(
@@ -228,9 +220,7 @@ def get_catalog_profile(
                 "package_name": r.package_name,
             }
             for r in s.scalars(
-                select(DefaultAppRole).where(
-                    DefaultAppRole.catalog_profile_id == profile_id
-                )
+                select(DefaultAppRole).where(DefaultAppRole.catalog_profile_id == profile_id)
             ).all()
         ]
         return result
@@ -259,8 +249,7 @@ def add_app(
     """Add an application to a catalog profile."""
     if category_name not in VALID_CATEGORIES:
         raise ValueError(
-            f"unknown category {category_name!r}; "
-            f"valid: {', '.join(sorted(VALID_CATEGORIES))}"
+            f"unknown category {category_name!r}; valid: {', '.join(sorted(VALID_CATEGORIES))}"
         )
     with sync_session(db_url) as s:
         if s.get(AppCatalogProfile, profile_id) is None:
@@ -361,9 +350,7 @@ def add_group_member(
             )
         ).first()
         if g is None:
-            raise ValueError(
-                f"group {group_name!r} not found in profile {profile_id!r}"
-            )
+            raise ValueError(f"group {group_name!r} not found in profile {profile_id!r}")
         a = s.scalars(
             select(CatalogApp).where(
                 CatalogApp.catalog_profile_id == profile_id,
@@ -379,9 +366,7 @@ def add_group_member(
             )
         ).first()
         if existing is not None:
-            raise ValueError(
-                f"app {app_name!r} is already a member of group {group_name!r}"
-            )
+            raise ValueError(f"app {app_name!r} is already a member of group {group_name!r}")
         m = AppGroupMember(
             group_id=g.id,
             catalog_app_id=a.id,
@@ -413,9 +398,7 @@ def set_default_role(
 ) -> dict[str, Any]:
     """Bind a functional role to an app (upsert by role)."""
     if role not in VALID_ROLES:
-        raise ValueError(
-            f"unknown role {role!r}; valid: {', '.join(sorted(VALID_ROLES))}"
-        )
+        raise ValueError(f"unknown role {role!r}; valid: {', '.join(sorted(VALID_ROLES))}")
     with sync_session(db_url) as s:
         if s.get(AppCatalogProfile, profile_id) is None:
             raise ValueError(f"app catalog profile not found: {profile_id!r}")
@@ -488,9 +471,7 @@ Package={package}
 """
 
 
-def render_app_list(
-    profile_id: str, *, db_url: str | None = None
-) -> dict[str, Any]:
+def render_app_list(profile_id: str, *, db_url: str | None = None) -> dict[str, Any]:
     """Generate a deterministic INI app-list manifest.
 
     The output is deterministic — same inputs → same text → same sha256: hash.
@@ -518,7 +499,7 @@ def render_app_list(
         ).all()
 
         now = _now()
-        placeholder_hash = "sha256:pending"
+        _placeholder_hash = "sha256:pending"
         body_parts: list[str] = []
         for a in apps:
             body_parts.append(
@@ -541,8 +522,7 @@ def render_app_list(
                 .order_by(AppGroupMember.position)
             ).all()
             member_names = ",".join(
-                app_id_to_name.get(m.catalog_app_id, m.catalog_app_id)
-                for m in members
+                app_id_to_name.get(m.catalog_app_id, m.catalog_app_id) for m in members
             )
             body_parts.append(
                 _GROUP_SECTION.format(

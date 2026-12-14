@@ -11,9 +11,7 @@ from rich.table import Table
 
 from osfabricum import network as net
 
-network_app = typer.Typer(
-    help="Manage network configuration profiles (M45)", no_args_is_help=True
-)
+network_app = typer.Typer(help="Manage network configuration profiles (M45)", no_args_is_help=True)
 
 _DbUrl = Annotated[
     str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL", help="DB URL override")
@@ -105,9 +103,7 @@ def update_profile(
 ) -> None:
     """Update hostname / name (clears rendered cache)."""
     try:
-        result = net.update_network_profile(
-            profile_id, name=name, hostname=hostname, db_url=db_url
-        )
+        result = net.update_network_profile(profile_id, name=name, hostname=hostname, db_url=db_url)
     except ValueError as exc:
         _fail(str(exc))
     _print_json(result)
@@ -184,8 +180,13 @@ def route_add(
     """Add a static route to a profile."""
     try:
         result = net.add_route(
-            profile_id, destination, gateway,
-            metric=metric, interface_name=iface, description=description, db_url=db_url
+            profile_id,
+            destination,
+            gateway,
+            metric=metric,
+            interface_name=iface,
+            description=description,
+            db_url=db_url,
         )
     except ValueError as exc:
         _fail(str(exc))
@@ -208,9 +209,16 @@ def rule_add(
     """Add a firewall rule to a profile."""
     try:
         result = net.add_firewall_rule(
-            profile_id, chain, protocol, action,
-            source_cidr=source, destination_cidr=destination,
-            dport=dport, priority=priority, comment=comment, db_url=db_url
+            profile_id,
+            chain,
+            protocol,
+            action,
+            source_cidr=source,
+            destination_cidr=destination,
+            dport=dport,
+            priority=priority,
+            comment=comment,
+            db_url=db_url,
         )
     except ValueError as exc:
         _fail(str(exc))

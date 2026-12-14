@@ -19,17 +19,28 @@ from osfabricum.store.ingest import ingest_blob
 
 _DEBIAN_LIBRARY_DIR = "usr/lib/aarch64-linux-gnu"
 _DILLO_VERSION = "3.3.0"
-_DILLO_SOURCE = f"https://deb.debian.org/debian/pool/main/d/dillo/dillo_{_DILLO_VERSION}.orig.tar.gz"
+_DILLO_SOURCE = (
+    f"https://deb.debian.org/debian/pool/main/d/dillo/dillo_{_DILLO_VERSION}.orig.tar.gz"
+)
 _DILLO_SHA256 = "db1863261d5efbd27b090e430c88064082b891cea1edf7a14e234cca51754f60"
 _CA_BUNDLE = "etc/ssl/certs/ca-certificates.crt"
 _DILLO_BUILD_DEPS = (
-    "g++", "make", "pkg-config", "libfltk1.3-dev", "libssl-dev",
-    "libjpeg-dev", "libpng-dev", "zlib1g-dev", "libx11-dev",
+    "g++",
+    "make",
+    "pkg-config",
+    "libfltk1.3-dev",
+    "libssl-dev",
+    "libjpeg-dev",
+    "libpng-dev",
+    "zlib1g-dev",
+    "libx11-dev",
 )
 _APPLICATION_FILES: dict[str, dict[str, tuple[str, ...]]] = {
     "xcalc": {
         "x11-apps": (
-            "usr/bin/xcalc", "etc/X11/app-defaults/XCalc", "etc/X11/app-defaults/XCalc-color",
+            "usr/bin/xcalc",
+            "etc/X11/app-defaults/XCalc",
+            "etc/X11/app-defaults/XCalc-color",
         ),
         "xbitmaps": ("usr/include/X11/bitmaps",),
     },
@@ -98,7 +109,10 @@ def _stage_dillo(work: Path, destdir: Path, jobs: int, logs: list[str]) -> None:
     logs.append(f"[dillo] building {_DILLO_VERSION} with {len(roots)} trusted root certificates")
     subprocess.run(
         ["apt-get", "install", "-y", "-qq", "--no-install-recommends", *_DILLO_BUILD_DEPS],
-        check=True, capture_output=True, text=True, timeout=300,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=300,
         env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"},
     )
     source_archive = work / "dillo-source.tar.gz"
@@ -113,10 +127,18 @@ def _stage_dillo(work: Path, destdir: Path, jobs: int, logs: list[str]) -> None:
     src_dir = work / f"dillo-{_DILLO_VERSION}"
     configure = subprocess.run(
         [
-            "./configure", "--prefix=/usr", "--sysconfdir=/etc",
-            f"--with-ca-certs-file=/{_CA_BUNDLE}", "--disable-brotli", "--disable-webp",
+            "./configure",
+            "--prefix=/usr",
+            "--sysconfdir=/etc",
+            f"--with-ca-certs-file=/{_CA_BUNDLE}",
+            "--disable-brotli",
+            "--disable-webp",
         ],
-        cwd=src_dir, check=True, capture_output=True, text=True, timeout=120,
+        cwd=src_dir,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
     if "Using OpenSSL as TLS library" not in configure.stdout:
         raise ValueError("Dillo configure did not enable OpenSSL")
@@ -125,7 +147,12 @@ def _stage_dillo(work: Path, destdir: Path, jobs: int, logs: list[str]) -> None:
         ["make", "install-strip", f"DESTDIR={destdir}"],
     ):
         subprocess.run(
-            command, cwd=src_dir, check=True, capture_output=True, text=True, timeout=600,
+            command,
+            cwd=src_dir,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=600,
         )
 
 
@@ -152,11 +179,18 @@ def _build_application(
                 return TinyDeskAppBuildResult(False, error=f"{name} needs an ARM64 Debian worker")
             subprocess.run(
                 ["apt-get", "update", "-qq"],
-                check=True, capture_output=True, text=True, timeout=180,
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=180,
             )
             subprocess.run(
                 ["apt-get", "download", *packages],
-                cwd=work, check=True, capture_output=True, text=True, timeout=180,
+                cwd=work,
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=180,
             )
             inputs = hashlib.sha256()
             archives: dict[str, Path] = {}
@@ -167,7 +201,9 @@ def _build_application(
                 extracted = work / package
                 subprocess.run(
                     ["dpkg-deb", "-x", archive, extracted],
-                    check=True, capture_output=True, text=True,
+                    check=True,
+                    capture_output=True,
+                    text=True,
                 )
 
                 copyright_path = f"usr/share/doc/{package}/copyright"
@@ -197,19 +233,31 @@ def _build_application(
             else:
                 version = subprocess.check_output(
                     ["dpkg-deb", "-f", archives[next(iter(packages))], "Version"],
-                    text=True, stderr=subprocess.PIPE,
+                    text=True,
+                    stderr=subprocess.PIPE,
                 ).strip()
                 build_system = "debian-binary"
             package_path = build_ofpkg(
-                name=name, version=version, arch=arch, destdir=destdir,
-                output_dir=work, build_system=build_system, source_hash=inputs.hexdigest(),
+                name=name,
+                version=version,
+                arch=arch,
+                destdir=destdir,
+                output_dir=work,
+                build_system=build_system,
+                source_hash=inputs.hexdigest(),
             )
             artifact = ingest_blob(
-                data=package_path.read_bytes(), store_root=store_root,
+                data=package_path.read_bytes(),
+                store_root=store_root,
                 store_key=f"packages/{name}/{version}/{arch}/{package_path.name}",
-                kind="package", name=name, version=version, arch=arch,
-                media_type="application/zip", db_url=db_url,
-                retention_class="permanent", input_hash=inputs.hexdigest(),
+                kind="package",
+                name=name,
+                version=version,
+                arch=arch,
+                media_type="application/zip",
+                db_url=db_url,
+                retention_class="permanent",
+                input_hash=inputs.hexdigest(),
             )
             logs.append(f"[{name}] packaged {artifact.size_bytes} bytes")
             return TinyDeskAppBuildResult(True, artifact_id=artifact.id, logs=logs)

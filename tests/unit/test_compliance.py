@@ -110,7 +110,7 @@ def test_create_profile_with_options(session):
 
 
 def test_list_profiles(session, profile):
-    p2 = cmp.create_compliance_profile(session, "second-policy")
+    _p2 = cmp.create_compliance_profile(session, "second-policy")
     session.commit()
     profiles = cmp.list_compliance_profiles(session)
     names = [p.name for p in profiles]
@@ -135,14 +135,13 @@ def test_create_duplicate_profile(session, profile):
 
 def test_create_profile_invalid_block_severity(session):
     with pytest.raises(ValueError, match="min_vuln_severity_to_block"):
-        cmp.create_compliance_profile(
-            session, "bad", min_vuln_severity_to_block="extreme"
-        )
+        cmp.create_compliance_profile(session, "bad", min_vuln_severity_to_block="extreme")
 
 
 def test_update_profile(session, profile):
     cmp.update_compliance_profile(
-        session, profile.id,
+        session,
+        profile.id,
         allow_copyleft=False,
         min_vuln_severity_to_block="high",
     )
@@ -243,8 +242,13 @@ def test_set_vuln_gate_upsert(session, profile):
     cmp.set_vuln_gate(session, profile.id, "CVE-2024-0001", "high", "warn")
     session.commit()
     cmp.set_vuln_gate(
-        session, profile.id, "CVE-2024-0001", "critical", "block",
-        package_name="openssl", reason="urgent"
+        session,
+        profile.id,
+        "CVE-2024-0001",
+        "critical",
+        "block",
+        package_name="openssl",
+        reason="urgent",
     )
     session.commit()
     gates = cmp.list_vuln_gates(session, profile.id)
@@ -256,9 +260,7 @@ def test_set_vuln_gate_upsert(session, profile):
 
 def test_set_vuln_gate_all_actions(session, profile):
     for i, action in enumerate(("block", "warn", "ignore")):
-        g = cmp.set_vuln_gate(
-            session, profile.id, f"CVE-2024-{i:04d}", "high", action
-        )
+        g = cmp.set_vuln_gate(session, profile.id, f"CVE-2024-{i:04d}", "high", action)
         assert g.action == action
 
 
@@ -309,8 +311,7 @@ def test_add_sbom_entry_upsert(session, profile):
     cmp.add_sbom_entry(session, profile.id, "curl", "8.1.0")
     session.commit()
     cmp.add_sbom_entry(
-        session, profile.id, "curl", "8.1.0",
-        spdx_id="MIT", purl="pkg:deb/curl@8.1.0"
+        session, profile.id, "curl", "8.1.0", spdx_id="MIT", purl="pkg:deb/curl@8.1.0"
     )
     session.commit()
     entries = cmp.list_sbom_entries(session, profile.id)
@@ -368,8 +369,12 @@ def test_render_sbom_header(session, profile):
 
 def test_render_sbom_package_content(session, profile):
     cmp.add_sbom_entry(
-        session, profile.id, "openssl", "3.0.7",
-        spdx_id="Apache-2.0", purl="pkg:deb/openssl@3.0.7",
+        session,
+        profile.id,
+        "openssl",
+        "3.0.7",
+        spdx_id="Apache-2.0",
+        purl="pkg:deb/openssl@3.0.7",
         supplier="OpenSSL Foundation",
     )
     session.flush()
@@ -382,9 +387,7 @@ def test_render_sbom_package_content(session, profile):
 
 
 def test_render_sbom_source_flag(session, profile):
-    cmp.add_sbom_entry(
-        session, profile.id, "binary-blob", "1.0", is_source_available=False
-    )
+    cmp.add_sbom_entry(session, profile.id, "binary-blob", "1.0", is_source_available=False)
     session.flush()
     p = cmp.render_compliance_report(session, profile.id)
     assert "FilesAnalyzed: NO" in p.rendered_sbom
@@ -426,8 +429,13 @@ def test_render_vuln_warn(session, profile):
 
 def test_render_vuln_package_note(session, profile):
     cmp.set_vuln_gate(
-        session, profile.id, "CVE-2024-0003", "high", "block",
-        package_name="libssl", affected_version="3.0.0"
+        session,
+        profile.id,
+        "CVE-2024-0003",
+        "high",
+        "block",
+        package_name="libssl",
+        affected_version="3.0.0",
     )
     session.flush()
     p = cmp.render_compliance_report(session, profile.id)

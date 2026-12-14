@@ -59,6 +59,5 @@ def list_snapshots(
         snaps = graph_svc.list_graph_snapshots(s, kind)
     for sn in snaps:
         typer.echo(
-            f"{sn.id}  {sn.kind:12s}  nodes={sn.node_count}  "
-            f"edges={sn.edge_count}  {sn.created_at}"
+            f"{sn.id}  {sn.kind:12s}  nodes={sn.node_count}  edges={sn.edge_count}  {sn.created_at}"
         )

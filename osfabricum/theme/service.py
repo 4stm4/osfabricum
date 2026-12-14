@@ -91,9 +91,7 @@ def list_theme_asset_kinds(*, db_url: str | None = None) -> list[dict[str, Any]]
                 "description": k.description,
                 "display_order": k.display_order,
             }
-            for k in s.scalars(
-                select(ThemeAssetKind).order_by(ThemeAssetKind.display_order)
-            ).all()
+            for k in s.scalars(select(ThemeAssetKind).order_by(ThemeAssetKind.display_order)).all()
         ]
 
 
@@ -273,8 +271,7 @@ def add_theme_package(
     """Add a theme/icon/font package to a theme profile."""
     if asset_kind not in VALID_ASSET_KINDS:
         raise ValueError(
-            f"unknown asset_kind {asset_kind!r}; "
-            f"valid: {', '.join(sorted(VALID_ASSET_KINDS))}"
+            f"unknown asset_kind {asset_kind!r}; valid: {', '.join(sorted(VALID_ASSET_KINDS))}"
         )
     with sync_session(db_url) as s:
         if s.get(ThemeProfile, profile_id) is None:
@@ -419,9 +416,7 @@ def _build_gsettings(p: ThemeProfile, overrides: list[GsettingsOverride]) -> str
     return "".join(lines)
 
 
-def render_theme_config(
-    profile_id: str, *, db_url: str | None = None
-) -> dict[str, Any]:
+def render_theme_config(profile_id: str, *, db_url: str | None = None) -> dict[str, Any]:
     """Generate dconf override content and GTK settings.ini; store on profile row.
 
     Both outputs are concatenated for the deterministic sha256: hash.

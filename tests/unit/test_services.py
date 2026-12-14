@@ -33,16 +33,12 @@ def db_url(tmp_path):
 
 @pytest.fixture()
 def profile(db_url):
-    return svc.create_service_profile(
-        "base-server", init_system="systemd", db_url=db_url
-    )
+    return svc.create_service_profile("base-server", init_system="systemd", db_url=db_url)
 
 
 @pytest.fixture()
 def profile2(db_url):
-    return svc.create_service_profile(
-        "minimal", init_system="busybox-init", db_url=db_url
-    )
+    return svc.create_service_profile("minimal", init_system="busybox-init", db_url=db_url)
 
 
 # ---------------------------------------------------------------------------
@@ -133,9 +129,7 @@ def test_create_invalid_init_system(db_url):
 
 def test_update_invalid_init_system(db_url, profile):
     with pytest.raises(ValueError, match="unknown init system"):
-        svc.update_service_profile(
-            profile["id"], init_system="launchd", db_url=db_url
-        )
+        svc.update_service_profile(profile["id"], init_system="launchd", db_url=db_url)
 
 
 # ---------------------------------------------------------------------------
@@ -190,9 +184,7 @@ def test_add_timer_entry(db_url, profile):
 
 
 def test_add_target_entry(db_url, profile):
-    e = svc.add_service_entry(
-        profile["id"], "my-network", unit_type="target", db_url=db_url
-    )
+    e = svc.add_service_entry(profile["id"], "my-network", unit_type="target", db_url=db_url)
     assert e["unit_type"] == "target"
 
 
@@ -248,9 +240,7 @@ def test_add_entry_invalid_unit_type(db_url, profile):
 
 def test_add_entry_invalid_restart(db_url, profile):
     with pytest.raises(ValueError, match="unknown restart policy"):
-        svc.add_service_entry(
-            profile["id"], "bad", restart_policy="on-success", db_url=db_url
-        )
+        svc.add_service_entry(profile["id"], "bad", restart_policy="on-success", db_url=db_url)
 
 
 def test_add_entry_profile_not_found(db_url):
@@ -259,12 +249,8 @@ def test_add_entry_profile_not_found(db_url):
 
 
 def test_entries_in_get_profile(db_url, profile):
-    svc.add_service_entry(
-        profile["id"], "sshd", exec_start="/usr/sbin/sshd -D", db_url=db_url
-    )
-    svc.add_service_entry(
-        profile["id"], "nginx", priority=50, db_url=db_url
-    )
+    svc.add_service_entry(profile["id"], "sshd", exec_start="/usr/sbin/sshd -D", db_url=db_url)
+    svc.add_service_entry(profile["id"], "nginx", priority=50, db_url=db_url)
     p = svc.get_service_profile(profile["id"], db_url=db_url)
     assert len(p["entries"]) == 2
     # sorted by priority then name
@@ -318,9 +304,7 @@ def test_add_device_rule_with_run_command(db_url, profile):
 
 def test_add_device_rule_invalid_action(db_url, profile):
     with pytest.raises(ValueError, match="unknown udev action"):
-        svc.add_device_rule(
-            profile["id"], udev_action="modify", db_url=db_url
-        )
+        svc.add_device_rule(profile["id"], udev_action="modify", db_url=db_url)
 
 
 def test_add_device_rule_profile_not_found(db_url):
@@ -354,12 +338,8 @@ def test_set_unit_override(db_url, profile):
 
 
 def test_set_unit_override_upsert(db_url, profile):
-    svc.set_unit_override(
-        profile["id"], "nginx.service", "LimitNOFILE=65536", db_url=db_url
-    )
-    uo2 = svc.set_unit_override(
-        profile["id"], "nginx.service", "LimitNOFILE=131072", db_url=db_url
-    )
+    svc.set_unit_override(profile["id"], "nginx.service", "LimitNOFILE=65536", db_url=db_url)
+    uo2 = svc.set_unit_override(profile["id"], "nginx.service", "LimitNOFILE=131072", db_url=db_url)
     assert "131072" in uo2["override_content"]
     p = svc.get_service_profile(profile["id"], db_url=db_url)
     assert len(p["unit_overrides"]) == 1
@@ -427,17 +407,13 @@ def test_render_unit_file_content(db_url, profile):
 
 
 def test_render_masked_entry(db_url, profile):
-    svc.add_service_entry(
-        profile["id"], "cups", is_masked=True, db_url=db_url
-    )
+    svc.add_service_entry(profile["id"], "cups", is_masked=True, db_url=db_url)
     result = svc.render_service_config(profile["id"], db_url=db_url)
     assert "# MASKED" in result["rendered_units"]
 
 
 def test_render_disabled_entry(db_url, profile):
-    svc.add_service_entry(
-        profile["id"], "telnet", is_enabled=False, db_url=db_url
-    )
+    svc.add_service_entry(profile["id"], "telnet", is_enabled=False, db_url=db_url)
     result = svc.render_service_config(profile["id"], db_url=db_url)
     assert "# DISABLED" in result["rendered_units"]
 
@@ -528,16 +504,12 @@ def test_render_udev_any_action_omitted(db_url, profile):
         db_url=db_url,
     )
     result = svc.render_service_config(profile["id"], db_url=db_url)
-    assert 'ACTION==' not in result["rendered_udev"]
+    assert "ACTION==" not in result["rendered_udev"]
 
 
 def test_render_udev_priority_ordering(db_url, profile):
-    svc.add_device_rule(
-        profile["id"], subsystem="block", priority=90, db_url=db_url
-    )
-    svc.add_device_rule(
-        profile["id"], subsystem="usb", priority=60, db_url=db_url
-    )
+    svc.add_device_rule(profile["id"], subsystem="block", priority=90, db_url=db_url)
+    svc.add_device_rule(profile["id"], subsystem="usb", priority=60, db_url=db_url)
     result = svc.render_service_config(profile["id"], db_url=db_url)
     udev = result["rendered_udev"]
     assert udev.index("priority 60") < udev.index("priority 90")
@@ -559,18 +531,14 @@ def test_render_unit_override(db_url, profile):
 
 
 def test_render_deterministic(db_url, profile):
-    svc.add_service_entry(
-        profile["id"], "sshd", exec_start="/usr/sbin/sshd -D", db_url=db_url
-    )
+    svc.add_service_entry(profile["id"], "sshd", exec_start="/usr/sbin/sshd -D", db_url=db_url)
     r1 = svc.render_service_config(profile["id"], db_url=db_url)
     r2 = svc.render_service_config(profile["id"], db_url=db_url)
     assert r1["content_hash"] == r2["content_hash"]
 
 
 def test_render_stored_on_profile(db_url, profile):
-    svc.add_service_entry(
-        profile["id"], "nginx", exec_start="/usr/sbin/nginx", db_url=db_url
-    )
+    svc.add_service_entry(profile["id"], "nginx", exec_start="/usr/sbin/nginx", db_url=db_url)
     result = svc.render_service_config(profile["id"], db_url=db_url)
     fetched = svc.get_service_profile(profile["id"], db_url=db_url)
     assert fetched["content_hash"] == result["content_hash"]
@@ -579,20 +547,14 @@ def test_render_stored_on_profile(db_url, profile):
 
 def test_render_hash_changes_after_entry_add(db_url, profile):
     r1 = svc.render_service_config(profile["id"], db_url=db_url)
-    svc.add_service_entry(
-        profile["id"], "sshd", exec_start="/usr/sbin/sshd -D", db_url=db_url
-    )
+    svc.add_service_entry(profile["id"], "sshd", exec_start="/usr/sbin/sshd -D", db_url=db_url)
     r2 = svc.render_service_config(profile["id"], db_url=db_url)
     assert r1["content_hash"] != r2["content_hash"]
 
 
 def test_render_multiple_entries_sorted(db_url, profile):
-    svc.add_service_entry(
-        profile["id"], "zebra", priority=200, db_url=db_url
-    )
-    svc.add_service_entry(
-        profile["id"], "alpha", priority=100, db_url=db_url
-    )
+    svc.add_service_entry(profile["id"], "zebra", priority=200, db_url=db_url)
+    svc.add_service_entry(profile["id"], "alpha", priority=100, db_url=db_url)
     result = svc.render_service_config(profile["id"], db_url=db_url)
     units = result["rendered_units"]
     assert units.index("alpha.service") < units.index("zebra.service")

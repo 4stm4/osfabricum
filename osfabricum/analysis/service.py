@@ -19,7 +19,7 @@ VALID_ANALYSIS_KINDS: frozenset[str] = frozenset(
 
 
 def list_build_analyses(
-    session: "Session",
+    session: Session,
     build_id: str | None = None,
     analysis_kind: str | None = None,
 ) -> list[BuildAnalysis]:
@@ -31,7 +31,7 @@ def list_build_analyses(
     return list(session.scalars(q).all())
 
 
-def get_build_analysis(session: "Session", analysis_id: str) -> BuildAnalysis:
+def get_build_analysis(session: Session, analysis_id: str) -> BuildAnalysis:
     a = session.get(BuildAnalysis, analysis_id)
     if a is None:
         raise KeyError(f"BuildAnalysis {analysis_id!r} not found")
@@ -39,15 +39,14 @@ def get_build_analysis(session: "Session", analysis_id: str) -> BuildAnalysis:
 
 
 def analyze_build(
-    session: "Session",
+    session: Session,
     build_id: str | None,
     analysis_kind: str = "time",
     input_data: dict[str, Any] | None = None,
 ) -> BuildAnalysis:
     if analysis_kind not in VALID_ANALYSIS_KINDS:
         raise ValueError(
-            f"Invalid analysis_kind {analysis_kind!r}. "
-            f"Valid: {sorted(VALID_ANALYSIS_KINDS)}"
+            f"Invalid analysis_kind {analysis_kind!r}. Valid: {sorted(VALID_ANALYSIS_KINDS)}"
         )
     data = input_data or {}
     lines = [
@@ -107,9 +106,13 @@ def analyze_build(
     rendered = "\n".join(lines) + "\n"
     content_hash = "sha256:" + hashlib.sha256(rendered.encode()).hexdigest()
     analysis = BuildAnalysis(
-        id=_uuid(), build_id=build_id, analysis_kind=analysis_kind,
-        rendered_report=rendered, summary_json=json.dumps(summary),
-        content_hash=content_hash, created_at=_now(),
+        id=_uuid(),
+        build_id=build_id,
+        analysis_kind=analysis_kind,
+        rendered_report=rendered,
+        summary_json=json.dumps(summary),
+        content_hash=content_hash,
+        created_at=_now(),
     )
     session.add(analysis)
     session.flush()

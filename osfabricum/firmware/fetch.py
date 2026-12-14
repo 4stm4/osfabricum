@@ -39,7 +39,9 @@ def register_firmware(session: Session, items: list[dict[str, Any]]) -> int:
     board_ids = {name: board_id for name, board_id in session.execute(select(Board.name, Board.id))}
     existing = {
         (board_id, filename)
-        for board_id, filename in session.execute(select(FirmwareBlob.board_id, FirmwareBlob.filename))
+        for board_id, filename in session.execute(
+            select(FirmwareBlob.board_id, FirmwareBlob.filename)
+        )
     }
     count = 0
     for item in items:
@@ -51,13 +53,15 @@ def register_firmware(session: Session, items: list[dict[str, Any]]) -> int:
         key = (board_id, filename)
         if key in existing:
             continue
-        session.add(FirmwareBlob(
-            board_id=board_id,
-            filename=filename,
-            placement=item.get("placement", "boot"),
-            required=bool(item.get("required", True)),
-            metadata_json=item.get("metadata"),
-        ))
+        session.add(
+            FirmwareBlob(
+                board_id=board_id,
+                filename=filename,
+                placement=item.get("placement", "boot"),
+                required=bool(item.get("required", True)),
+                metadata_json=item.get("metadata"),
+            )
+        )
         existing.add(key)
         count += 1
     return count

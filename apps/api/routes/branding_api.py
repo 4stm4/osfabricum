@@ -18,6 +18,7 @@ Reads are public; mutations require auth (WriteAuthDep, G-24).
 """
 
 from __future__ import annotations
+
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request

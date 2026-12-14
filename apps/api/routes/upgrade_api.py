@@ -49,7 +49,8 @@ def get_upgrade(req: Request, upgrade_id: str) -> dict:
             r = upg_svc.get_upgrade_request(s, upgrade_id)
         except KeyError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=404, detail=str(exc))
+
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     return _req_dict(r)
 
 
@@ -62,7 +63,8 @@ def update_upgrade(req: Request, upgrade_id: str, body: dict) -> dict:
             s.refresh(r)
         except (KeyError, ValueError) as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return _req_dict(r)
 
 
@@ -71,7 +73,8 @@ def record_result(req: Request, upgrade_id: str, body: dict) -> dict:
     with sync_session(_db(req)) as s:
         try:
             res = upg_svc.record_upgrade_result(
-                s, upgrade_id,
+                s,
+                upgrade_id,
                 status=body["status"],
                 new_generation_id=body.get("new_generation_id"),
                 artifact_id=body.get("artifact_id"),
@@ -82,9 +85,12 @@ def record_result(req: Request, upgrade_id: str, body: dict) -> dict:
             s.refresh(res)
         except KeyError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=404, detail=str(exc))
+
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {
-        "id": res.id, "upgrade_id": res.upgrade_id, "status": res.status,
+        "id": res.id,
+        "upgrade_id": res.upgrade_id,
+        "status": res.status,
         "new_generation_id": res.new_generation_id,
         "created_at": res.created_at.isoformat() if res.created_at else None,
     }
@@ -92,9 +98,12 @@ def record_result(req: Request, upgrade_id: str, body: dict) -> dict:
 
 def _req_dict(r) -> dict:
     return {
-        "id": r.id, "distribution_id": r.distribution_id,
-        "profile_id": r.profile_id, "status": r.status,
-        "target_channel": r.target_channel, "target_version": r.target_version,
+        "id": r.id,
+        "distribution_id": r.distribution_id,
+        "profile_id": r.profile_id,
+        "status": r.status,
+        "target_channel": r.target_channel,
+        "target_version": r.target_version,
         "requested_at": r.requested_at.isoformat() if r.requested_at else None,
         "completed_at": r.completed_at.isoformat() if r.completed_at else None,
     }

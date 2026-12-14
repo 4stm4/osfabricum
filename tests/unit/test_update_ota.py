@@ -8,7 +8,6 @@ from osfabricum import updates as upd
 from osfabricum.db.models import Base
 from osfabricum.db.seed_data import seed_update_strategy_kinds
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -97,7 +96,8 @@ def test_create_profile_defaults(profile):
 
 def test_create_profile_all_options(session):
     p = upd.create_update_profile(
-        session, "a-b-policy",
+        session,
+        "a-b-policy",
         strategy="a-b",
         signing_required=True,
         rollback_enabled=True,
@@ -128,7 +128,7 @@ def test_create_profile_duplicate(session, profile):
 
 
 def test_list_profiles(session, profile):
-    p2 = upd.create_update_profile(session, "second-ota")
+    _p2 = upd.create_update_profile(session, "second-ota")
     session.commit()
     names = [p.name for p in upd.list_update_profiles(session)]
     assert "default-ota" in names
@@ -147,7 +147,8 @@ def test_get_profile_not_found(session):
 
 def test_update_profile(session, profile):
     upd.update_update_profile(
-        session, profile.id,
+        session,
+        profile.id,
         strategy="a-b",
         rollback_window_days=7,
         signing_required=False,
@@ -198,9 +199,13 @@ def test_add_channel(session, profile):
 
 def test_add_channel_with_url(session, profile):
     ch = upd.add_update_channel(
-        session, profile.id, "nightly",
-        priority=10, url="https://nightly.example.com",
-        signing_key_id="key-nightly-01", is_default=False,
+        session,
+        profile.id,
+        "nightly",
+        priority=10,
+        url="https://nightly.example.com",
+        signing_key_id="key-nightly-01",
+        is_default=False,
     )
     session.commit()
     assert ch.url == "https://nightly.example.com"
@@ -210,9 +215,7 @@ def test_add_channel_with_url(session, profile):
 def test_add_channel_upsert(session, profile):
     upd.add_update_channel(session, profile.id, "stable", priority=0)
     session.commit()
-    upd.add_update_channel(
-        session, profile.id, "stable", priority=5, url="https://new.example.com"
-    )
+    upd.add_update_channel(session, profile.id, "stable", priority=5, url="https://new.example.com")
     session.commit()
     channels = upd.list_update_channels(session, profile.id)
     assert len(channels) == 1
@@ -221,9 +224,7 @@ def test_add_channel_upsert(session, profile):
 
 
 def test_add_channel_default(session, profile):
-    ch = upd.add_update_channel(
-        session, profile.id, "lts", priority=0, is_default=True
-    )
+    ch = upd.add_update_channel(session, profile.id, "lts", priority=0, is_default=True)
     session.commit()
     assert ch.is_default is True
 
@@ -270,8 +271,7 @@ def test_add_recovery_target_upsert(session, profile):
     upd.add_recovery_target(session, profile.id, "factory", "factory-reset")
     session.commit()
     upd.add_recovery_target(
-        session, profile.id, "factory", "factory-reset",
-        kernel_args="recovery=1", is_default=True
+        session, profile.id, "factory", "factory-reset", kernel_args="recovery=1", is_default=True
     )
     session.commit()
     targets = upd.list_recovery_targets(session, profile.id)
@@ -282,7 +282,10 @@ def test_add_recovery_target_upsert(session, profile):
 
 def test_add_recovery_target_with_kernel_args(session, profile):
     t = upd.add_recovery_target(
-        session, profile.id, "emergency", "emergency-shell",
+        session,
+        profile.id,
+        "emergency",
+        "emergency-shell",
         kernel_args="console=ttyS0 emergency=1",
         initramfs_hint="/boot/initramfs-emergency.cpio.gz",
         priority=10,
@@ -322,9 +325,7 @@ def test_add_recovery_target_not_found_profile(session):
 
 
 def test_add_hook(session, profile):
-    h = upd.add_update_hook(
-        session, profile.id, "pre-apply", "#!/bin/sh\necho pre"
-    )
+    h = upd.add_update_hook(session, profile.id, "pre-apply", "#!/bin/sh\necho pre")
     session.commit()
     assert h.hook_point == "pre-apply"
     assert h.is_enabled is True
@@ -333,18 +334,14 @@ def test_add_hook(session, profile):
 
 def test_add_hook_all_points(session, profile):
     for i, point in enumerate(upd.VALID_HOOK_POINTS):
-        h = upd.add_update_hook(
-            session, profile.id, point, f"#!/bin/sh\n# {point}", priority=i
-        )
+        h = upd.add_update_hook(session, profile.id, point, f"#!/bin/sh\n# {point}", priority=i)
         assert h.hook_point == point
 
 
 def test_add_hook_upsert(session, profile):
     upd.add_update_hook(session, profile.id, "post-apply", "#!/bin/sh\nv1", priority=0)
     session.commit()
-    upd.add_update_hook(
-        session, profile.id, "post-apply", "#!/bin/sh\nv2", priority=0
-    )
+    upd.add_update_hook(session, profile.id, "post-apply", "#!/bin/sh\nv2", priority=0)
     session.commit()
     hooks = upd.list_update_hooks(session, profile.id)
     assert len(hooks) == 1
@@ -353,8 +350,7 @@ def test_add_hook_upsert(session, profile):
 
 def test_add_hook_disabled(session, profile):
     h = upd.add_update_hook(
-        session, profile.id, "rollback", "#!/bin/sh\nrollback",
-        is_enabled=False
+        session, profile.id, "rollback", "#!/bin/sh\nrollback", is_enabled=False
     )
     session.commit()
     assert h.is_enabled is False
@@ -362,9 +358,7 @@ def test_add_hook_disabled(session, profile):
 
 def test_add_hook_multiple_priorities(session, profile):
     for prio in (0, 1, 2):
-        upd.add_update_hook(
-            session, profile.id, "pre-download", f"# step {prio}", priority=prio
-        )
+        upd.add_update_hook(session, profile.id, "pre-download", f"# step {prio}", priority=prio)
     session.commit()
     hooks = upd.list_update_hooks(session, profile.id)
     assert len(hooks) == 3
@@ -419,8 +413,7 @@ def test_render_update_strategy_section(session, profile):
 
 def test_render_channels_section(session, profile):
     upd.add_update_channel(
-        session, profile.id, "stable", priority=0,
-        url="https://stable.example.com", is_default=True
+        session, profile.id, "stable", priority=0, url="https://stable.example.com", is_default=True
     )
     upd.add_update_channel(session, profile.id, "nightly", priority=10)
     session.flush()
@@ -443,9 +436,7 @@ def test_render_channels_sorted_by_priority(session, profile):
 
 
 def test_render_hooks_section(session, profile):
-    upd.add_update_hook(
-        session, profile.id, "pre-apply", "#!/bin/sh\necho applying"
-    )
+    upd.add_update_hook(session, profile.id, "pre-apply", "#!/bin/sh\necho applying")
     session.flush()
     p = upd.render_update_config(session, profile.id)
     assert "[hooks]" in p.rendered_update_config
@@ -454,12 +445,9 @@ def test_render_hooks_section(session, profile):
 
 
 def test_render_disabled_hooks_excluded(session, profile):
+    upd.add_update_hook(session, profile.id, "post-apply", "#!/bin/sh\necho enabled")
     upd.add_update_hook(
-        session, profile.id, "post-apply", "#!/bin/sh\necho enabled"
-    )
-    upd.add_update_hook(
-        session, profile.id, "pre-apply", "#!/bin/sh\necho disabled",
-        is_enabled=False
+        session, profile.id, "pre-apply", "#!/bin/sh\necho disabled", is_enabled=False
     )
     session.flush()
     p = upd.render_update_config(session, profile.id)
@@ -489,8 +477,7 @@ def test_render_recovery_header(session, profile):
 
 def test_render_recovery_targets(session, profile):
     upd.add_recovery_target(
-        session, profile.id, "factory", "factory-reset",
-        kernel_args="recovery=1", is_default=True
+        session, profile.id, "factory", "factory-reset", kernel_args="recovery=1", is_default=True
     )
     upd.add_recovery_target(session, profile.id, "shell", "emergency-shell")
     session.flush()
@@ -503,12 +490,8 @@ def test_render_recovery_targets(session, profile):
 
 
 def test_render_recovery_sorted_by_priority(session, profile):
-    upd.add_recovery_target(
-        session, profile.id, "z-target", "minimal", priority=99
-    )
-    upd.add_recovery_target(
-        session, profile.id, "a-target", "minimal", priority=0
-    )
+    upd.add_recovery_target(session, profile.id, "z-target", "minimal", priority=99)
+    upd.add_recovery_target(session, profile.id, "a-target", "minimal", priority=0)
     session.flush()
     p = upd.render_update_config(session, profile.id)
     a_pos = p.rendered_recovery_config.index("a-target")

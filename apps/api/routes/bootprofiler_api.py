@@ -28,14 +28,16 @@ def create_boot_profile(req: Request, build_id: str, body: dict | None = None) -
     with sync_session(_db(req)) as s:
         try:
             p = bp_svc.create_boot_profile(
-                s, build_id=build_id,
+                s,
+                build_id=build_id,
                 capture_method=b.get("capture_method", "qemu"),
             )
             s.commit()
             s.refresh(p)
         except ValueError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return _bp_dict(p)
 
 
@@ -46,7 +48,8 @@ def get_boot_profile(req: Request, profile_id: str) -> dict:
             p = bp_svc.get_boot_profile(s, profile_id)
         except KeyError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=404, detail=str(exc))
+
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     return _bp_dict(p, include_rendered=True)
 
 
@@ -55,7 +58,8 @@ def add_sample(req: Request, profile_id: str, body: dict) -> dict:
     with sync_session(_db(req)) as s:
         try:
             s_obj = bp_svc.add_boot_sample(
-                s, boot_profile_id=profile_id,
+                s,
+                boot_profile_id=profile_id,
                 event_kind=body["event_kind"],
                 event_name=body["event_name"],
                 timestamp_ms=body["timestamp_ms"],
@@ -66,11 +70,15 @@ def add_sample(req: Request, profile_id: str, body: dict) -> dict:
             s.refresh(s_obj)
         except (KeyError, ValueError) as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {
-        "id": s_obj.id, "boot_profile_id": s_obj.boot_profile_id,
-        "event_kind": s_obj.event_kind, "event_name": s_obj.event_name,
-        "timestamp_ms": s_obj.timestamp_ms, "duration_ms": s_obj.duration_ms,
+        "id": s_obj.id,
+        "boot_profile_id": s_obj.boot_profile_id,
+        "event_kind": s_obj.event_kind,
+        "event_name": s_obj.event_name,
+        "timestamp_ms": s_obj.timestamp_ms,
+        "duration_ms": s_obj.duration_ms,
         "is_critical_path": s_obj.is_critical_path,
     }
 
@@ -84,14 +92,18 @@ def render_timeline(req: Request, profile_id: str) -> dict:
             s.refresh(p)
         except KeyError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=404, detail=str(exc))
+
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     return _bp_dict(p, include_rendered=True)
 
 
 def _bp_dict(p, include_rendered: bool = False) -> dict:
     d: dict = {
-        "id": p.id, "build_id": p.build_id, "capture_method": p.capture_method,
-        "total_boot_ms": p.total_boot_ms, "content_hash": p.content_hash,
+        "id": p.id,
+        "build_id": p.build_id,
+        "capture_method": p.capture_method,
+        "total_boot_ms": p.total_boot_ms,
+        "content_hash": p.content_hash,
         "summary_json": p.summary_json,
         "created_at": p.created_at.isoformat() if p.created_at else None,
     }

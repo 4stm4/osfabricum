@@ -33,8 +33,10 @@ def upgrade() -> None:
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column("kind", sa.String(32), nullable=False),
         sa.Column(
-            "distribution_id", sa.String(36),
-            sa.ForeignKey("distributions.id", ondelete="SET NULL"), nullable=True,
+            "distribution_id",
+            sa.String(36),
+            sa.ForeignKey("distributions.id", ondelete="SET NULL"),
+            nullable=True,
         ),
         sa.Column("root_node", sa.String(256), nullable=True),
         sa.Column("rendered_graph_json", sa.Text, nullable=True),

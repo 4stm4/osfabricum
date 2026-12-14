@@ -21,8 +21,10 @@
 #include <sys/utsname.h>
 #include <unistd.h>
 
+#include "modem.h"
+
 enum { MARGIN = 24, ROW = 26, MAX_FILES = 128, INPUT_SLOTS = 16 };
-enum page { SYSTEM, FILES };
+enum page { SYSTEM, FILES, PHONE, PAGE_COUNT };
 
 struct screen {
     unsigned char *pixels;
@@ -43,6 +45,8 @@ struct desktop {
     struct entry entries[MAX_FILES];
     int count, selected, first;
     int x, y;
+    char number[MODEM_NUMBER_SIZE];
+    struct modem modem;
 };
 
 struct pointer_axes {
@@ -71,6 +75,7 @@ static const uint8_t glyphs[128][7] = {
     ['6']={14,16,16,30,17,17,14}, ['7']={31,1,2,4,8,8,8},
     ['8']={14,17,17,14,17,17,14}, ['9']={14,17,17,15,1,1,14},
     ['-']={0,0,0,14,0,0,0},      ['_']={0,0,0,0,0,0,31},
+    ['+']={0,4,4,31,4,4,0},
     ['.']={0,0,0,0,0,6,6},       [':']={0,6,6,0,6,6,0},
     ['/']={1,1,2,4,8,16,16},     ['>']={16,8,4,2,4,8,16},
     ['<']={1,2,4,8,4,2,1},       ['?']={14,17,1,2,4,0,4},
@@ -204,19 +209,133 @@ static void memory_line(char *line, size_t size)
     snprintf(line, size, "RAM USABLE: %lu MIB", ram / 1024);
 }
 
+enum { PHONE_COLUMNS = 4, PHONE_ROWS = 4, DIAL_BUTTON = 3, ANSWER_BUTTON = 7,
+       HANGUP_BUTTON = 11, PLUS_BUTTON = 12, DELETE_BUTTON = 14 };
+
+static const char *const phone_keys[PHONE_ROWS][PHONE_COLUMNS] = {
+    {"1", "2", "3", "CALL"},
+    {"4", "5", "6", "ANSWER"},
+    {"7", "8", "9", "END"},
+    {"+", "0", "DEL", NULL},
+};
+
+struct phone_layout {
+    int top, column_width, row_height, scale;
+};
+
+static struct phone_layout phone_layout(const struct screen *s)
+{
+    int scale = s->height < 320 || s->width < 400 ? 1 : 2;
+    int top = scale == 1 ? 171 : 197;
+    return (struct phone_layout){
+        .top = top,
+        .column_width = clamp((s->width - 2 * MARGIN) / PHONE_COLUMNS, 1, 105),
+        .row_height = clamp((s->height - top - 7) / PHONE_ROWS, 14, 46),
+        .scale = scale,
+    };
+}
+
+static int tab_width(const struct screen *s)
+{
+    return clamp((s->width - 2 * MARGIN) / PAGE_COUNT - 10, 1, 100);
+}
+
+static void show_page(struct desktop *d, enum page page)
+{
+    d->page = page;
+    if (page == PHONE)
+        d->modem.started = true;
+}
+
+static bool button_enabled(const struct desktop *d, int button)
+{
+    switch (button) {
+    case DIAL_BUTTON: return d->modem.state == MODEM_READY && modem_number_valid(d->number);
+    case ANSWER_BUTTON: return d->modem.state == MODEM_RINGING;
+    case HANGUP_BUTTON: return modem_can_hangup(&d->modem);
+    case PLUS_BUTTON: return !d->number[0];
+    case DELETE_BUTTON: return d->number[0] != '\0';
+    default: return true;
+    }
+}
+
+static bool phone_entry(struct desktop *d, char key)
+{
+    size_t length = strlen(d->number);
+    if (key == '\b' && length) {
+        d->number[length - 1] = '\0';
+        return true;
+    }
+    if (length < sizeof(d->number) - 1 &&
+        ((key >= '0' && key <= '9') || (key == '+' && !length))) {
+        d->number[length] = key;
+        d->number[length + 1] = '\0';
+        return true;
+    }
+    return false;
+}
+
+static void press_phone_button(struct desktop *d, int row, int col)
+{
+    const char *label = phone_keys[row][col];
+    if (!label)
+        return;
+    int button = row * PHONE_COLUMNS + col;
+    switch (button) {
+    case DIAL_BUTTON: modem_dial(&d->modem, d->number); break;
+    case ANSWER_BUTTON: modem_answer(&d->modem); break;
+    case HANGUP_BUTTON: modem_hangup(&d->modem); break;
+    case DELETE_BUTTON: phone_entry(d, '\b'); break;
+    default: phone_entry(d, label[0]); break;
+    }
+}
+
+static void render_phone(const struct screen *s, const struct desktop *d)
+{
+    const struct phone_layout layout = phone_layout(s);
+    text(s, MARGIN + 8, 141, 2, 0xe5f1e8, d->number[0] ? d->number : "ENTER NUMBER");
+    text(s, MARGIN + 8, layout.scale == 1 ? 158 : 169, layout.scale, 0x82d9aa,
+         modem_status(&d->modem));
+    for (int row = 0; row < PHONE_ROWS; row++) {
+        for (int col = 0; col < PHONE_COLUMNS; col++) {
+            const char *label = phone_keys[row][col];
+            if (!label)
+                continue;
+            int button = row * PHONE_COLUMNS + col;
+            bool enabled = button_enabled(d, button);
+            uint32_t background = 0x253b3e;
+            if (enabled && (button == DIAL_BUTTON || button == ANSWER_BUTTON))
+                background = 0x386759;
+            else if (enabled && button == HANGUP_BUTTON)
+                background = 0x8c4545;
+            int x = MARGIN + col * layout.column_width, y = layout.top + row * layout.row_height;
+            int width = layout.column_width - 5, height = layout.row_height - 3;
+            rect(s, x, y, width, height, background);
+            int label_width = ((int)strlen(label) * 6 - 1) * layout.scale;
+            text(s, x + (width - label_width) / 2, y + (height - 7 * layout.scale) / 2,
+                 layout.scale, enabled ? 0xe5f1e8 : 0x9eb6ad, label);
+        }
+    }
+}
+
 static void render(const struct screen *s, const struct desktop *d)
 {
     const uint32_t ink = 0xe5f1e8, accent = 0x82d9aa, muted = 0x9eb6ad;
+    const char *tabs[PAGE_COUNT] = {"SYSTEM", "FILES", "PHONE"};
     int card = s->width - 2 * MARGIN;
     rect(s, 0, 0, s->width, s->height, 0x101d20);
     rect(s, 0, 0, s->width, 70, 0x17292b);
     rect(s, 0, 68, s->width, 2, 0x386759);
     text(s, MARGIN, 25, 3, ink, "OCULTUM");
 
-    rect(s, MARGIN, 84, 100, 38, d->page == SYSTEM ? accent : 0x253b3e);
-    rect(s, MARGIN + 110, 84, 100, 38, d->page == FILES ? accent : 0x253b3e);
-    text(s, MARGIN + 14, 96, 2, d->page == SYSTEM ? 0x10241d : ink, "SYSTEM");
-    text(s, MARGIN + 130, 96, 2, d->page == FILES ? 0x10241d : ink, "FILES");
+    int width = tab_width(s);
+    for (int i = 0; i < PAGE_COUNT; i++) {
+        bool selected = d->page == (enum page)i;
+        int left = MARGIN + i * (width + 10);
+        int label_width = (int)strlen(tabs[i]) * 12 - 2;
+        rect(s, left, 84, width, 38, selected ? accent : 0x253b3e);
+        text(s, left + (width - label_width) / 2, 96, 2, selected ? 0x10241d : ink, tabs[i]);
+    }
     rect(s, MARGIN, 138, card, s->height - 175, 0x17292b);
     if (d->page == SYSTEM) {
         struct utsname info;
@@ -229,7 +348,7 @@ static void render(const struct screen *s, const struct desktop *d)
         memory_line(line, sizeof(line));
         text(s, MARGIN + 14, 219, 2, ink, line);
         text(s, MARGIN, s->height - 24, 1, muted, "TAB SWITCHES VIEWS");
-    } else {
+    } else if (d->page == FILES) {
         rect(s, MARGIN + 8, 148, 24, 23, 0x253b3e);
         text(s, MARGIN + 14, 152, 2, accent, "<");
         text(s, MARGIN + 44, 152, 2, accent, d->path);
@@ -242,6 +361,8 @@ static void render(const struct screen *s, const struct desktop *d)
             text(s, MARGIN + 34, y, 2, ink, d->entries[index].name);
         }
         text(s, MARGIN, s->height - 24, 1, muted, "ENTER OPENS FOLDERS  BACKSPACE GOES BACK");
+    } else {
+        render_phone(s, d);
     }
     rect(s, d->x + 1, d->y + 1, 3, 13, 0x080f10);
     rect(s, d->x, d->y, 2, 12, 0xf3fff5);
@@ -252,15 +373,35 @@ static bool handle_key(struct desktop *d, const struct screen *s, unsigned key)
 {
     switch (key) {
     case KEY_TAB:
-    case KEY_LEFT:
     case KEY_RIGHT:
-        d->page = d->page == SYSTEM ? FILES : SYSTEM;
+        show_page(d, (d->page + 1) % PAGE_COUNT);
+        return true;
+    case KEY_LEFT:
+        show_page(d, (d->page + PAGE_COUNT - 1) % PAGE_COUNT);
         return true;
     case KEY_ESC:
-        d->page = SYSTEM;
+        if (d->page == PHONE && modem_hangup(&d->modem))
+            return true;
+        show_page(d, SYSTEM);
         return true;
     default:
         break;
+    }
+    if (d->page == PHONE) {
+        const unsigned keypad[] = {KEY_KP0, KEY_KP1, KEY_KP2, KEY_KP3, KEY_KP4, KEY_KP5,
+                                   KEY_KP6, KEY_KP7, KEY_KP8, KEY_KP9};
+        if (key >= KEY_1 && key <= KEY_0)
+            return phone_entry(d, "1234567890"[key - KEY_1]);
+        for (size_t digit = 0; digit < sizeof(keypad) / sizeof(keypad[0]); digit++)
+            if (key == keypad[digit])
+                return phone_entry(d, (char)('0' + digit));
+        switch (key) {
+        case KEY_BACKSPACE: case KEY_DELETE: return phone_entry(d, '\b');
+        case KEY_EQUAL: case KEY_KPPLUS: return phone_entry(d, '+');
+        case KEY_ENTER: case KEY_KPENTER:
+            return modem_answer(&d->modem) || modem_dial(&d->modem, d->number);
+        default: return false;
+        }
     }
     if (d->page != FILES)
         return false;
@@ -275,8 +416,20 @@ static bool handle_key(struct desktop *d, const struct screen *s, unsigned key)
 
 static void click(struct desktop *d, const struct screen *s)
 {
-    if (d->y >= 84 && d->y < 122 && d->x >= MARGIN && d->x < MARGIN + 210) {
-        d->page = d->x < MARGIN + 106 ? SYSTEM : FILES;
+    int width = tab_width(s);
+    if (d->y >= 84 && d->y < 122 && d->x >= MARGIN) {
+        int offset = d->x - MARGIN, stride = width + 10;
+        if (offset / stride < PAGE_COUNT && offset % stride < width)
+            show_page(d, offset / stride);
+        return;
+    }
+    if (d->page == PHONE) {
+        const struct phone_layout layout = phone_layout(s);
+        int x = d->x - MARGIN, y = d->y - layout.top;
+        if (x >= 0 && y >= 0 && x / layout.column_width < PHONE_COLUMNS &&
+            y / layout.row_height < PHONE_ROWS && x % layout.column_width < layout.column_width - 5 &&
+            y % layout.row_height < layout.row_height - 3)
+            press_phone_button(d, y / layout.row_height, x / layout.column_width);
         return;
     }
     if (d->page != FILES || d->x < MARGIN || d->x >= s->width - MARGIN)
@@ -332,7 +485,7 @@ static bool event(struct desktop *d, const struct screen *s, struct pointer_axes
 
 static void serve(const struct screen *s)
 {
-    struct desktop d = {.path = "/", .x = s->width / 2, .y = s->height / 2};
+    struct desktop d = {.path = "/", .x = s->width / 2, .y = s->height / 2, .modem = {.fd = -1}};
     struct pointer_axes axes[INPUT_SLOTS] = {0};
     struct pollfd inputs[INPUT_SLOTS];
     for (int i = 0; i < INPUT_SLOTS; i++)
@@ -354,7 +507,7 @@ static void serve(const struct screen *s)
                 ioctl(fd, EVIOCGABS(ABS_Y), &axes[i].y);
             }
         }
-        if (poll(inputs, INPUT_SLOTS, 1000) < 0) {
+        if (poll(inputs, INPUT_SLOTS, d.modem.started ? 100 : 1000) < 0) {
             if (errno == EINTR)
                 continue;
             break;
@@ -374,9 +527,12 @@ static void serve(const struct screen *s)
                 for (size_t j = 0; j < (size_t)size / sizeof(events[0]); j++)
                     changed |= event(&d, s, &axes[i], &events[j]);
         }
+        if (modem_update(&d.modem) && d.page == PHONE)
+            changed = true;
         if (changed)
             render(s, &d);
     }
+    modem_close(&d.modem);
 }
 
 static bool valid_channel(struct fb_bitfield field, unsigned depth)

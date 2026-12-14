@@ -9,7 +9,9 @@ import typer
 from osfabricum import repository as repo_svc
 from osfabricum.db.session import sync_session
 
-repository_app = typer.Typer(help="Release publishing and repository management", no_args_is_help=True)
+repository_app = typer.Typer(
+    help="Release publishing and repository management", no_args_is_help=True
+)
 
 _DB = typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
 
@@ -22,6 +24,7 @@ def list_releases(
 ) -> None:
     """List published releases."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         rels = repo_svc.list_releases(s, channel=channel, status=status)
@@ -34,17 +37,22 @@ def list_releases(
 
 @repository_app.command("create")
 def create_release(
-    channel: Annotated[str, typer.Argument(help="Release channel (stable|testing|nightly|lts|dev)")],
+    channel: Annotated[
+        str, typer.Argument(help="Release channel (stable|testing|nightly|lts|dev)")
+    ],
     version: Annotated[str, typer.Argument(help="Version string")],
     distribution_id: Annotated[str | None, typer.Option("--dist")] = None,
     db_url: Annotated[str | None, _DB] = None,
 ) -> None:
     """Create a new release draft."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         r = repo_svc.create_release(
-            s, channel=channel, version=version,
+            s,
+            channel=channel,
+            version=version,
             distribution_id=distribution_id,
         )
         s.commit()
@@ -60,6 +68,7 @@ def promote_release(
 ) -> None:
     """Promote a release to a new status."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         try:
@@ -79,6 +88,7 @@ def show_release(
 ) -> None:
     """Show release details and manifest."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         try:
@@ -100,6 +110,7 @@ def list_repos(
 ) -> None:
     """List repositories."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         repos = repo_svc.list_repositories(s, repo_kind=repo_kind)
@@ -107,4 +118,6 @@ def list_repos(
         typer.echo("(no repositories)")
         return
     for r in repos:
-        typer.echo(f"{r.id[:8]}  {r.name}  kind={r.repo_kind}  published={'Y' if r.is_published else 'N'}")
+        typer.echo(
+            f"{r.id[:8]}  {r.name}  kind={r.repo_kind}  published={'Y' if r.is_published else 'N'}"
+        )

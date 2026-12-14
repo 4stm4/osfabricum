@@ -12,20 +12,17 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
 VALID_IMPORT_KINDS: frozenset[str] = frozenset(
-    {"buildroot", "openwrt", "yocto", "debian", "alpine",
-     "nixos", "rootfs", "image", "kconfig"}
+    {"buildroot", "openwrt", "yocto", "debian", "alpine", "nixos", "rootfs", "image", "kconfig"}
 )
 VALID_JOB_STATUSES: frozenset[str] = frozenset({"pending", "running", "done", "failed"})
 
 
-def list_import_kinds(session: "Session") -> list[ImportKind]:
-    return list(
-        session.scalars(select(ImportKind).order_by(ImportKind.display_order)).all()
-    )
+def list_import_kinds(session: Session) -> list[ImportKind]:
+    return list(session.scalars(select(ImportKind).order_by(ImportKind.display_order)).all())
 
 
 def create_import_job(
-    session: "Session",
+    session: Session,
     import_kind: str,
     source_data: str | None = None,
     source_filename: str | None = None,
@@ -35,9 +32,13 @@ def create_import_job(
             f"Invalid import_kind {import_kind!r}. Valid: {sorted(VALID_IMPORT_KINDS)}"
         )
     job = ImportJob(
-        id=_uuid(), import_kind=import_kind,
-        source_data=source_data, source_filename=source_filename,
-        status="pending", created_at=_now(), completed_at=None,
+        id=_uuid(),
+        import_kind=import_kind,
+        source_data=source_data,
+        source_filename=source_filename,
+        status="pending",
+        created_at=_now(),
+        completed_at=None,
     )
     session.add(job)
     session.flush()
@@ -45,7 +46,7 @@ def create_import_job(
 
 
 def list_import_jobs(
-    session: "Session",
+    session: Session,
     import_kind: str | None = None,
     status: str | None = None,
 ) -> list[ImportJob]:
@@ -57,14 +58,14 @@ def list_import_jobs(
     return list(session.scalars(q).all())
 
 
-def get_import_job(session: "Session", job_id: str) -> ImportJob:
+def get_import_job(session: Session, job_id: str) -> ImportJob:
     job = session.get(ImportJob, job_id)
     if job is None:
         raise KeyError(f"ImportJob {job_id!r} not found")
     return job
 
 
-def run_import(session: "Session", job_id: str) -> ImportReport:
+def run_import(session: Session, job_id: str) -> ImportReport:
     """Process an import job and produce a report."""
     job = get_import_job(session, job_id)
     job.status = "running"
@@ -78,7 +79,7 @@ def run_import(session: "Session", job_id: str) -> ImportReport:
         for line in source.splitlines():
             line = line.strip()
             if line.startswith("BR2_PACKAGE_") and line.endswith("=y"):
-                pkg = line[len("BR2_PACKAGE_"):].rstrip("=y").lower().replace("_", "-")
+                pkg = line[len("BR2_PACKAGE_") :].rstrip("=y").lower().replace("_", "-")
                 mapped_items.append(pkg)
             elif line.startswith("# BR2_") and "is not set" in line:
                 pass
@@ -124,17 +125,20 @@ def run_import(session: "Session", job_id: str) -> ImportReport:
         for item in unknown_items[:20]:
             lines.append(f"  - {item}")
 
-    lines.extend([
-        "",
-        "[next_steps]",
-        "review  = Open the draft profile to verify mapped items",
-        "edit    = Adjust mappings for unknown items",
-        "trust   = Do not auto-trust imported values — review security settings",
-    ])
+    lines.extend(
+        [
+            "",
+            "[next_steps]",
+            "review  = Open the draft profile to verify mapped items",
+            "edit    = Adjust mappings for unknown items",
+            "trust   = Do not auto-trust imported values — review security settings",
+        ]
+    )
 
     report_text = "\n".join(lines) + "\n"
     report = ImportReport(
-        id=_uuid(), import_job_id=job_id,
+        id=_uuid(),
+        import_job_id=job_id,
         mapped_count=len(mapped_items),
         unknown_count=len(unknown_items),
         report_text=report_text,
@@ -148,7 +152,7 @@ def run_import(session: "Session", job_id: str) -> ImportReport:
     return report
 
 
-def get_import_report(session: "Session", job_id: str) -> ImportReport | None:
+def get_import_report(session: Session, job_id: str) -> ImportReport | None:
     return session.scalars(
         select(ImportReport)
         .where(ImportReport.import_job_id == job_id)

@@ -32,9 +32,7 @@ def _db(req: Request) -> str | None:
 
 
 def _guard(exc: ValueError) -> HTTPException:
-    return HTTPException(
-        status_code=404 if "not found" in str(exc) else 400, detail=str(exc)
-    )
+    return HTTPException(status_code=404 if "not found" in str(exc) else 400, detail=str(exc))
 
 
 # ---------------------------------------------------------------------------
@@ -95,9 +93,7 @@ def list_profiles(req: Request, distribution_id: str | None = None) -> list[dict
 
 
 @router.post("/v1/desktop-integration-profiles", status_code=201)
-def create_profile(
-    body: CreateProfileRequest, req: Request, _auth: WriteAuthDep
-) -> dict:
+def create_profile(body: CreateProfileRequest, req: Request, _auth: WriteAuthDep) -> dict:
     try:
         return di.create_desktop_integration_profile(
             body.name,
@@ -138,9 +134,7 @@ def update_profile(
 # ---------------------------------------------------------------------------
 
 
-@router.post(
-    "/v1/desktop-integration-profiles/{profile_id}/mime-associations", status_code=201
-)
+@router.post("/v1/desktop-integration-profiles/{profile_id}/mime-associations", status_code=201)
 def add_mime_association(
     profile_id: str, body: AddMimeAssociationRequest, req: Request, _auth: WriteAuthDep
 ) -> dict:
@@ -162,9 +156,7 @@ def add_mime_association(
 # ---------------------------------------------------------------------------
 
 
-@router.post(
-    "/v1/desktop-integration-profiles/{profile_id}/autostart", status_code=201
-)
+@router.post("/v1/desktop-integration-profiles/{profile_id}/autostart", status_code=201)
 def add_autostart(
     profile_id: str, body: AddAutostartRequest, req: Request, _auth: WriteAuthDep
 ) -> dict:
@@ -187,16 +179,12 @@ def add_autostart(
 # ---------------------------------------------------------------------------
 
 
-@router.post(
-    "/v1/desktop-integration-profiles/{profile_id}/user-dirs", status_code=201
-)
+@router.post("/v1/desktop-integration-profiles/{profile_id}/user-dirs", status_code=201)
 def set_user_dir(
     profile_id: str, body: SetUserDirRequest, req: Request, _auth: WriteAuthDep
 ) -> dict:
     try:
-        return di.set_user_dir(
-            profile_id, body.dir_name, body.path, db_url=_db(req)
-        )
+        return di.set_user_dir(profile_id, body.dir_name, body.path, db_url=_db(req))
     except ValueError as exc:
         raise _guard(exc) from exc
 

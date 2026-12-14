@@ -26,6 +26,7 @@ from __future__ import annotations
 import gzip
 import hashlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -115,12 +116,13 @@ class ImageSpec:
     vt_console: str | None = "tty1"
     state_size_mb: int = 0
     console: str | None = "serial0,115200"
+    build_id: str | None = None
+    required_boot_files: tuple[str, ...] = ()
 
-    def store_key(self) -> str:
-        return (
-            f"images/{self.distribution}/{self.profile}"
-            f"/{self.board}/{self.distribution}-{self.profile}-{self.board}.img.gz"
-        )
+    def store_key(self, *, scoped: bool = True) -> str:
+        prefix = f"images/{self.distribution}/{self.profile}/{self.board}"
+        directory = f"{prefix}/{self.build_id}" if scoped and self.build_id else prefix
+        return f"{directory}/{self.distribution}-{self.profile}-{self.board}.img.gz"
 
     def total_size_mb(self) -> int:
         # 1 MiB gap before p1 + boot + gap before p2 + rootfs + 1 MiB trailer
@@ -201,15 +203,25 @@ def _build_fat16_partition(
 
 def _build_state_partition(spec: ImageSpec) -> bytes:
     """Format a private, journaled state filesystem without mounting it."""
-    volume_uuid = str(uuid5(NAMESPACE_URL, spec.store_key()))
+    volume_uuid = str(uuid5(NAMESPACE_URL, spec.store_key(scoped=False)))
     with tempfile.TemporaryDirectory(prefix="osfab-state-") as directory:
         image = Path(directory) / "state.ext4"
         with image.open("wb") as output:
             output.truncate(spec.state_size_mb * 1024**2)
         subprocess.run(
             [
-                "mke2fs", "-F", "-q", "-t", "ext4", "-L", STATE_LABEL,
-                "-U", volume_uuid, "-m", "0", "-E",
+                "mke2fs",
+                "-F",
+                "-q",
+                "-t",
+                "ext4",
+                "-L",
+                STATE_LABEL,
+                "-U",
+                volume_uuid,
+                "-m",
+                "0",
+                "-E",
                 f"root_owner=0:0,hash_seed={volume_uuid},lazy_itable_init=0,lazy_journal_init=0",
                 image,
             ],
@@ -285,6 +297,22 @@ def compose_image(
             console=spec.console,
             vt_console=spec.vt_console,
         )
+        if spec.required_boot_files:
+            config_lines = boot_files["config.txt"].decode().splitlines()
+            device_tree = next(
+                (
+                    line.partition("=")[2]
+                    for line in config_lines
+                    if line.startswith("device_tree=")
+                ),
+                "",
+            )
+            if not device_tree:
+                raise ValueError("config.txt does not specify a device tree")
+            required = {*spec.required_boot_files, device_tree}
+            missing = sorted(name for name in required if not boot_files.get(name))
+            if missing:
+                raise ValueError(f"required boot files are missing: {', '.join(missing)}")
         logs.append(f"[image] boot files: {sorted(boot_files)}")
 
         # 4. Compute partition layout (LBA).
@@ -384,13 +412,17 @@ def compose_image(
     # 7. Repro chain
     env_spec = BuildEnvSpec(arch=spec.arch)
     env_hash = compute_env_hash(env_spec)
-    config = spec.rootfs_artifact_id + (spec.kernel_artifact_id or "")
-    if spec.state_size_mb:
-        config += f"/state={spec.state_size_mb}"
-    config_hash = hashlib.sha256(config.encode()).hexdigest()
+    config = {
+        "boot_files": {name: hashlib.sha256(data).hexdigest() for name, data in boot_files.items()},
+        "boot_size_mb": spec.boot_size_mb,
+        "rootfs_size_mb": spec.rootfs_size_mb,
+        "state_size_mb": spec.state_size_mb,
+        "use_initramfs": spec.use_initramfs,
+    }
+    config_hash = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
     manifest = InputManifest(
         step_kind="image.compose",
-        source_hash=spec.rootfs_artifact_id,
+        source_hash=hashlib.sha256(rootfs_data).hexdigest(),
         config_hash=config_hash,
         env_hash=env_hash,
         extra={

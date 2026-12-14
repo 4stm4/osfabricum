@@ -66,9 +66,7 @@ def list_security_profiles(req: Request, distribution_id: str | None = None) -> 
 
 
 @router.post("/v1/security-profiles")
-def create_security_profile(
-    _auth: WriteAuthDep, req: Request, body: CreateProfileBody
-) -> dict:
+def create_security_profile(_auth: WriteAuthDep, req: Request, body: CreateProfileBody) -> dict:
     try:
         return hd.create_security_profile(
             body.name,
@@ -117,9 +115,7 @@ class SetSysctlBody(BaseModel):
 
 
 @router.post("/v1/security-profiles/{profile_id}/sysctl")
-def set_sysctl(
-    profile_id: str, _auth: WriteAuthDep, req: Request, body: SetSysctlBody
-) -> dict:
+def set_sysctl(profile_id: str, _auth: WriteAuthDep, req: Request, body: SetSysctlBody) -> dict:
     try:
         return hd.set_sysctl(
             profile_id,
@@ -146,9 +142,7 @@ class AddMacRuleBody(BaseModel):
 
 
 @router.post("/v1/security-profiles/{profile_id}/mac-rules")
-def add_mac_rule(
-    profile_id: str, _auth: WriteAuthDep, req: Request, body: AddMacRuleBody
-) -> dict:
+def add_mac_rule(profile_id: str, _auth: WriteAuthDep, req: Request, body: AddMacRuleBody) -> dict:
     try:
         return hd.add_mac_rule(
             profile_id,
@@ -178,9 +172,7 @@ class AddPamRuleBody(BaseModel):
 
 
 @router.post("/v1/security-profiles/{profile_id}/pam-rules")
-def add_pam_rule(
-    profile_id: str, _auth: WriteAuthDep, req: Request, body: AddPamRuleBody
-) -> dict:
+def add_pam_rule(profile_id: str, _auth: WriteAuthDep, req: Request, body: AddPamRuleBody) -> dict:
     try:
         return hd.add_pam_rule(
             profile_id,

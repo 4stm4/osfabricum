@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 import typer
 from rich.console import Console
 from rich.table import Table
@@ -49,7 +47,7 @@ def strategy_list(ctx: typer.Context) -> None:
 @app.command("list")
 def list_profiles(
     ctx: typer.Context,
-    distribution_id: Optional[str] = typer.Option(None, "--dist"),
+    distribution_id: str | None = typer.Option(None, "--dist"),
 ) -> None:
     """List update profiles."""
     with sync_session(_db(ctx)) as s:
@@ -64,7 +62,9 @@ def list_profiles(
     t.add_column("Hash", style="dim")
     for p in profiles:
         t.add_row(
-            p.id, p.name, p.strategy,
+            p.id,
+            p.name,
+            p.strategy,
             "[green]yes[/green]" if p.signing_required else "[red]no[/red]",
             "[green]yes[/green]" if p.rollback_enabled else "no",
             p.verification_mode,
@@ -78,21 +78,28 @@ def create_profile(
     ctx: typer.Context,
     name: str = typer.Argument(...),
     strategy: str = typer.Option("full", "--strategy", "-s"),
-    distribution_id: Optional[str] = typer.Option(None, "--dist"),
+    distribution_id: str | None = typer.Option(None, "--dist"),
     description: str = typer.Option("", "--desc"),
     signing_required: bool = typer.Option(True, "--signing/--no-signing"),
     rollback_enabled: bool = typer.Option(True, "--rollback/--no-rollback"),
     rollback_window_days: int = typer.Option(30, "--rollback-days"),
-    max_delta_size_mb: Optional[int] = typer.Option(None, "--max-delta-mb"),
+    max_delta_size_mb: int | None = typer.Option(None, "--max-delta-mb"),
     verification_mode: str = typer.Option("strict", "--verify"),
 ) -> None:
     """Create a new update profile."""
     with sync_session(_db(ctx)) as s:
         try:
             p = upd.create_update_profile(
-                s, name, strategy, distribution_id, description,
-                signing_required, rollback_enabled, rollback_window_days,
-                max_delta_size_mb, verification_mode,
+                s,
+                name,
+                strategy,
+                distribution_id,
+                description,
+                signing_required,
+                rollback_enabled,
+                rollback_window_days,
+                max_delta_size_mb,
+                verification_mode,
             )
             s.commit()
             console.print(f"[green]Created[/green] update profile [cyan]{p.id}[/cyan]")
@@ -131,7 +138,8 @@ def show_profile(ctx: typer.Context, profile_id: str) -> None:
         t.add_column("URL")
         for ch in channels:
             t.add_row(
-                ch.name, str(ch.priority),
+                ch.name,
+                str(ch.priority),
                 "[green]yes[/green]" if ch.is_default else "no",
                 ch.url or "",
             )
@@ -145,7 +153,8 @@ def show_profile(ctx: typer.Context, profile_id: str) -> None:
         t.add_column("Priority")
         for tg in targets:
             t.add_row(
-                tg.name, tg.target_type,
+                tg.name,
+                tg.target_type,
                 "[green]yes[/green]" if tg.is_default else "no",
                 str(tg.priority),
             )
@@ -162,7 +171,8 @@ def show_profile(ctx: typer.Context, profile_id: str) -> None:
                 "…" if len(h.script_content) > 60 else ""
             )
             t.add_row(
-                h.hook_point, str(h.priority),
+                h.hook_point,
+                str(h.priority),
                 "[green]yes[/green]" if h.is_enabled else "[red]no[/red]",
                 preview,
             )
@@ -173,12 +183,12 @@ def show_profile(ctx: typer.Context, profile_id: str) -> None:
 def update_profile(
     ctx: typer.Context,
     profile_id: str = typer.Argument(...),
-    strategy: Optional[str] = typer.Option(None, "--strategy"),
-    signing_required: Optional[bool] = typer.Option(None, "--signing/--no-signing"),
-    rollback_enabled: Optional[bool] = typer.Option(None, "--rollback/--no-rollback"),
-    rollback_window_days: Optional[int] = typer.Option(None, "--rollback-days"),
-    verification_mode: Optional[str] = typer.Option(None, "--verify"),
-    description: Optional[str] = typer.Option(None, "--desc"),
+    strategy: str | None = typer.Option(None, "--strategy"),
+    signing_required: bool | None = typer.Option(None, "--signing/--no-signing"),
+    rollback_enabled: bool | None = typer.Option(None, "--rollback/--no-rollback"),
+    rollback_window_days: int | None = typer.Option(None, "--rollback-days"),
+    verification_mode: str | None = typer.Option(None, "--verify"),
+    description: str | None = typer.Option(None, "--desc"),
 ) -> None:
     """Update profile settings."""
     updates: dict = {}
@@ -216,8 +226,8 @@ def channel_add(
     profile_id: str = typer.Argument(...),
     name: str = typer.Argument(...),
     priority: int = typer.Option(0, "--priority"),
-    url: Optional[str] = typer.Option(None, "--url"),
-    signing_key_id: Optional[str] = typer.Option(None, "--key"),
+    url: str | None = typer.Option(None, "--url"),
+    signing_key_id: str | None = typer.Option(None, "--key"),
     is_default: bool = typer.Option(False, "--default/--no-default"),
 ) -> None:
     """Add or update an update channel."""
@@ -246,9 +256,11 @@ def recovery_add(
     ctx: typer.Context,
     profile_id: str = typer.Argument(...),
     name: str = typer.Argument(...),
-    target_type: str = typer.Argument(..., help="minimal | factory-reset | emergency-shell | network-boot | user-data-wipe"),
-    kernel_args: Optional[str] = typer.Option(None, "--kernel-args"),
-    initramfs_hint: Optional[str] = typer.Option(None, "--initramfs"),
+    target_type: str = typer.Argument(
+        ..., help="minimal | factory-reset | emergency-shell | network-boot | user-data-wipe"
+    ),
+    kernel_args: str | None = typer.Option(None, "--kernel-args"),
+    initramfs_hint: str | None = typer.Option(None, "--initramfs"),
     is_default: bool = typer.Option(False, "--default/--no-default"),
     priority: int = typer.Option(0, "--priority"),
 ) -> None:
@@ -256,8 +268,14 @@ def recovery_add(
     with sync_session(_db(ctx)) as s:
         try:
             t = upd.add_recovery_target(
-                s, profile_id, name, target_type,
-                kernel_args, initramfs_hint, is_default, priority,
+                s,
+                profile_id,
+                name,
+                target_type,
+                kernel_args,
+                initramfs_hint,
+                is_default,
+                priority,
             )
             s.commit()
             console.print(
@@ -278,7 +296,9 @@ def recovery_add(
 def hook_add(
     ctx: typer.Context,
     profile_id: str = typer.Argument(...),
-    hook_point: str = typer.Argument(..., help="pre-download | post-download | pre-apply | post-apply | post-reboot | rollback"),
+    hook_point: str = typer.Argument(
+        ..., help="pre-download | post-download | pre-apply | post-apply | post-reboot | rollback"
+    ),
     script_content: str = typer.Argument(...),
     priority: int = typer.Option(0, "--priority"),
     is_enabled: bool = typer.Option(True, "--enabled/--disabled"),
@@ -286,9 +306,7 @@ def hook_add(
     """Add or update a lifecycle hook."""
     with sync_session(_db(ctx)) as s:
         try:
-            h = upd.add_update_hook(
-                s, profile_id, hook_point, script_content, priority, is_enabled
-            )
+            h = upd.add_update_hook(s, profile_id, hook_point, script_content, priority, is_enabled)
             s.commit()
             console.print(
                 f"[green]Set[/green] hook [cyan]{h.hook_point}[/cyan] "

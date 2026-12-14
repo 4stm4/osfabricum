@@ -37,7 +37,9 @@ def session(db_engine):
 @pytest.fixture()
 def gen(session):
     g = gen_svc.create_generation(
-        session, distribution_id=DIST_ID, generation_number=1,
+        session,
+        distribution_id=DIST_ID,
+        generation_number=1,
         description="First release",
     )
     session.commit()
@@ -182,7 +184,9 @@ def test_update_generation_not_found(session):
 
 def test_add_artifact_basic(session, gen):
     a = gen_svc.add_generation_artifact(
-        session, gen.id, artifact_role="image",
+        session,
+        gen.id,
+        artifact_role="image",
         artifact_uri="s3://bucket/image.ext4.gz",
     )
     assert a.artifact_role == "image"
@@ -274,8 +278,9 @@ def test_render_manifest_contains_status(session, gen):
 
 
 def test_render_manifest_contains_artifacts(session, gen):
-    gen_svc.add_generation_artifact(session, gen.id, artifact_role="image",
-                                     artifact_uri="s3://b/img.gz")
+    gen_svc.add_generation_artifact(
+        session, gen.id, artifact_role="image", artifact_uri="s3://b/img.gz"
+    )
     g = gen_svc.render_generation_manifest(session, gen.id)
     assert "image" in g.rendered_generation_manifest
     assert "s3://b/img.gz" in g.rendered_generation_manifest

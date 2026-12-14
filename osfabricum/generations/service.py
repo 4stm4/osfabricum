@@ -29,16 +29,12 @@ VALID_ROLLBACK_KINDS: frozenset[str] = frozenset(
 )
 
 
-def list_rollback_kinds(session: "Session") -> list[RollbackKind]:
-    return list(
-        session.scalars(
-            select(RollbackKind).order_by(RollbackKind.display_order)
-        ).all()
-    )
+def list_rollback_kinds(session: Session) -> list[RollbackKind]:
+    return list(session.scalars(select(RollbackKind).order_by(RollbackKind.display_order)).all())
 
 
 def create_generation(
-    session: "Session",
+    session: Session,
     distribution_id: str,
     generation_number: int,
     description: str = "",
@@ -46,15 +42,19 @@ def create_generation(
     status: str = "active",
 ) -> Generation:
     if status not in VALID_STATUSES:
-        raise ValueError(
-            f"Invalid status {status!r}. Valid: {sorted(VALID_STATUSES)}"
-        )
+        raise ValueError(f"Invalid status {status!r}. Valid: {sorted(VALID_STATUSES)}")
     gen = Generation(
-        id=_uuid(), distribution_id=distribution_id,
-        release_id=release_id, generation_number=generation_number,
-        status=status, description=description,
-        rendered_generation_manifest=None, content_hash=None, rendered_at=None,
-        created_at=_now(), updated_at=_now(),
+        id=_uuid(),
+        distribution_id=distribution_id,
+        release_id=release_id,
+        generation_number=generation_number,
+        status=status,
+        description=description,
+        rendered_generation_manifest=None,
+        content_hash=None,
+        rendered_at=None,
+        created_at=_now(),
+        updated_at=_now(),
     )
     session.add(gen)
     session.flush()
@@ -62,7 +62,7 @@ def create_generation(
 
 
 def list_generations(
-    session: "Session",
+    session: Session,
     distribution_id: str | None = None,
     status: str | None = None,
 ) -> list[Generation]:
@@ -74,7 +74,7 @@ def list_generations(
     return list(session.scalars(q).all())
 
 
-def get_generation(session: "Session", generation_id: str) -> Generation:
+def get_generation(session: Session, generation_id: str) -> Generation:
     g = session.get(Generation, generation_id)
     if g is None:
         raise KeyError(f"Generation {generation_id!r} not found")
@@ -82,7 +82,7 @@ def get_generation(session: "Session", generation_id: str) -> Generation:
 
 
 def update_generation(
-    session: "Session",
+    session: Session,
     generation_id: str,
     status: str | None = None,
     description: str | None = None,
@@ -90,9 +90,7 @@ def update_generation(
     gen = get_generation(session, generation_id)
     if status is not None:
         if status not in VALID_STATUSES:
-            raise ValueError(
-                f"Invalid status {status!r}. Valid: {sorted(VALID_STATUSES)}"
-            )
+            raise ValueError(f"Invalid status {status!r}. Valid: {sorted(VALID_STATUSES)}")
         gen.status = status
     if description is not None:
         gen.description = description
@@ -103,7 +101,7 @@ def update_generation(
 
 
 def add_generation_artifact(
-    session: "Session",
+    session: Session,
     generation_id: str,
     artifact_role: str,
     artifact_id: str | None = None,
@@ -111,8 +109,7 @@ def add_generation_artifact(
 ) -> GenerationArtifact:
     if artifact_role not in VALID_ARTIFACT_ROLES:
         raise ValueError(
-            f"Invalid artifact_role {artifact_role!r}. "
-            f"Valid: {sorted(VALID_ARTIFACT_ROLES)}"
+            f"Invalid artifact_role {artifact_role!r}. Valid: {sorted(VALID_ARTIFACT_ROLES)}"
         )
     existing = session.scalars(
         select(GenerationArtifact).where(
@@ -125,8 +122,10 @@ def add_generation_artifact(
         existing.artifact_uri = artifact_uri
     else:
         existing = GenerationArtifact(
-            id=_uuid(), generation_id=generation_id,
-            artifact_role=artifact_role, artifact_id=artifact_id,
+            id=_uuid(),
+            generation_id=generation_id,
+            artifact_role=artifact_role,
+            artifact_id=artifact_id,
             artifact_uri=artifact_uri,
         )
         session.add(existing)
@@ -141,7 +140,7 @@ def add_generation_artifact(
 
 
 def add_rollback_target(
-    session: "Session",
+    session: Session,
     generation_id: str,
     target_generation_number: int,
     rollback_kind: str = "full",
@@ -149,8 +148,7 @@ def add_rollback_target(
 ) -> RollbackTarget:
     if rollback_kind not in VALID_ROLLBACK_KINDS:
         raise ValueError(
-            f"Invalid rollback_kind {rollback_kind!r}. "
-            f"Valid: {sorted(VALID_ROLLBACK_KINDS)}"
+            f"Invalid rollback_kind {rollback_kind!r}. Valid: {sorted(VALID_ROLLBACK_KINDS)}"
         )
     existing = session.scalars(
         select(RollbackTarget).where(
@@ -164,10 +162,13 @@ def add_rollback_target(
         existing.rendered_rollback_plan = None
     else:
         existing = RollbackTarget(
-            id=_uuid(), generation_id=generation_id,
+            id=_uuid(),
+            generation_id=generation_id,
             target_generation_number=target_generation_number,
-            rollback_kind=rollback_kind, priority=priority,
-            rendered_rollback_plan=None, created_at=_now(),
+            rollback_kind=rollback_kind,
+            priority=priority,
+            rendered_rollback_plan=None,
+            created_at=_now(),
         )
         session.add(existing)
 
@@ -180,19 +181,17 @@ def add_rollback_target(
     return existing
 
 
-def render_generation_manifest(
-    session: "Session", generation_id: str
-) -> Generation:
+def render_generation_manifest(session: Session, generation_id: str) -> Generation:
     gen = get_generation(session, generation_id)
     artifacts = session.scalars(
-        select(GenerationArtifact).where(
-            GenerationArtifact.generation_id == generation_id
-        ).order_by(GenerationArtifact.artifact_role)
+        select(GenerationArtifact)
+        .where(GenerationArtifact.generation_id == generation_id)
+        .order_by(GenerationArtifact.artifact_role)
     ).all()
     rollbacks = session.scalars(
-        select(RollbackTarget).where(
-            RollbackTarget.generation_id == generation_id
-        ).order_by(RollbackTarget.priority, RollbackTarget.target_generation_number)
+        select(RollbackTarget)
+        .where(RollbackTarget.generation_id == generation_id)
+        .order_by(RollbackTarget.priority, RollbackTarget.target_generation_number)
     ).all()
 
     lines = [
@@ -210,16 +209,13 @@ def render_generation_manifest(
         "[artifacts]",
     ]
     for a in artifacts:
-        lines.append(
-            f"{a.artifact_role} = {a.artifact_uri or a.artifact_id or 'unset'}"
-        )
+        lines.append(f"{a.artifact_role} = {a.artifact_uri or a.artifact_id or 'unset'}")
 
     if rollbacks:
         lines.extend(["", "[rollback_targets]"])
         for r in rollbacks:
             lines.append(
-                f"target_{r.target_generation_number} = {r.rollback_kind}"
-                f" (priority={r.priority})"
+                f"target_{r.target_generation_number} = {r.rollback_kind} (priority={r.priority})"
             )
 
     rendered = "\n".join(lines) + "\n"
@@ -233,7 +229,7 @@ def render_generation_manifest(
 
 
 def render_rollback_plan(
-    session: "Session",
+    session: Session,
     generation_id: str,
     target_generation_number: int,
 ) -> RollbackTarget:
@@ -245,8 +241,7 @@ def render_rollback_plan(
     ).first()
     if target is None:
         raise KeyError(
-            f"RollbackTarget gen={generation_id!r} "
-            f"target={target_generation_number!r} not found"
+            f"RollbackTarget gen={generation_id!r} target={target_generation_number!r} not found"
         )
     gen = get_generation(session, generation_id)
     lines = [

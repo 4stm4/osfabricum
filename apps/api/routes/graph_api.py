@@ -20,8 +20,12 @@ def list_graph_kinds(req: Request) -> list[dict]:
     with sync_session(_db(req)) as s:
         kinds = graph_svc.list_graph_kinds(s)
     return [
-        {"kind": k.kind, "label": k.label, "description": k.description,
-         "display_order": k.display_order}
+        {
+            "kind": k.kind,
+            "label": k.label,
+            "description": k.description,
+            "display_order": k.display_order,
+        }
         for k in kinds
     ]
 
@@ -40,7 +44,8 @@ def get_graph_snapshot(req: Request, snapshot_id: str) -> dict:
             sn = graph_svc.get_graph_snapshot(s, snapshot_id)
         except KeyError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=404, detail=str(exc))
+
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     return _snap_dict(sn, include_json=True)
 
 
@@ -58,7 +63,8 @@ def compute_graph(
             s.refresh(sn)
         except ValueError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return _snap_dict(sn, include_json=True)
 
 
@@ -76,7 +82,8 @@ def compute_reverse_graph(
             s.refresh(sn)
         except ValueError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return _snap_dict(sn, include_json=True)
 
 

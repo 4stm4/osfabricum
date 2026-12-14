@@ -10,7 +10,8 @@ import it in ``osfabricum/packaging/__init__.py``.  No other code changes needed
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 BuilderFn = Callable[..., Any]
 
@@ -19,9 +20,11 @@ _REGISTRY: dict[str, BuilderFn] = {}
 
 def register(name: str) -> Callable[[BuilderFn], BuilderFn]:
     """Decorator that registers a builder under *name*."""
+
     def decorator(fn: BuilderFn) -> BuilderFn:
         _REGISTRY[name] = fn
         return fn
+
     return decorator
 
 

@@ -12,9 +12,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 
-from osfabricum.db.models import Base
 import osfabricum.branding as br
-
+from osfabricum.db.models import Base
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -186,8 +185,8 @@ def test_render_os_release_default_template(db_url, profile_id):
     assert 'VERSION="1.0"' in rendered
     assert 'PRETTY_NAME="TestOS 1.0"' in rendered
     assert 'HOME_URL="https://testos.example.org"' in rendered
-    assert 'SUPPORT_URL=' in rendered
-    assert 'BUG_REPORT_URL=' in rendered
+    assert "SUPPORT_URL=" in rendered
+    assert "BUG_REPORT_URL=" in rendered
 
 
 def test_render_os_release_hash_format(db_url, profile_id):
@@ -228,9 +227,7 @@ def test_render_os_release_profile_not_found(db_url):
 
 
 def test_render_os_release_custom_template(db_url, profile_id):
-    br.set_os_release_template(
-        profile_id, "MYOS={os_id}\nMYVER={os_version}\n", db_url=db_url
-    )
+    br.set_os_release_template(profile_id, "MYOS={os_id}\nMYVER={os_version}\n", db_url=db_url)
     result = br.render_os_release(profile_id, db_url=db_url)
     assert "MYOS=testos" in result["rendered_os_release"]
     assert "MYVER=1.0" in result["rendered_os_release"]
@@ -247,9 +244,7 @@ def test_render_motd_default(db_url, profile_id):
 
 
 def test_render_motd_custom_template(db_url, profile_id):
-    br.set_motd_template(
-        profile_id, "Welcome to {os_name} v{os_version}!\n", db_url=db_url
-    )
+    br.set_motd_template(profile_id, "Welcome to {os_name} v{os_version}!\n", db_url=db_url)
     result = br.render_motd(profile_id, db_url=db_url)
     assert "Welcome to TestOS v1.0!" in result["rendered_motd"]
 
@@ -266,7 +261,9 @@ def test_render_motd_stored_on_profile(db_url, profile_id):
 
 
 def test_set_boot_splash(db_url, profile_id):
-    result = br.set_boot_splash(profile_id, "spinner", package_name="plymouth-theme-spinner", db_url=db_url)
+    result = br.set_boot_splash(
+        profile_id, "spinner", package_name="plymouth-theme-spinner", db_url=db_url
+    )
     assert result["theme_name"] == "spinner"
     detail = br.get_branding_profile(profile_id, db_url=db_url)
     assert detail["boot_splash"]["theme_name"] == "spinner"
@@ -293,8 +290,8 @@ def test_set_login_theme(db_url, profile_id):
 
 @pytest.fixture()
 def client(db_url):
-    from osfabricum.settings import DatabaseSettings, Settings
     from apps.api.app import create_app
+    from osfabricum.settings import DatabaseSettings, Settings
 
     settings = Settings(database=DatabaseSettings(url=db_url))
     test_app = create_app(settings=settings)
@@ -302,7 +299,10 @@ def client(db_url):
 
 
 def test_http_create_and_list(client):
-    r = client.post("/v1/branding-profiles", json={"name": "http-brand", "os_name": "HTTP OS", "os_id": "httpos", "os_version": "3.0"})
+    r = client.post(
+        "/v1/branding-profiles",
+        json={"name": "http-brand", "os_name": "HTTP OS", "os_id": "httpos", "os_version": "3.0"},
+    )
     assert r.status_code == 201
     pid = r.json()["id"]
 
@@ -326,9 +326,15 @@ def test_http_404(client):
 
 
 def test_http_render_os_release(client):
-    r = client.post("/v1/branding-profiles", json={
-        "name": "render-test", "os_name": "RenderOS", "os_id": "renderos", "os_version": "5.0"
-    })
+    r = client.post(
+        "/v1/branding-profiles",
+        json={
+            "name": "render-test",
+            "os_name": "RenderOS",
+            "os_id": "renderos",
+            "os_version": "5.0",
+        },
+    )
     pid = r.json()["id"]
     r2 = client.post(f"/v1/branding-profiles/{pid}/render-os-release")
     assert r2.status_code == 201
@@ -340,9 +346,10 @@ def test_http_render_os_release(client):
 def test_http_add_asset(client):
     r = client.post("/v1/branding-profiles", json={"name": "asset-test"})
     pid = r.json()["id"]
-    r2 = client.post(f"/v1/branding-profiles/{pid}/assets", json={
-        "name": "logo", "asset_kind": "logo", "source_path": "/logo.svg"
-    })
+    r2 = client.post(
+        f"/v1/branding-profiles/{pid}/assets",
+        json={"name": "logo", "asset_kind": "logo", "source_path": "/logo.svg"},
+    )
     assert r2.status_code == 201
 
     r3 = client.get(f"/v1/branding-profiles/{pid}")

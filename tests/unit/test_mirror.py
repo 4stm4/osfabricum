@@ -8,7 +8,6 @@ from osfabricum import mirror
 from osfabricum.db.models import Base
 from osfabricum.db.seed_data import seed_cache_policy_kinds
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -95,7 +94,8 @@ def test_create_profile_defaults(profile):
 
 def test_create_profile_offline(session):
     p = mirror.create_mirror_profile(
-        session, "airgap",
+        session,
+        "airgap",
         offline_mode=True,
         max_cache_size_mb=10240,
         cache_ttl_days=30,
@@ -140,7 +140,8 @@ def test_get_profile_not_found(session):
 
 def test_update_profile(session, profile):
     mirror.update_mirror_profile(
-        session, profile.id,
+        session,
+        profile.id,
         offline_mode=True,
         cache_ttl_days=14,
     )
@@ -170,9 +171,7 @@ def test_update_profile_not_found(session):
 
 
 def test_add_endpoint(session, profile):
-    ep = mirror.add_mirror_endpoint(
-        session, profile.id, "https://mirror.example.com"
-    )
+    ep = mirror.add_mirror_endpoint(session, profile.id, "https://mirror.example.com")
     session.commit()
     assert ep.url == "https://mirror.example.com"
     assert ep.is_default is False
@@ -181,8 +180,13 @@ def test_add_endpoint(session, profile):
 
 def test_add_endpoint_with_options(session, profile):
     ep = mirror.add_mirror_endpoint(
-        session, profile.id, "https://auth.mirror.com",
-        priority=10, is_default=True, requires_auth=True, auth_token_id="tok-001"
+        session,
+        profile.id,
+        "https://auth.mirror.com",
+        priority=10,
+        is_default=True,
+        requires_auth=True,
+        auth_token_id="tok-001",
     )
     session.commit()
     assert ep.priority == 10
@@ -238,9 +242,7 @@ def test_add_endpoint_not_found_profile(session):
 
 
 def test_add_cache_rule(session, profile):
-    rule = mirror.add_cache_rule(
-        session, profile.id, "https://github.com/**", "always"
-    )
+    rule = mirror.add_cache_rule(session, profile.id, "https://github.com/**", "always")
     session.commit()
     assert rule.source_pattern == "https://github.com/**"
     assert rule.cache_policy == "always"
@@ -258,9 +260,7 @@ def test_add_cache_rule_all_policies(session, profile):
 def test_add_cache_rule_upsert(session, profile):
     mirror.add_cache_rule(session, profile.id, "https://github.com/**", "prefer")
     session.commit()
-    mirror.add_cache_rule(
-        session, profile.id, "https://github.com/**", "offline-only", priority=5
-    )
+    mirror.add_cache_rule(session, profile.id, "https://github.com/**", "offline-only", priority=5)
     session.commit()
     rules = mirror.list_cache_rules(session, profile.id)
     assert len(rules) == 1
@@ -335,8 +335,7 @@ def test_render_max_cache_size(session):
 
 def test_render_endpoints_section(session, profile):
     mirror.add_mirror_endpoint(
-        session, profile.id, "https://mirror.example.com",
-        priority=0, is_default=True
+        session, profile.id, "https://mirror.example.com", priority=0, is_default=True
     )
     session.flush()
     p = mirror.render_mirror_config(session, profile.id)
@@ -421,8 +420,7 @@ def test_render_hash_changes_on_new_rule(session, profile):
 
 def test_render_auth_endpoint_note(session, profile):
     mirror.add_mirror_endpoint(
-        session, profile.id, "https://private.mirror.com",
-        requires_auth=True
+        session, profile.id, "https://private.mirror.com", requires_auth=True
     )
     session.flush()
     p = mirror.render_mirror_config(session, profile.id)

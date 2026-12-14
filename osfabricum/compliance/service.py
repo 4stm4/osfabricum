@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import sqlalchemy as sa
@@ -15,8 +15,9 @@ from osfabricum.db.models import (
     SbomEntry,
     SpdxLicenseKind,
     VulnGate,
+    _now,
+    _uuid,
 )
-from osfabricum.db.models import _now, _uuid
 
 VALID_VULN_ACTIONS = frozenset({"block", "warn", "ignore"})
 VALID_VULN_SEVERITIES = frozenset({"critical", "high", "medium", "low", "info"})
@@ -30,17 +31,17 @@ _SEVERITY_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4, "n
 # SPDX lookup
 # ---------------------------------------------------------------------------
 
+
 def list_spdx_license_kinds(session: Session) -> list[SpdxLicenseKind]:
     return list(
-        session.scalars(
-            sa.select(SpdxLicenseKind).order_by(SpdxLicenseKind.display_order)
-        ).all()
+        session.scalars(sa.select(SpdxLicenseKind).order_by(SpdxLicenseKind.display_order)).all()
     )
 
 
 # ---------------------------------------------------------------------------
 # Compliance profiles
 # ---------------------------------------------------------------------------
+
 
 def create_compliance_profile(
     session: Session,
@@ -105,8 +106,12 @@ def update_compliance_profile(
 ) -> ComplianceProfile:
     profile = get_compliance_profile(session, profile_id)
     allowed = {
-        "name", "description", "allow_copyleft", "allow_proprietary",
-        "min_vuln_severity_to_block", "require_sbom",
+        "name",
+        "description",
+        "allow_copyleft",
+        "allow_proprietary",
+        "min_vuln_severity_to_block",
+        "require_sbom",
     }
     for k, v in kwargs.items():
         if k not in allowed:
@@ -126,6 +131,7 @@ def update_compliance_profile(
 # ---------------------------------------------------------------------------
 # License rules
 # ---------------------------------------------------------------------------
+
 
 def set_license_rule(
     session: Session,
@@ -176,6 +182,7 @@ def list_license_rules(session: Session, profile_id: str) -> list[LicenseRule]:
 # Vuln gates
 # ---------------------------------------------------------------------------
 
+
 def set_vuln_gate(
     session: Session,
     profile_id: str,
@@ -225,9 +232,7 @@ def list_vuln_gates(session: Session, profile_id: str) -> list[VulnGate]:
     get_compliance_profile(session, profile_id)
     return list(
         session.scalars(
-            sa.select(VulnGate)
-            .where(VulnGate.profile_id == profile_id)
-            .order_by(VulnGate.cve_id)
+            sa.select(VulnGate).where(VulnGate.profile_id == profile_id).order_by(VulnGate.cve_id)
         ).all()
     )
 
@@ -235,6 +240,7 @@ def list_vuln_gates(session: Session, profile_id: str) -> list[VulnGate]:
 # ---------------------------------------------------------------------------
 # SBOM entries
 # ---------------------------------------------------------------------------
+
 
 def add_sbom_entry(
     session: Session,
@@ -295,9 +301,8 @@ def list_sbom_entries(session: Session, profile_id: str) -> list[SbomEntry]:
 # Render
 # ---------------------------------------------------------------------------
 
-def render_compliance_report(
-    session: Session, profile_id: str
-) -> ComplianceProfile:
+
+def render_compliance_report(session: Session, profile_id: str) -> ComplianceProfile:
     profile = get_compliance_profile(session, profile_id)
     entries = list_sbom_entries(session, profile_id)
     gates = list_vuln_gates(session, profile_id)
@@ -315,7 +320,7 @@ def render_compliance_report(
     profile.rendered_vuln_report = vuln_text
     profile.rendered_license_report = lic_text
     profile.content_hash = content_hash
-    profile.rendered_at = datetime.now(tz=timezone.utc).replace(tzinfo=None)
+    profile.rendered_at = datetime.now(tz=UTC).replace(tzinfo=None)
     session.flush()
     return profile
 
@@ -324,7 +329,7 @@ def _render_sbom(profile: ComplianceProfile, entries: list[SbomEntry]) -> str:
     lines: list[str] = [
         "SPDXVersion: SPDX-2.3",
         "DataLicense: CC0-1.0",
-        f"SPDXID: SPDXRef-DOCUMENT",
+        "SPDXID: SPDXRef-DOCUMENT",
         f"DocumentName: {profile.name}",
         f"DocumentNamespace: urn:osfabricum:compliance:{profile.id}",
         "",
@@ -379,9 +384,7 @@ def _render_vuln_report(profile: ComplianceProfile, gates: list[VulnGate]) -> st
                 pkg_note += f" {g.affected_version}"
             pkg_note += ")"
         reason_note = f" — {g.reason}" if g.reason else ""
-        lines.append(
-            f"{g.cve_id}  severity={g.severity}  action={status}{pkg_note}{reason_note}"
-        )
+        lines.append(f"{g.cve_id}  severity={g.severity}  action={status}{pkg_note}{reason_note}")
     lines += [
         "",
         f"# blocked: {len(blocked)}  warned: {len(warned)}",
@@ -417,9 +420,7 @@ def _render_license_report(
             verdict = "PASS"
         else:
             verdict = "PASS"
-        lines.append(
-            f"{e.package_name}@{e.package_version}  license={spdx}  verdict={verdict}"
-        )
+        lines.append(f"{e.package_name}@{e.package_version}  license={spdx}  verdict={verdict}")
     lines += [
         "",
         f"# failures: {len(failures)}  warnings: {len(warnings)}",
@@ -432,6 +433,7 @@ def _render_license_report(
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
+
 
 def _invalidate(session: Session, profile_id: str) -> None:
     session.execute(

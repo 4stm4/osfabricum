@@ -9,53 +9,53 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, select
 
-from apps.api.routes.appcatalog_api import router as appcatalog_router
-from apps.api.routes.desktopint_api import router as desktopint_router
-from apps.api.routes.theme_api import router as theme_router
-from apps.api.routes.network_api import router as network_router
-from apps.api.routes.compliance_api import router as compliance_router
-from apps.api.routes.security_hardening_api import router as security_router
-from apps.api.routes.update_ota_api import router as update_ota_router
-from apps.api.routes.sdk_api import router as sdk_router
-from apps.api.routes.mirror_api import router as mirror_router
-from apps.api.routes.probe_api import router as probe_router
-from apps.api.routes.layers_api import router as layers_router
-from apps.api.routes.overrides_api import router as overrides_router
-from apps.api.routes.patch_api import router as patch_router
-from apps.api.routes.graph_api import router as graph_router
-from apps.api.routes.explain_api import router as explain_router
-from apps.api.routes.diff_api import router as diff_router
-from apps.api.routes.generations_api import router as generations_router
-from apps.api.routes.upgrade_api import router as upgrade_router
-from apps.api.routes.lockfile_api import router as lockfile_router
-from apps.api.routes.importers_api import router as importers_router
 from apps.api.routes.analysis_api import router as analysis_router
-from apps.api.routes.sizeopt_api import router as sizeopt_router
-from apps.api.routes.bootprofiler_api import router as bootprofiler_router
-from apps.api.routes.workerpool_api import router as workerpool_router
-from apps.api.routes.isolation_api import router as isolation_router
-from apps.api.routes.repository_api import router as repository_router
-from apps.api.routes.refdist_api import router as refdist_router
-from apps.api.routes.services_api import router as services_router
-from apps.api.routes.users_api import router as users_router
+from apps.api.routes.appcatalog_api import router as appcatalog_router
 from apps.api.routes.artifacts_api import router as artifacts_router
 from apps.api.routes.boards_api import router as boards_router
 from apps.api.routes.bootchain_api import router as bootchain_router
+from apps.api.routes.bootprofiler_api import router as bootprofiler_router
 from apps.api.routes.branding_api import router as branding_router
 from apps.api.routes.builds import router as builds_router
 from apps.api.routes.catalog import router as catalog_router
+from apps.api.routes.compliance_api import router as compliance_router
+from apps.api.routes.desktopint_api import router as desktopint_router
+from apps.api.routes.diff_api import router as diff_router
 from apps.api.routes.distributions_api import router as distributions_router
 from apps.api.routes.drafts_api import router as drafts_router
+from apps.api.routes.explain_api import router as explain_router
+from apps.api.routes.generations_api import router as generations_router
+from apps.api.routes.graph_api import router as graph_router
 from apps.api.routes.graphical_api import router as graphical_router
 from apps.api.routes.imagedesign_api import router as imagedesign_router
+from apps.api.routes.importers_api import router as importers_router
 from apps.api.routes.initramfs_api import router as initramfs_router
+from apps.api.routes.isolation_api import router as isolation_router
 from apps.api.routes.kerneldesign_api import router as kerneldesign_router
+from apps.api.routes.layers_api import router as layers_router
+from apps.api.routes.lockfile_api import router as lockfile_router
+from apps.api.routes.mirror_api import router as mirror_router
 from apps.api.routes.model_api import router as model_router
+from apps.api.routes.network_api import router as network_router
+from apps.api.routes.overrides_api import router as overrides_router
 from apps.api.routes.packagepolicy_api import router as packagepolicy_router
 from apps.api.routes.packages_api import router as packages_router
+from apps.api.routes.patch_api import router as patch_router
 from apps.api.routes.plan_api import prefetch_router
 from apps.api.routes.plan_api import router as plan_router
+from apps.api.routes.probe_api import router as probe_router
 from apps.api.routes.profiles_api import router as profiles_router
+from apps.api.routes.refdist_api import router as refdist_router
+from apps.api.routes.repository_api import router as repository_router
+from apps.api.routes.sdk_api import router as sdk_router
+from apps.api.routes.security_hardening_api import router as security_router
+from apps.api.routes.services_api import router as services_router
+from apps.api.routes.sizeopt_api import router as sizeopt_router
+from apps.api.routes.theme_api import router as theme_router
+from apps.api.routes.update_ota_api import router as update_ota_router
+from apps.api.routes.upgrade_api import router as upgrade_router
+from apps.api.routes.users_api import router as users_router
+from apps.api.routes.workerpool_api import router as workerpool_router
 from apps.api.routes.workers_api import router as workers_router
 from osfabricum import __version__
 from osfabricum.db.base import Base
@@ -234,6 +234,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if _STATIC_DIR.exists():
 
         @app.get("/", include_in_schema=False)
+        @app.get("/builds/{build_id}", include_in_schema=False)
         def dashboard() -> FileResponse:
             return FileResponse(str(_STATIC_DIR / "index.html"))
 

@@ -13,61 +13,61 @@ from typing import Annotated
 
 import typer
 
-from apps.cli.commands.appcatalog import appcatalog_app
-from apps.cli.commands.desktopint import desktopint_app
-from apps.cli.commands.theme import theme_app
-from apps.cli.commands.compliance import app as compliance_app
-from apps.cli.commands.hardening import hardening_app
-from apps.cli.commands.update_ota import app as update_ota_app
-from apps.cli.commands.sdk import app as sdk_app
-from apps.cli.commands.mirror import app as mirror_app
-from apps.cli.commands.probe import app as probe_app
-from apps.cli.commands.layers_cmd import app as layers_app
-from apps.cli.commands.overrides_cmd import app as overrides_app
-from apps.cli.commands.patch_cmd import app as patch_app
-from apps.cli.commands.graph_cmd import graph_app
-from apps.cli.commands.explain_cmd import explain_app
-from apps.cli.commands.diff_cmd import diff_app
-from apps.cli.commands.generations_cmd import generations_app
-from apps.cli.commands.upgrade_cmd import upgrade_app
-from apps.cli.commands.lockfile_cmd import lockfile_app
-from apps.cli.commands.importers_cmd import importers_app
 from apps.cli.commands.analysis_cmd import analysis_app
-from apps.cli.commands.sizeopt_cmd import sizeopt_app
-from apps.cli.commands.bootprofiler_cmd import bootprofiler_app
-from apps.cli.commands.workerpool_cmd import workerpool_app
-from apps.cli.commands.isolation_cmd import isolation_app
-from apps.cli.commands.repository_cmd import repository_app
-from apps.cli.commands.refdist_cmd import refdist_app
-from apps.cli.commands.network import network_app
-from apps.cli.commands.services import services_app
-from apps.cli.commands.users import users_app
+from apps.cli.commands.appcatalog import appcatalog_app
 from apps.cli.commands.artifacts import artifacts_app
 from apps.cli.commands.board import board_app
 from apps.cli.commands.bootchain import bootchain_app
+from apps.cli.commands.bootprofiler_cmd import bootprofiler_app
 from apps.cli.commands.branding import branding_app
 from apps.cli.commands.builds import builds_app
 from apps.cli.commands.catalog import catalog_app
+from apps.cli.commands.compliance import app as compliance_app
 from apps.cli.commands.compose import compose_app
+from apps.cli.commands.desktopint import desktopint_app
+from apps.cli.commands.diff_cmd import diff_app
 from apps.cli.commands.distribution import distribution_app
+from apps.cli.commands.explain_cmd import explain_app
 from apps.cli.commands.feed import feed_app
 from apps.cli.commands.firmware import firmware_app
 from apps.cli.commands.flash import flash_app
+from apps.cli.commands.generations_cmd import generations_app
+from apps.cli.commands.graph_cmd import graph_app
 from apps.cli.commands.graphical import graphical_app
+from apps.cli.commands.hardening import hardening_app
 from apps.cli.commands.image import image_app
 from apps.cli.commands.imagedesign import imagedesign_app
 from apps.cli.commands.imagetest import test_app
+from apps.cli.commands.importers_cmd import importers_app
 from apps.cli.commands.initramfs import initramfs_app
+from apps.cli.commands.isolation_cmd import isolation_app
 from apps.cli.commands.kernel import kernel_app
 from apps.cli.commands.kerneldesign import kerneldesign_app
+from apps.cli.commands.layers_cmd import app as layers_app
+from apps.cli.commands.lockfile_cmd import lockfile_app
+from apps.cli.commands.mirror import app as mirror_app
+from apps.cli.commands.network import network_app
+from apps.cli.commands.overrides_cmd import app as overrides_app
 from apps.cli.commands.package import package_app
 from apps.cli.commands.packageworkspace import packageworkspace_app
+from apps.cli.commands.patch_cmd import app as patch_app
 from apps.cli.commands.plan import run_plan
+from apps.cli.commands.probe import app as probe_app
 from apps.cli.commands.profile import profile_app
+from apps.cli.commands.refdist_cmd import refdist_app
+from apps.cli.commands.repository_cmd import repository_app
 from apps.cli.commands.rootfs import rootfs_app
+from apps.cli.commands.sdk import app as sdk_app
+from apps.cli.commands.services import services_app
+from apps.cli.commands.sizeopt_cmd import sizeopt_app
 from apps.cli.commands.source import source_app
 from apps.cli.commands.store import store_app
+from apps.cli.commands.theme import theme_app
 from apps.cli.commands.toolchain import toolchain_app
+from apps.cli.commands.update_ota import app as update_ota_app
+from apps.cli.commands.upgrade_cmd import upgrade_app
+from apps.cli.commands.users import users_app
+from apps.cli.commands.workerpool_cmd import workerpool_app
 from apps.cli.commands.workers import workers_app
 from osfabricum import __version__
 

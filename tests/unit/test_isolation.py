@@ -11,6 +11,7 @@ from osfabricum.db.models import Base
 @pytest.fixture()
 def db_engine(tmp_path):
     from sqlalchemy import create_engine
+
     url = f"sqlite:///{tmp_path}/test_isolation.db"
     engine = create_engine(url)
     Base.metadata.create_all(engine)
@@ -20,6 +21,7 @@ def db_engine(tmp_path):
 @pytest.fixture()
 def session(db_engine):
     from sqlalchemy.orm import Session
+
     with Session(db_engine) as s:
         yield s
 
@@ -27,8 +29,11 @@ def session(db_engine):
 @pytest.fixture()
 def policy(session):
     p = iso_svc.create_isolation_policy(
-        session, name="default", mode="chroot",
-        network_allowed=True, write_access="build-dir",
+        session,
+        name="default",
+        mode="chroot",
+        network_allowed=True,
+        write_access="build-dir",
     )
     session.commit()
     return p
@@ -37,6 +42,7 @@ def policy(session):
 # ---------------------------------------------------------------------------
 # create_isolation_policy
 # ---------------------------------------------------------------------------
+
 
 def test_create_policy(session):
     p = iso_svc.create_isolation_policy(session, name="strict", mode="bubblewrap")
@@ -63,6 +69,7 @@ def test_create_policy_invalid_write_access(session):
 # list_isolation_policies
 # ---------------------------------------------------------------------------
 
+
 def test_list_empty(session):
     assert iso_svc.list_isolation_policies(session) == []
 
@@ -77,6 +84,7 @@ def test_list_policies(session, policy):
 # ---------------------------------------------------------------------------
 # get_isolation_policy
 # ---------------------------------------------------------------------------
+
 
 def test_get_policy(session, policy):
     fetched = iso_svc.get_isolation_policy(session, policy.id)
@@ -102,9 +110,13 @@ def test_get_policy_by_name_missing(session):
 # update_isolation_policy
 # ---------------------------------------------------------------------------
 
+
 def test_update_policy(session, policy):
     updated = iso_svc.update_isolation_policy(
-        session, policy.id, mode="nspawn", network_allowed=False,
+        session,
+        policy.id,
+        mode="nspawn",
+        network_allowed=False,
     )
     session.commit()
     assert updated.mode == "nspawn"
@@ -124,6 +136,7 @@ def test_update_policy_missing(session):
 # ---------------------------------------------------------------------------
 # policy_satisfies
 # ---------------------------------------------------------------------------
+
 
 def test_policy_satisfies_same_level(session, policy):
     assert iso_svc.policy_satisfies(policy, "chroot") is True
@@ -155,10 +168,13 @@ def test_policy_vm_satisfies_all(session):
 # add_recipe_requirement
 # ---------------------------------------------------------------------------
 
+
 def test_add_requirement(session):
     r = iso_svc.add_recipe_requirement(
-        session, required_mode="bubblewrap",
-        recipe_id="recipe-uuid-001", reason="Needs network isolation",
+        session,
+        required_mode="bubblewrap",
+        recipe_id="recipe-uuid-001",
+        reason="Needs network isolation",
     )
     session.commit()
     assert r.id

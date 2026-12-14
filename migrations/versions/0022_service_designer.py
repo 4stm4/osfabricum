@@ -54,9 +54,7 @@ def upgrade() -> None:
         sa.Column("rendered_at", sa.DateTime, nullable=True),
         sa.Column("created_at", sa.DateTime, nullable=False),
         sa.Column("updated_at", sa.DateTime, nullable=False),
-        sa.UniqueConstraint(
-            "distribution_id", "name", name="uq_service_profiles_dist_name"
-        ),
+        sa.UniqueConstraint("distribution_id", "name", name="uq_service_profiles_dist_name"),
     )
     op.create_index(
         "ix_service_profiles_distribution_id",
@@ -91,13 +89,13 @@ def upgrade() -> None:
         sa.Column("is_masked", sa.Boolean, nullable=False, default=False),
         sa.Column("priority", sa.Integer, nullable=False, default=100),
         sa.UniqueConstraint(
-            "profile_id", "name", "unit_type",
+            "profile_id",
+            "name",
+            "unit_type",
             name="uq_service_entries_profile_name_type",
         ),
     )
-    op.create_index(
-        "ix_service_entries_profile_id", "service_entries", ["profile_id"]
-    )
+    op.create_index("ix_service_entries_profile_id", "service_entries", ["profile_id"])
 
     op.create_table(
         "device_rules",
@@ -154,10 +152,7 @@ def upgrade() -> None:
         sa.column("display_order", sa.Integer),
     )
     existing = {
-        row[0]
-        for row in bind.execute(
-            sa.text("SELECT name FROM init_system_kinds")
-        ).fetchall()
+        row[0] for row in bind.execute(sa.text("SELECT name FROM init_system_kinds")).fetchall()
     }
     for name, description, display_order in INIT_SYSTEM_KINDS:
         if name in existing:

@@ -11,6 +11,7 @@ Reads and the (pure) size estimate are public; mutations require auth
 """
 
 from __future__ import annotations
+
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request

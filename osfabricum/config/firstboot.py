@@ -12,8 +12,8 @@ Each task entry describes one shell script to write.
 from __future__ import annotations
 
 import stat
-from typing import Any
 from pathlib import Path
+from typing import Any
 
 _FIRSTBOOT_DIR = Path("etc") / "osfab-firstboot.d"
 

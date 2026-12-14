@@ -1073,9 +1073,7 @@ class BrandingAsset(Base):
     created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "branding_profile_id", "name", name="uq_branding_assets_profile_name"
-        ),
+        sa.UniqueConstraint("branding_profile_id", "name", name="uq_branding_assets_profile_name"),
     )
 
 
@@ -1314,25 +1312,19 @@ class NetworkProfile(Base):
     distribution_id: Mapped[str | None] = mapped_column(
         sa.String(36), sa.ForeignKey("distributions.id"), nullable=True
     )
-    hostname: Mapped[str] = mapped_column(
-        sa.String(253), nullable=False, default="localhost"
-    )
+    hostname: Mapped[str] = mapped_column(sa.String(253), nullable=False, default="localhost")
     rendered_networkd: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     rendered_resolv_conf: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     rendered_hosts: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     content_hash: Mapped[str | None] = mapped_column(sa.String(128), nullable=True)
     rendered_at: Mapped[datetime | None] = mapped_column(sa.DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
     updated_at: Mapped[datetime] = mapped_column(
         sa.DateTime, nullable=False, default=_now, onupdate=_now
     )
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "distribution_id", "name", name="uq_network_profiles_dist_name"
-        ),
+        sa.UniqueConstraint("distribution_id", "name", name="uq_network_profiles_dist_name"),
     )
 
 
@@ -1383,9 +1375,7 @@ class SysctlSetting(Base):
     profile_id: Mapped[str] = mapped_column(
         sa.String(36), sa.ForeignKey("security_profiles.id"), nullable=False
     )
-    key: Mapped[str] = mapped_column(
-        sa.String(128), nullable=False
-    )  # e.g. "net.ipv4.ip_forward"
+    key: Mapped[str] = mapped_column(sa.String(128), nullable=False)  # e.g. "net.ipv4.ip_forward"
     value: Mapped[str] = mapped_column(sa.String(256), nullable=False)
     description: Mapped[str] = mapped_column(sa.Text, nullable=False, default="")
 
@@ -1406,9 +1396,7 @@ class MacRule(Base):
     subject: Mapped[str] = mapped_column(
         sa.String(256), nullable=False
     )  # executable path or label, e.g. "/usr/sbin/nginx"
-    rule_text: Mapped[str] = mapped_column(
-        sa.Text, nullable=False
-    )  # raw policy rule content
+    rule_text: Mapped[str] = mapped_column(sa.Text, nullable=False)  # raw policy rule content
     is_enforcing: Mapped[bool] = mapped_column(
         sa.Boolean, nullable=False, default=True
     )  # True=enforce, False=permissive/audit-only
@@ -1446,7 +1434,10 @@ class PamRule(Base):
 
     __table_args__ = (
         sa.UniqueConstraint(
-            "profile_id", "service", "module_type", "module_path",
+            "profile_id",
+            "service",
+            "module_type",
+            "module_path",
             name="uq_pam_rules_profile_svc_type_module",
         ),
     )
@@ -1474,9 +1465,7 @@ class CapabilityGrant(Base):
     description: Mapped[str] = mapped_column(sa.Text, nullable=False, default="")
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "profile_id", "executable", name="uq_capability_grants_profile_exec"
-        ),
+        sa.UniqueConstraint("profile_id", "executable", name="uq_capability_grants_profile_exec"),
     )
 
 
@@ -2091,9 +2080,7 @@ class PackageFeatureOption(Base):
     default_value: Mapped[str | None] = mapped_column(sa.String(128), nullable=True)
     description: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
 
-    __table_args__ = (
-        sa.UniqueConstraint("package_id", "name", name="uq_package_feature_option"),
-    )
+    __table_args__ = (sa.UniqueConstraint("package_id", "name", name="uq_package_feature_option"),)
 
 
 class PackageFeatureValue(Base):
@@ -2126,9 +2113,7 @@ class PackageBuildVariant(Base):
     description: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "package_id", "feature_hash", "arch", name="uq_package_build_variant"
-        ),
+        sa.UniqueConstraint("package_id", "feature_hash", "arch", name="uq_package_build_variant"),
     )
 
 
@@ -2225,9 +2210,7 @@ class AppCatalogProfile(Base):
     )
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "distribution_id", "name", name="uq_app_catalog_profiles_dist_name"
-        ),
+        sa.UniqueConstraint("distribution_id", "name", name="uq_app_catalog_profiles_dist_name"),
     )
 
 
@@ -2243,23 +2226,17 @@ class CatalogApp(Base):
     name: Mapped[str] = mapped_column(sa.String(64), nullable=False)
     display_name: Mapped[str] = mapped_column(sa.String(128), nullable=False)
     description: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
-    category_name: Mapped[str] = mapped_column(
-        sa.String(64), nullable=False, default="utilities"
-    )
+    category_name: Mapped[str] = mapped_column(sa.String(64), nullable=False, default="utilities")
     package_name: Mapped[str] = mapped_column(sa.String(128), nullable=False)
     version_constraint: Mapped[str | None] = mapped_column(sa.String(64), nullable=True)
     icon_name: Mapped[str | None] = mapped_column(sa.String(128), nullable=True)
-    is_default_install: Mapped[bool] = mapped_column(
-        sa.Boolean, nullable=False, default=True
-    )
+    is_default_install: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=True)
     is_optional: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
     tags: Mapped[list[str]] = mapped_column(sa.JSON, nullable=False, default=list)
     created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "catalog_profile_id", "name", name="uq_catalog_apps_profile_name"
-        ),
+        sa.UniqueConstraint("catalog_profile_id", "name", name="uq_catalog_apps_profile_name"),
     )
 
 
@@ -2278,9 +2255,7 @@ class AppGroup(Base):
     created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "catalog_profile_id", "name", name="uq_app_groups_profile_name"
-        ),
+        sa.UniqueConstraint("catalog_profile_id", "name", name="uq_app_groups_profile_name"),
     )
 
 
@@ -2299,9 +2274,7 @@ class AppGroupMember(Base):
     position: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "group_id", "catalog_app_id", name="uq_app_group_members_group_app"
-        ),
+        sa.UniqueConstraint("group_id", "catalog_app_id", name="uq_app_group_members_group_app"),
     )
 
 
@@ -2320,9 +2293,7 @@ class DefaultAppRole(Base):
     created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "catalog_profile_id", "role", name="uq_default_app_roles_profile_role"
-        ),
+        sa.UniqueConstraint("catalog_profile_id", "role", name="uq_default_app_roles_profile_role"),
     )
 
 
@@ -2353,12 +2324,8 @@ class DesktopIntegrationProfile(Base):
     distribution_id: Mapped[str | None] = mapped_column(
         sa.String(36), sa.ForeignKey("distributions.id"), nullable=True
     )
-    xdg_data_dirs: Mapped[list[str]] = mapped_column(
-        sa.JSON, nullable=False, default=list
-    )
-    xdg_config_dirs: Mapped[list[str]] = mapped_column(
-        sa.JSON, nullable=False, default=list
-    )
+    xdg_data_dirs: Mapped[list[str]] = mapped_column(sa.JSON, nullable=False, default=list)
+    xdg_config_dirs: Mapped[list[str]] = mapped_column(sa.JSON, nullable=False, default=list)
     rendered_mimeapps: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     rendered_user_dirs: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     content_hash: Mapped[str | None] = mapped_column(sa.String(128), nullable=True)
@@ -2393,7 +2360,9 @@ class MimeAssociation(Base):
 
     __table_args__ = (
         sa.UniqueConstraint(
-            "profile_id", "mime_type", "desktop_file",
+            "profile_id",
+            "mime_type",
+            "desktop_file",
             name="uq_mime_associations_profile_mime_desktop",
         ),
     )
@@ -2418,9 +2387,7 @@ class AutostartEntry(Base):
     desktop_entry: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "profile_id", "name", name="uq_autostart_entries_profile_name"
-        ),
+        sa.UniqueConstraint("profile_id", "name", name="uq_autostart_entries_profile_name"),
     )
 
 
@@ -2439,9 +2406,7 @@ class XdgUserDir(Base):
     path: Mapped[str] = mapped_column(sa.String(256), nullable=False)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "profile_id", "dir_name", name="uq_xdg_user_dirs_profile_dir"
-        ),
+        sa.UniqueConstraint("profile_id", "dir_name", name="uq_xdg_user_dirs_profile_dir"),
     )
 
 
@@ -2470,33 +2435,17 @@ class ThemeProfile(Base):
     distribution_id: Mapped[str | None] = mapped_column(
         sa.String(36), sa.ForeignKey("distributions.id"), nullable=True
     )
-    gtk_theme: Mapped[str] = mapped_column(
-        sa.String(64), nullable=False, default="Adwaita"
-    )
-    icon_theme: Mapped[str] = mapped_column(
-        sa.String(64), nullable=False, default="Adwaita"
-    )
-    cursor_theme: Mapped[str] = mapped_column(
-        sa.String(64), nullable=False, default="Adwaita"
-    )
-    sound_theme: Mapped[str] = mapped_column(
-        sa.String(64), nullable=False, default="freedesktop"
-    )
+    gtk_theme: Mapped[str] = mapped_column(sa.String(64), nullable=False, default="Adwaita")
+    icon_theme: Mapped[str] = mapped_column(sa.String(64), nullable=False, default="Adwaita")
+    cursor_theme: Mapped[str] = mapped_column(sa.String(64), nullable=False, default="Adwaita")
+    sound_theme: Mapped[str] = mapped_column(sa.String(64), nullable=False, default="freedesktop")
     dark_mode: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
-    font_default: Mapped[str] = mapped_column(
-        sa.String(128), nullable=False, default="Sans"
-    )
-    font_monospace: Mapped[str] = mapped_column(
-        sa.String(128), nullable=False, default="Monospace"
-    )
-    font_document: Mapped[str] = mapped_column(
-        sa.String(128), nullable=False, default="Sans"
-    )
+    font_default: Mapped[str] = mapped_column(sa.String(128), nullable=False, default="Sans")
+    font_monospace: Mapped[str] = mapped_column(sa.String(128), nullable=False, default="Monospace")
+    font_document: Mapped[str] = mapped_column(sa.String(128), nullable=False, default="Sans")
     font_size: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=11)
     cursor_size: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=24)
-    scaling_factor: Mapped[float] = mapped_column(
-        sa.Float, nullable=False, default=1.0
-    )
+    scaling_factor: Mapped[float] = mapped_column(sa.Float, nullable=False, default=1.0)
     rendered_gsettings: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     rendered_gtk_ini: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     content_hash: Mapped[str | None] = mapped_column(sa.String(128), nullable=True)
@@ -2507,9 +2456,7 @@ class ThemeProfile(Base):
     )
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "distribution_id", "name", name="uq_theme_profiles_dist_name"
-        ),
+        sa.UniqueConstraint("distribution_id", "name", name="uq_theme_profiles_dist_name"),
     )
 
 
@@ -2531,7 +2478,9 @@ class ThemePackage(Base):
 
     __table_args__ = (
         sa.UniqueConstraint(
-            "profile_id", "asset_kind", "package_name",
+            "profile_id",
+            "asset_kind",
+            "package_name",
             name="uq_theme_packages_profile_kind_pkg",
         ),
     )
@@ -2590,17 +2539,13 @@ class OsUserProfile(Base):
     rendered_secrets_manifest: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     content_hash: Mapped[str | None] = mapped_column(sa.String(128), nullable=True)
     rendered_at: Mapped[datetime | None] = mapped_column(sa.DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
     updated_at: Mapped[datetime] = mapped_column(
         sa.DateTime, nullable=False, default=_now, onupdate=_now
     )
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "distribution_id", "name", name="uq_os_user_profiles_dist_name"
-        ),
+        sa.UniqueConstraint("distribution_id", "name", name="uq_os_user_profiles_dist_name"),
     )
 
 
@@ -2618,9 +2563,7 @@ class OsGroup(Base):
     is_system: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
     description: Mapped[str] = mapped_column(sa.Text, nullable=False, default="")
 
-    __table_args__ = (
-        sa.UniqueConstraint("profile_id", "name", name="uq_os_groups_profile_name"),
-    )
+    __table_args__ = (sa.UniqueConstraint("profile_id", "name", name="uq_os_groups_profile_name"),)
 
 
 class OsUser(Base):
@@ -2634,22 +2577,16 @@ class OsUser(Base):
     )
     username: Mapped[str] = mapped_column(sa.String(64), nullable=False)
     uid: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
-    primary_group: Mapped[str] = mapped_column(
-        sa.String(64), nullable=False, default="users"
-    )
+    primary_group: Mapped[str] = mapped_column(sa.String(64), nullable=False, default="users")
     home_dir: Mapped[str] = mapped_column(sa.String(256), nullable=False)
-    shell: Mapped[str] = mapped_column(
-        sa.String(64), nullable=False, default="/bin/bash"
-    )
+    shell: Mapped[str] = mapped_column(sa.String(64), nullable=False, default="/bin/bash")
     gecos: Mapped[str] = mapped_column(sa.String(128), nullable=False, default="")
     is_system: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
     is_locked: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
     password_hash: Mapped[str | None] = mapped_column(sa.String(256), nullable=True)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "profile_id", "username", name="uq_os_users_profile_username"
-        ),
+        sa.UniqueConstraint("profile_id", "username", name="uq_os_users_profile_username"),
     )
 
 
@@ -2689,9 +2626,7 @@ class SecretVariable(Base):
     is_required: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=True)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "profile_id", "name", name="uq_secret_variables_profile_name"
-        ),
+        sa.UniqueConstraint("profile_id", "name", name="uq_secret_variables_profile_name"),
     )
 
 
@@ -2719,12 +2654,8 @@ class NetInterface(Base):
     profile_id: Mapped[str] = mapped_column(
         sa.String(36), sa.ForeignKey("network_profiles.id"), nullable=False
     )
-    name: Mapped[str] = mapped_column(
-        sa.String(15), nullable=False
-    )  # Linux ifname limit: 15 chars
-    kind: Mapped[str] = mapped_column(
-        sa.String(32), nullable=False, default="ethernet"
-    )
+    name: Mapped[str] = mapped_column(sa.String(15), nullable=False)  # Linux ifname limit: 15 chars
+    kind: Mapped[str] = mapped_column(sa.String(32), nullable=False, default="ethernet")
     description: Mapped[str] = mapped_column(sa.Text, nullable=False, default="")
     mtu: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
     mac_address: Mapped[str | None] = mapped_column(sa.String(17), nullable=True)
@@ -2741,9 +2672,7 @@ class NetInterface(Base):
     vlan_id: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "profile_id", "name", name="uq_net_interfaces_profile_name"
-        ),
+        sa.UniqueConstraint("profile_id", "name", name="uq_net_interfaces_profile_name"),
     )
 
 
@@ -2761,9 +2690,7 @@ class NetDnsEntry(Base):
     priority: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=100)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "profile_id", "nameserver", name="uq_net_dns_entries_profile_ns"
-        ),
+        sa.UniqueConstraint("profile_id", "nameserver", name="uq_net_dns_entries_profile_ns"),
     )
 
 
@@ -2784,7 +2711,9 @@ class NetRoute(Base):
 
     __table_args__ = (
         sa.UniqueConstraint(
-            "profile_id", "destination", "gateway",
+            "profile_id",
+            "destination",
+            "gateway",
             name="uq_net_routes_profile_dest_gw",
         ),
     )
@@ -2799,17 +2728,13 @@ class NetFirewallRule(Base):
     profile_id: Mapped[str] = mapped_column(
         sa.String(36), sa.ForeignKey("network_profiles.id"), nullable=False
     )
-    chain: Mapped[str] = mapped_column(
-        sa.String(16), nullable=False
-    )  # INPUT | OUTPUT | FORWARD
+    chain: Mapped[str] = mapped_column(sa.String(16), nullable=False)  # INPUT | OUTPUT | FORWARD
     protocol: Mapped[str] = mapped_column(
         sa.String(8), nullable=False, default="any"
     )  # tcp | udp | icmp | any
     source_cidr: Mapped[str | None] = mapped_column(sa.String(49), nullable=True)
     destination_cidr: Mapped[str | None] = mapped_column(sa.String(49), nullable=True)
-    dport: Mapped[str | None] = mapped_column(
-        sa.String(16), nullable=True
-    )  # "80" or "8080:9090"
+    dport: Mapped[str | None] = mapped_column(sa.String(16), nullable=True)  # "80" or "8080:9090"
     action: Mapped[str] = mapped_column(
         sa.String(8), nullable=False, default="ACCEPT"
     )  # ACCEPT | DROP | REJECT
@@ -2842,9 +2767,7 @@ class ServiceProfile(Base):
     distribution_id: Mapped[str | None] = mapped_column(
         sa.String(36), sa.ForeignKey("distributions.id"), nullable=True
     )
-    init_system: Mapped[str] = mapped_column(
-        sa.String(32), nullable=False, default="systemd"
-    )
+    init_system: Mapped[str] = mapped_column(sa.String(32), nullable=False, default="systemd")
     description: Mapped[str] = mapped_column(sa.Text, nullable=False, default="")
     rendered_units: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     rendered_udev: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
@@ -2882,9 +2805,7 @@ class ServiceEntry(Base):
     wanted_by: Mapped[str] = mapped_column(
         sa.String(64), nullable=False, default="multi-user.target"
     )
-    after: Mapped[str | None] = mapped_column(
-        sa.Text, nullable=True
-    )  # space-separated After= deps
+    after: Mapped[str | None] = mapped_column(sa.Text, nullable=True)  # space-separated After= deps
     requires: Mapped[str | None] = mapped_column(
         sa.Text, nullable=True
     )  # space-separated Requires= deps
@@ -2926,12 +2847,8 @@ class DeviceRule(Base):
     udev_action: Mapped[str] = mapped_column(
         sa.String(16), nullable=False, default="add"
     )  # add | remove | change | bind | unbind | any
-    symlink: Mapped[str | None] = mapped_column(
-        sa.String(128), nullable=True
-    )  # SYMLINK+= value
-    mode: Mapped[str | None] = mapped_column(
-        sa.String(8), nullable=True
-    )  # MODE="0660"
+    symlink: Mapped[str | None] = mapped_column(sa.String(128), nullable=True)  # SYMLINK+= value
+    mode: Mapped[str | None] = mapped_column(sa.String(8), nullable=True)  # MODE="0660"
     owner: Mapped[str | None] = mapped_column(sa.String(64), nullable=True)
     group_name: Mapped[str | None] = mapped_column(sa.String(64), nullable=True)
     run_command: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
@@ -3010,9 +2927,7 @@ class ComplianceProfile(Base):
     updated_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "distribution_id", "name", name="uq_compliance_profiles_dist_name"
-        ),
+        sa.UniqueConstraint("distribution_id", "name", name="uq_compliance_profiles_dist_name"),
     )
 
 
@@ -3034,9 +2949,7 @@ class LicenseRule(Base):
     reason: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "profile_id", "spdx_id", name="uq_license_rules_profile_spdx"
-        ),
+        sa.UniqueConstraint("profile_id", "spdx_id", name="uq_license_rules_profile_spdx"),
     )
 
 
@@ -3049,9 +2962,7 @@ class VulnGate(Base):
     profile_id: Mapped[str] = mapped_column(
         sa.String(36), sa.ForeignKey("compliance_profiles.id"), nullable=False
     )
-    cve_id: Mapped[str] = mapped_column(
-        sa.String(32), nullable=False
-    )  # e.g. "CVE-2023-12345"
+    cve_id: Mapped[str] = mapped_column(sa.String(32), nullable=False)  # e.g. "CVE-2023-12345"
     severity: Mapped[str] = mapped_column(
         sa.String(16), nullable=False, default="high"
     )  # critical | high | medium | low | info
@@ -3063,9 +2974,7 @@ class VulnGate(Base):
     reason: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "profile_id", "cve_id", name="uq_vuln_gates_profile_cve"
-        ),
+        sa.UniqueConstraint("profile_id", "cve_id", name="uq_vuln_gates_profile_cve"),
     )
 
 
@@ -3088,13 +2997,13 @@ class SbomEntry(Base):
     )  # Package URL, e.g. "pkg:apk/musl@1.2.3"
     supplier: Mapped[str | None] = mapped_column(sa.String(128), nullable=True)
     source_url: Mapped[str | None] = mapped_column(sa.String(512), nullable=True)
-    is_source_available: Mapped[bool] = mapped_column(
-        sa.Boolean, nullable=False, default=True
-    )
+    is_source_available: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=True)
 
     __table_args__ = (
         sa.UniqueConstraint(
-            "profile_id", "package_name", "package_version",
+            "profile_id",
+            "package_name",
+            "package_version",
             name="uq_sbom_entries_profile_pkg_ver",
         ),
     )
@@ -3130,15 +3039,9 @@ class UpdateProfile(Base):
     strategy: Mapped[str] = mapped_column(
         sa.String(32), nullable=False, default="full"
     )  # FK by value to update_strategy_kinds.kind
-    signing_required: Mapped[bool] = mapped_column(
-        sa.Boolean, nullable=False, default=True
-    )
-    rollback_enabled: Mapped[bool] = mapped_column(
-        sa.Boolean, nullable=False, default=True
-    )
-    rollback_window_days: Mapped[int] = mapped_column(
-        sa.Integer, nullable=False, default=30
-    )
+    signing_required: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=True)
+    rollback_enabled: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=True)
+    rollback_window_days: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=30)
     max_delta_size_mb: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
     verification_mode: Mapped[str] = mapped_column(
         sa.String(16), nullable=False, default="strict"
@@ -3151,9 +3054,7 @@ class UpdateProfile(Base):
     updated_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "distribution_id", "name", name="uq_update_profiles_dist_name"
-        ),
+        sa.UniqueConstraint("distribution_id", "name", name="uq_update_profiles_dist_name"),
     )
 
 
@@ -3175,9 +3076,7 @@ class UpdateChannel(Base):
     is_default: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "profile_id", "name", name="uq_update_channels_profile_name"
-        ),
+        sa.UniqueConstraint("profile_id", "name", name="uq_update_channels_profile_name"),
     )
 
 
@@ -3200,9 +3099,7 @@ class RecoveryTarget(Base):
     priority: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "profile_id", "name", name="uq_recovery_targets_profile_name"
-        ),
+        sa.UniqueConstraint("profile_id", "name", name="uq_recovery_targets_profile_name"),
     )
 
 
@@ -3224,7 +3121,9 @@ class UpdateHook(Base):
 
     __table_args__ = (
         sa.UniqueConstraint(
-            "profile_id", "hook_point", "priority",
+            "profile_id",
+            "hook_point",
+            "priority",
             name="uq_update_hooks_profile_point_prio",
         ),
     )
@@ -3262,27 +3161,17 @@ class SDKProfile(Base):
     export_format: Mapped[str] = mapped_column(
         sa.String(32), nullable=False, default="shell-env"
     )  # pip | conda | nix | shell-env | docker
-    python_version: Mapped[str] = mapped_column(
-        sa.String(16), nullable=False, default="3.11"
-    )
-    include_debug_symbols: Mapped[bool] = mapped_column(
-        sa.Boolean, nullable=False, default=False
-    )
+    python_version: Mapped[str] = mapped_column(sa.String(16), nullable=False, default="3.11")
+    include_debug_symbols: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
     rendered_setup_script: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     rendered_env_script: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     content_hash: Mapped[str | None] = mapped_column(sa.String(71), nullable=True)
     rendered_at: Mapped[datetime | None] = mapped_column(sa.DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "distribution_id", "name", name="uq_sdk_profiles_dist_name"
-        ),
+        sa.UniqueConstraint("distribution_id", "name", name="uq_sdk_profiles_dist_name"),
     )
 
 
@@ -3299,15 +3188,11 @@ class SDKVariable(Base):
     )
     key: Mapped[str] = mapped_column(sa.String(128), nullable=False)
     value: Mapped[str] = mapped_column(sa.Text, nullable=False, default="")
-    description: Mapped[str] = mapped_column(
-        sa.String(256), nullable=False, default=""
-    )
+    description: Mapped[str] = mapped_column(sa.String(256), nullable=False, default="")
     is_secret: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "profile_id", "key", name="uq_sdk_variables_profile_key"
-        ),
+        sa.UniqueConstraint("profile_id", "key", name="uq_sdk_variables_profile_key"),
     )
 
 
@@ -3340,27 +3225,17 @@ class MirrorProfile(Base):
         nullable=True,
     )
     description: Mapped[str] = mapped_column(sa.Text, nullable=False, default="")
-    offline_mode: Mapped[bool] = mapped_column(
-        sa.Boolean, nullable=False, default=False
-    )
+    offline_mode: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
     max_cache_size_mb: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
-    cache_ttl_days: Mapped[int] = mapped_column(
-        sa.Integer, nullable=False, default=7
-    )
+    cache_ttl_days: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=7)
     rendered_mirror_config: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     content_hash: Mapped[str | None] = mapped_column(sa.String(71), nullable=True)
     rendered_at: Mapped[datetime | None] = mapped_column(sa.DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "distribution_id", "name", name="uq_mirror_profiles_dist_name"
-        ),
+        sa.UniqueConstraint("distribution_id", "name", name="uq_mirror_profiles_dist_name"),
     )
 
 
@@ -3378,17 +3253,11 @@ class MirrorEndpoint(Base):
     url: Mapped[str] = mapped_column(sa.String(512), nullable=False)
     priority: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
     is_default: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
-    requires_auth: Mapped[bool] = mapped_column(
-        sa.Boolean, nullable=False, default=False
-    )
-    auth_token_id: Mapped[str | None] = mapped_column(
-        sa.String(128), nullable=True
-    )
+    requires_auth: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
+    auth_token_id: Mapped[str | None] = mapped_column(sa.String(128), nullable=True)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "profile_id", "url", name="uq_mirror_endpoints_profile_url"
-        ),
+        sa.UniqueConstraint("profile_id", "url", name="uq_mirror_endpoints_profile_url"),
     )
 
 
@@ -3410,9 +3279,7 @@ class CachePriorityRule(Base):
     )  # always | prefer | bypass | offline-only
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "profile_id", "source_pattern", name="uq_cache_rules_profile_pattern"
-        ),
+        sa.UniqueConstraint("profile_id", "source_pattern", name="uq_cache_rules_profile_pattern"),
     )
 
 
@@ -3454,12 +3321,8 @@ class HardwareProbe(Base):
     rendered_board_hints: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     content_hash: Mapped[str | None] = mapped_column(sa.String(71), nullable=True)
     probed_at: Mapped[datetime | None] = mapped_column(sa.DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
 
 # ---------------------------------------------------------------------------
@@ -3491,23 +3354,15 @@ class LayerProfile(Base):
         nullable=True,
     )
     description: Mapped[str] = mapped_column(sa.Text, nullable=False, default="")
-    base_layer: Mapped[str] = mapped_column(
-        sa.String(32), nullable=False, default="base"
-    )
+    base_layer: Mapped[str] = mapped_column(sa.String(32), nullable=False, default="base")
     rendered_manifest: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     content_hash: Mapped[str | None] = mapped_column(sa.String(71), nullable=True)
     rendered_at: Mapped[datetime | None] = mapped_column(sa.DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "distribution_id", "name", name="uq_layer_profiles_dist_name"
-        ),
+        sa.UniqueConstraint("distribution_id", "name", name="uq_layer_profiles_dist_name"),
     )
 
 
@@ -3533,9 +3388,7 @@ class LayerEntry(Base):
     description: Mapped[str] = mapped_column(sa.String(256), nullable=False, default="")
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "profile_id", "name", name="uq_layer_entries_profile_name"
-        ),
+        sa.UniqueConstraint("profile_id", "name", name="uq_layer_entries_profile_name"),
     )
 
 
@@ -3568,22 +3421,14 @@ class OverrideProfile(Base):
         nullable=True,
     )
     description: Mapped[str] = mapped_column(sa.Text, nullable=False, default="")
-    rendered_override_policy: Mapped[str | None] = mapped_column(
-        sa.Text, nullable=True
-    )
+    rendered_override_policy: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     content_hash: Mapped[str | None] = mapped_column(sa.String(71), nullable=True)
     rendered_at: Mapped[datetime | None] = mapped_column(sa.DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "distribution_id", "name", name="uq_override_profiles_dist_name"
-        ),
+        sa.UniqueConstraint("distribution_id", "name", name="uq_override_profiles_dist_name"),
     )
 
 
@@ -3611,7 +3456,9 @@ class OverrideRule(Base):
 
     __table_args__ = (
         sa.UniqueConstraint(
-            "profile_id", "target_type", "target_key",
+            "profile_id",
+            "target_type",
+            "target_key",
             name="uq_override_rules_profile_type_key",
         ),
     )
@@ -3656,9 +3503,7 @@ class PatchSet(Base):
     updated_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "distribution_id", "name", name="uq_patch_sets_dist_name"
-        ),
+        sa.UniqueConstraint("distribution_id", "name", name="uq_patch_sets_dist_name"),
     )
 
 
@@ -3683,9 +3528,7 @@ class Patch(Base):
     description: Mapped[str] = mapped_column(sa.Text, nullable=False, default="")
 
     __table_args__ = (
-        sa.UniqueConstraint(
-            "patch_set_id", "sequence_num", name="uq_patches_set_seq"
-        ),
+        sa.UniqueConstraint("patch_set_id", "sequence_num", name="uq_patches_set_seq"),
     )
 
 
@@ -3700,16 +3543,12 @@ class PatchApplicationResult(Base):
         sa.ForeignKey("patch_sets.id", ondelete="CASCADE"),
         nullable=False,
     )
-    applied_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    applied_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
     status: Mapped[str] = mapped_column(
         sa.String(16), nullable=False, default="pending"
     )  # pending | success | failed | partial
     applied_count: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
-    failed_at_sequence: Mapped[int | None] = mapped_column(
-        sa.Integer, nullable=True
-    )
+    failed_at_sequence: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
     error_message: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
 
 
@@ -3749,9 +3588,7 @@ class GraphSnapshot(Base):
     edge_count: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
     content_hash: Mapped[str | None] = mapped_column(sa.String(80), nullable=True)
     rendered_at: Mapped[datetime | None] = mapped_column(sa.DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
 
 # ---------------------------------------------------------------------------
@@ -3790,9 +3627,7 @@ class ExplainTrace(Base):
     )  # profile-explicit | group | dependency | driver | security | layer | override
     reason_detail: Mapped[str] = mapped_column(sa.Text, nullable=False, default="")
     source_id: Mapped[str | None] = mapped_column(sa.String(36), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
 
 # ---------------------------------------------------------------------------
@@ -3825,9 +3660,7 @@ class DiffReport(Base):
     rendered_diff: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     summary_json: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     content_hash: Mapped[str | None] = mapped_column(sa.String(80), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
 
 # ---------------------------------------------------------------------------
@@ -3865,21 +3698,16 @@ class Generation(Base):
         sa.String(16), nullable=False, default="active"
     )  # active | archived | rolled_back
     description: Mapped[str] = mapped_column(sa.Text, nullable=False, default="")
-    rendered_generation_manifest: Mapped[str | None] = mapped_column(
-        sa.Text, nullable=True
-    )
+    rendered_generation_manifest: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     content_hash: Mapped[str | None] = mapped_column(sa.String(80), nullable=True)
     rendered_at: Mapped[datetime | None] = mapped_column(sa.DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
     __table_args__ = (
         sa.UniqueConstraint(
-            "distribution_id", "generation_number",
+            "distribution_id",
+            "generation_number",
             name="uq_generations_dist_num",
         ),
     )
@@ -3908,7 +3736,8 @@ class GenerationArtifact(Base):
 
     __table_args__ = (
         sa.UniqueConstraint(
-            "generation_id", "artifact_role",
+            "generation_id",
+            "artifact_role",
             name="uq_gen_artifacts_gen_role",
         ),
     )
@@ -3925,21 +3754,18 @@ class RollbackTarget(Base):
         sa.ForeignKey("generations.id", ondelete="CASCADE"),
         nullable=False,
     )
-    target_generation_number: Mapped[int] = mapped_column(
-        sa.Integer, nullable=False
-    )
+    target_generation_number: Mapped[int] = mapped_column(sa.Integer, nullable=False)
     rollback_kind: Mapped[str] = mapped_column(
         sa.String(32), nullable=False, default="full"
     )  # full | partial | config-only | data-preserve
     rendered_rollback_plan: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     priority: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
     __table_args__ = (
         sa.UniqueConstraint(
-            "generation_id", "target_generation_number",
+            "generation_id",
+            "target_generation_number",
             name="uq_rollback_targets_gen_tgt",
         ),
     )
@@ -3971,19 +3797,13 @@ class UpgradeRequest(Base):
         sa.ForeignKey("generations.id", ondelete="SET NULL"),
         nullable=True,
     )
-    target_channel: Mapped[str] = mapped_column(
-        sa.String(64), nullable=False, default="stable"
-    )
+    target_channel: Mapped[str] = mapped_column(sa.String(64), nullable=False, default="stable")
     target_version: Mapped[str | None] = mapped_column(sa.String(128), nullable=True)
     status: Mapped[str] = mapped_column(
         sa.String(16), nullable=False, default="pending"
     )  # pending | running | success | failed | cancelled
-    requested_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
-    completed_at: Mapped[datetime | None] = mapped_column(
-        sa.DateTime, nullable=True
-    )
+    requested_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
+    completed_at: Mapped[datetime | None] = mapped_column(sa.DateTime, nullable=True)
     result_json: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
 
 
@@ -3999,9 +3819,7 @@ class UpgradeResult(Base):
         nullable=False,
     )
     status: Mapped[str] = mapped_column(sa.String(16), nullable=False, default="pending")
-    new_generation_id: Mapped[str | None] = mapped_column(
-        sa.String(36), nullable=True
-    )
+    new_generation_id: Mapped[str | None] = mapped_column(sa.String(36), nullable=True)
     artifact_id: Mapped[str | None] = mapped_column(
         sa.String(36),
         sa.ForeignKey("artifacts.id", ondelete="SET NULL"),
@@ -4010,9 +3828,7 @@ class UpgradeResult(Base):
     diff_report_id: Mapped[str | None] = mapped_column(sa.String(36), nullable=True)
     rollback_plan: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     error_message: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
 
 # ---------------------------------------------------------------------------
@@ -4041,14 +3857,10 @@ class Lockfile(Base):
         sa.ForeignKey("builds.id", ondelete="SET NULL"),
         nullable=True,
     )
-    lock_version: Mapped[str] = mapped_column(
-        sa.String(32), nullable=False, default="1"
-    )
+    lock_version: Mapped[str] = mapped_column(sa.String(32), nullable=False, default="1")
     rendered_lock: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     content_hash: Mapped[str | None] = mapped_column(sa.String(80), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
 
 class LockfileEntry(Base):
@@ -4069,8 +3881,9 @@ class LockfileEntry(Base):
     version: Mapped[str] = mapped_column(sa.String(128), nullable=False, default="")
     source_hash: Mapped[str | None] = mapped_column(sa.String(80), nullable=True)
     extra_json: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
-    sa.UniqueConstraint("lockfile_id", "entry_kind", "entry_key",
-                        name="uq_lockfile_entries_lock_kind_key")
+    sa.UniqueConstraint(
+        "lockfile_id", "entry_kind", "entry_key", name="uq_lockfile_entries_lock_kind_key"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -4097,18 +3910,12 @@ class ImportJob(Base):
     id: Mapped[str] = mapped_column(sa.String(36), primary_key=True, default=_uuid)
     import_kind: Mapped[str] = mapped_column(sa.String(32), nullable=False)
     source_data: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
-    source_filename: Mapped[str | None] = mapped_column(
-        sa.String(256), nullable=True
-    )
+    source_filename: Mapped[str | None] = mapped_column(sa.String(256), nullable=True)
     status: Mapped[str] = mapped_column(
         sa.String(16), nullable=False, default="pending"
     )  # pending | running | done | failed
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
-    completed_at: Mapped[datetime | None] = mapped_column(
-        sa.DateTime, nullable=True
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
+    completed_at: Mapped[datetime | None] = mapped_column(sa.DateTime, nullable=True)
 
 
 class ImportReport(Base):
@@ -4125,12 +3932,8 @@ class ImportReport(Base):
     mapped_count: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
     unknown_count: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
     report_text: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
-    draft_profile_id: Mapped[str | None] = mapped_column(
-        sa.String(36), nullable=True
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    draft_profile_id: Mapped[str | None] = mapped_column(sa.String(36), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
 
 # ---------------------------------------------------------------------------
@@ -4155,9 +3958,7 @@ class BuildAnalysis(Base):
     rendered_report: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     summary_json: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     content_hash: Mapped[str | None] = mapped_column(sa.String(80), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
 
 # ---------------------------------------------------------------------------
@@ -4189,12 +3990,8 @@ class SizeBudget(Base):
     )
     budget_kind: Mapped[str] = mapped_column(sa.String(32), nullable=False)
     budget_bytes: Mapped[int] = mapped_column(sa.BigInteger, nullable=False, default=0)
-    is_hard_limit: Mapped[bool] = mapped_column(
-        sa.Boolean, nullable=False, default=False
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    is_hard_limit: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
     sa.UniqueConstraint("profile_id", "budget_kind", name="uq_size_budgets_profile_kind")
 
 
@@ -4217,9 +4014,7 @@ class SizeReport(Base):
     rendered_report: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     summary_json: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     content_hash: Mapped[str | None] = mapped_column(sa.String(80), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
 
 # ---------------------------------------------------------------------------
@@ -4245,9 +4040,7 @@ class BootProfile(Base):
     rendered_timeline: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     summary_json: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     content_hash: Mapped[str | None] = mapped_column(sa.String(80), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
 
 class BootSample(Base):
@@ -4267,9 +4060,7 @@ class BootSample(Base):
     event_name: Mapped[str] = mapped_column(sa.String(256), nullable=False)
     timestamp_ms: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
     duration_ms: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
-    is_critical_path: Mapped[bool] = mapped_column(
-        sa.Boolean, nullable=False, default=False
-    )
+    is_critical_path: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
 
 
 # ---------------------------------------------------------------------------
@@ -4283,23 +4074,15 @@ class WorkerPool(Base):
     __tablename__ = "worker_pools"
 
     id: Mapped[str] = mapped_column(sa.String(36), primary_key=True, default=_uuid)
-    name: Mapped[str] = mapped_column(
-        sa.String(128), nullable=False, unique=True
-    )
+    name: Mapped[str] = mapped_column(sa.String(128), nullable=False, unique=True)
     label: Mapped[str] = mapped_column(sa.String(256), nullable=False, default="")
     description: Mapped[str] = mapped_column(sa.Text, nullable=False, default="")
     pool_kind: Mapped[str] = mapped_column(
         sa.String(32), nullable=False, default="local"
     )  # local | remote | trusted | signing-only | hardware-lab | qemu-test
-    max_parallelism: Mapped[int] = mapped_column(
-        sa.Integer, nullable=False, default=1
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    max_parallelism: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
 
 class WorkerPoolMember(Base):
@@ -4318,9 +4101,7 @@ class WorkerPoolMember(Base):
         sa.ForeignKey("workers.id", ondelete="SET NULL"),
         nullable=True,
     )
-    joined_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    joined_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
 
 class JobAffinity(Base):
@@ -4335,9 +4116,7 @@ class JobAffinity(Base):
         nullable=False,
     )
     job_kind: Mapped[str] = mapped_column(sa.String(64), nullable=False)
-    affinity_weight: Mapped[int] = mapped_column(
-        sa.Integer, nullable=False, default=1
-    )
+    affinity_weight: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=1)
 
 
 class PoolQuota(Base):
@@ -4355,9 +4134,7 @@ class PoolQuota(Base):
         sa.String(32), nullable=False
     )  # cpu | memory | disk | network
     limit_value: Mapped[int] = mapped_column(sa.BigInteger, nullable=False, default=0)
-    period_seconds: Mapped[int] = mapped_column(
-        sa.Integer, nullable=False, default=3600
-    )
+    period_seconds: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=3600)
 
 
 # ---------------------------------------------------------------------------
@@ -4371,35 +4148,23 @@ class IsolationPolicy(Base):
     __tablename__ = "isolation_policies"
 
     id: Mapped[str] = mapped_column(sa.String(36), primary_key=True, default=_uuid)
-    name: Mapped[str] = mapped_column(
-        sa.String(128), nullable=False, unique=True
-    )
+    name: Mapped[str] = mapped_column(sa.String(128), nullable=False, unique=True)
     label: Mapped[str] = mapped_column(sa.String(256), nullable=False, default="")
     description: Mapped[str] = mapped_column(sa.Text, nullable=False, default="")
     mode: Mapped[str] = mapped_column(
         sa.String(32), nullable=False, default="none"
     )  # none | chroot | bubblewrap | nspawn | podman | firecracker | vm
-    network_allowed: Mapped[bool] = mapped_column(
-        sa.Boolean, nullable=False, default=True
-    )
+    network_allowed: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=True)
     write_access: Mapped[str] = mapped_column(
         sa.String(16), nullable=False, default="build-dir"
     )  # none | build-dir | full
     cache_mode: Mapped[str] = mapped_column(
         sa.String(8), nullable=False, default="ro"
     )  # ro | rw | none
-    secret_access: Mapped[bool] = mapped_column(
-        sa.Boolean, nullable=False, default=False
-    )
-    privileged: Mapped[bool] = mapped_column(
-        sa.Boolean, nullable=False, default=False
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    secret_access: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
+    privileged: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
 
 class RecipeIsolationRequirement(Base):
@@ -4408,14 +4173,10 @@ class RecipeIsolationRequirement(Base):
     __tablename__ = "recipe_isolation_requirements"
 
     id: Mapped[str] = mapped_column(sa.String(36), primary_key=True, default=_uuid)
-    recipe_id: Mapped[str | None] = mapped_column(
-        sa.String(36), nullable=True
-    )
+    recipe_id: Mapped[str | None] = mapped_column(sa.String(36), nullable=True)
     required_mode: Mapped[str] = mapped_column(sa.String(32), nullable=False)
     reason: Mapped[str] = mapped_column(sa.Text, nullable=False, default="")
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
 
 # ---------------------------------------------------------------------------
@@ -4448,15 +4209,9 @@ class Repository(Base):
     )  # package | image | firmware | release
     base_url: Mapped[str | None] = mapped_column(sa.String(512), nullable=True)
     sign_key_id: Mapped[str | None] = mapped_column(sa.String(128), nullable=True)
-    is_published: Mapped[bool] = mapped_column(
-        sa.Boolean, nullable=False, default=False
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    is_published: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
 
 class RepositoryIndex(Base):
@@ -4474,9 +4229,7 @@ class RepositoryIndex(Base):
     rendered_index: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     content_hash: Mapped[str | None] = mapped_column(sa.String(80), nullable=True)
     indexed_at: Mapped[datetime | None] = mapped_column(sa.DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
 
 class PublishedRelease(Base):
@@ -4495,19 +4248,11 @@ class PublishedRelease(Base):
     status: Mapped[str] = mapped_column(
         sa.String(16), nullable=False, default="draft"
     )  # draft | published | withdrawn
-    rendered_release_manifest: Mapped[str | None] = mapped_column(
-        sa.Text, nullable=True
-    )
+    rendered_release_manifest: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     content_hash: Mapped[str | None] = mapped_column(sa.String(80), nullable=True)
-    rendered_at: Mapped[datetime | None] = mapped_column(
-        sa.DateTime, nullable=True
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        sa.DateTime, nullable=False, default=_now
-    )
+    rendered_at: Mapped[datetime | None] = mapped_column(sa.DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(sa.DateTime, nullable=False, default=_now)
 
 
 class ReleaseArtifact(Base):
@@ -4526,13 +4271,9 @@ class ReleaseArtifact(Base):
         sa.ForeignKey("artifacts.id", ondelete="SET NULL"),
         nullable=True,
     )
-    artifact_role: Mapped[str] = mapped_column(
-        sa.String(32), nullable=False, default="image"
-    )
+    artifact_role: Mapped[str] = mapped_column(sa.String(32), nullable=False, default="image")
     artifact_uri: Mapped[str | None] = mapped_column(sa.String(512), nullable=True)
-    sa.UniqueConstraint(
-        "release_id", "artifact_role", name="uq_release_artifacts_rel_role"
-    )
+    sa.UniqueConstraint("release_id", "artifact_role", name="uq_release_artifacts_rel_role")
 
 
 class DistributionConfigValue(Base):

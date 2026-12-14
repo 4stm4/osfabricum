@@ -37,8 +37,10 @@ def session(db_engine):
 @pytest.fixture()
 def report(session):
     r = diff_svc.create_diff_report(
-        session, entity_kind="profile",
-        entity_a_id="profile-a", entity_b_id="profile-b",
+        session,
+        entity_kind="profile",
+        entity_a_id="profile-a",
+        entity_b_id="profile-b",
     )
     session.commit()
     return r
@@ -165,8 +167,7 @@ def test_render_empty_shows_zero_counts(session, report):
 
 
 def test_render_detects_added(session, report):
-    r = diff_svc.render_diff_report(session, report.id,
-                                     a_data={}, b_data={"glibc": "2.36"})
+    r = diff_svc.render_diff_report(session, report.id, a_data={}, b_data={"glibc": "2.36"})
     assert "glibc" in r.rendered_diff
     assert "[added]" in r.rendered_diff
     summary = json.loads(r.summary_json)
@@ -174,17 +175,16 @@ def test_render_detects_added(session, report):
 
 
 def test_render_detects_removed(session, report):
-    r = diff_svc.render_diff_report(session, report.id,
-                                     a_data={"bash": "5.2"}, b_data={})
+    r = diff_svc.render_diff_report(session, report.id, a_data={"bash": "5.2"}, b_data={})
     assert "[removed]" in r.rendered_diff
     summary = json.loads(r.summary_json)
     assert summary["removed"] == 1
 
 
 def test_render_detects_changed(session, report):
-    r = diff_svc.render_diff_report(session, report.id,
-                                     a_data={"glibc": "2.35"},
-                                     b_data={"glibc": "2.36"})
+    r = diff_svc.render_diff_report(
+        session, report.id, a_data={"glibc": "2.35"}, b_data={"glibc": "2.36"}
+    )
     assert "[changed]" in r.rendered_diff
     summary = json.loads(r.summary_json)
     assert summary["changed"] == 1

@@ -13,6 +13,7 @@ BUILD_ID = "build-uuid-0066"
 @pytest.fixture()
 def db_engine(tmp_path):
     from sqlalchemy import create_engine
+
     url = f"sqlite:///{tmp_path}/test_bootprofiler.db"
     engine = create_engine(url)
     Base.metadata.create_all(engine)
@@ -22,6 +23,7 @@ def db_engine(tmp_path):
 @pytest.fixture()
 def session(db_engine):
     from sqlalchemy.orm import Session
+
     with Session(db_engine) as s:
         yield s
 
@@ -36,6 +38,7 @@ def profile(session):
 # ---------------------------------------------------------------------------
 # create_boot_profile
 # ---------------------------------------------------------------------------
+
 
 def test_create_profile(session):
     p = bp_svc.create_boot_profile(session, build_id=BUILD_ID, capture_method="qemu")
@@ -55,11 +58,15 @@ def test_create_profile_invalid_method(session):
 # add_boot_sample
 # ---------------------------------------------------------------------------
 
+
 def test_add_sample(session, profile):
     s = bp_svc.add_boot_sample(
-        session, boot_profile_id=profile.id,
-        event_kind="kernel-init", event_name="boot_start",
-        timestamp_ms=0, duration_ms=500,
+        session,
+        boot_profile_id=profile.id,
+        event_kind="kernel-init",
+        event_name="boot_start",
+        timestamp_ms=0,
+        duration_ms=500,
     )
     session.commit()
     assert s.id
@@ -84,8 +91,13 @@ def test_add_sample_invalid_kind(session, profile):
 
 def test_add_sample_critical_path(session, profile):
     s = bp_svc.add_boot_sample(
-        session, profile.id, "service-start", "network.target",
-        timestamp_ms=800, duration_ms=200, is_critical_path=True,
+        session,
+        profile.id,
+        "service-start",
+        "network.target",
+        timestamp_ms=800,
+        duration_ms=200,
+        is_critical_path=True,
     )
     session.commit()
     assert s.is_critical_path is True
@@ -94,6 +106,7 @@ def test_add_sample_critical_path(session, profile):
 # ---------------------------------------------------------------------------
 # list_boot_samples
 # ---------------------------------------------------------------------------
+
 
 def test_list_samples_ordered(session, profile):
     bp_svc.add_boot_sample(session, profile.id, "kernel-init", "start", 0)
@@ -110,6 +123,7 @@ def test_list_samples_ordered(session, profile):
 # list_boot_profiles
 # ---------------------------------------------------------------------------
 
+
 def test_list_profiles(session, profile):
     bp_svc.create_boot_profile(session, build_id=BUILD_ID, capture_method="serial")
     session.commit()
@@ -125,6 +139,7 @@ def test_list_profiles_empty(session):
 # get_boot_profile
 # ---------------------------------------------------------------------------
 
+
 def test_get_profile(session, profile):
     fetched = bp_svc.get_boot_profile(session, profile.id)
     assert fetched.id == profile.id
@@ -138,6 +153,7 @@ def test_get_profile_missing(session):
 # ---------------------------------------------------------------------------
 # render_boot_timeline
 # ---------------------------------------------------------------------------
+
 
 def test_render_timeline_empty(session, profile):
     p = bp_svc.render_boot_timeline(session, profile.id)

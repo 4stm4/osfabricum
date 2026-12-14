@@ -17,27 +17,39 @@ _DB = typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
 @isolation_app.command("create")
 def create_policy(
     name: Annotated[str, typer.Argument(help="Policy name")],
-    mode: Annotated[str, typer.Option("--mode", help="none|chroot|bubblewrap|nspawn|podman|firecracker|vm")] = "none",
+    mode: Annotated[
+        str, typer.Option("--mode", help="none|chroot|bubblewrap|nspawn|podman|firecracker|vm")
+    ] = "none",
     label: Annotated[str, typer.Option("--label")] = "",
     network: Annotated[bool, typer.Option("--network/--no-network")] = True,
-    write_access: Annotated[str, typer.Option("--write-access", help="none|build-dir|full")] = "build-dir",
+    write_access: Annotated[
+        str, typer.Option("--write-access", help="none|build-dir|full")
+    ] = "build-dir",
     db_url: Annotated[str | None, _DB] = None,
 ) -> None:
     """Create an isolation policy."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         try:
             p = iso_svc.create_isolation_policy(
-                s, name=name, mode=mode, label=label,
-                network_allowed=network, write_access=write_access,
+                s,
+                name=name,
+                mode=mode,
+                label=label,
+                network_allowed=network,
+                write_access=write_access,
             )
             s.commit()
             s.refresh(p)
         except ValueError as exc:
             typer.echo(f"ERROR: {exc}", err=True)
             raise typer.Exit(1) from None
-    typer.echo(f"isolation-policy: {p.id}  name={p.name}  mode={p.mode}  net={'Y' if p.network_allowed else 'N'}")
+    typer.echo(
+        f"isolation-policy: {p.id}  name={p.name}  mode={p.mode}"
+        f"  net={'Y' if p.network_allowed else 'N'}"
+    )
 
 
 @isolation_app.command("list")
@@ -46,6 +58,7 @@ def list_policies(
 ) -> None:
     """List isolation policies."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         policies = iso_svc.list_isolation_policies(s)
@@ -53,7 +66,10 @@ def list_policies(
         typer.echo("(no isolation policies)")
         return
     for p in policies:
-        typer.echo(f"{p.id[:8]}  {p.name}  mode={p.mode}  write={p.write_access}  net={'Y' if p.network_allowed else 'N'}")
+        typer.echo(
+            f"{p.id[:8]}  {p.name}  mode={p.mode}  write={p.write_access}"
+            f"  net={'Y' if p.network_allowed else 'N'}"
+        )
 
 
 @isolation_app.command("check")
@@ -64,6 +80,7 @@ def check_policy(
 ) -> None:
     """Check if a policy satisfies a required isolation mode."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         try:

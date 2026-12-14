@@ -14,21 +14,17 @@ from osfabricum.db.models import HardwareProbe, ProbeSourceKind, _now, _uuid
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-VALID_PROBE_SOURCES: frozenset[str] = frozenset(
-    {"udev", "dmidecode", "sysfs", "lshw", "manual"}
-)
+VALID_PROBE_SOURCES: frozenset[str] = frozenset({"udev", "dmidecode", "sysfs", "lshw", "manual"})
 
 
-def list_probe_source_kinds(session: "Session") -> list[ProbeSourceKind]:
+def list_probe_source_kinds(session: Session) -> list[ProbeSourceKind]:
     return list(
-        session.scalars(
-            select(ProbeSourceKind).order_by(ProbeSourceKind.display_order)
-        ).all()
+        session.scalars(select(ProbeSourceKind).order_by(ProbeSourceKind.display_order)).all()
     )
 
 
 def import_hardware_probe(
-    session: "Session",
+    session: Session,
     name: str,
     probe_data: dict[str, Any],
     probe_source: str = "manual",
@@ -68,22 +64,18 @@ def import_hardware_probe(
     return probe
 
 
-def list_hardware_probes(session: "Session") -> list[HardwareProbe]:
-    return list(
-        session.scalars(
-            select(HardwareProbe).order_by(HardwareProbe.name)
-        ).all()
-    )
+def list_hardware_probes(session: Session) -> list[HardwareProbe]:
+    return list(session.scalars(select(HardwareProbe).order_by(HardwareProbe.name)).all())
 
 
-def get_hardware_probe(session: "Session", probe_id: str) -> HardwareProbe:
+def get_hardware_probe(session: Session, probe_id: str) -> HardwareProbe:
     p = session.get(HardwareProbe, probe_id)
     if p is None:
         raise KeyError(f"Hardware probe {probe_id!r} not found")
     return p
 
 
-def delete_hardware_probe(session: "Session", probe_id: str) -> None:
+def delete_hardware_probe(session: Session, probe_id: str) -> None:
     p = get_hardware_probe(session, probe_id)
     session.delete(p)
     session.flush()
@@ -129,9 +121,22 @@ def _render_board_hints(
     if mem_mb is not None:
         lines.append(f"mem_mb = {mem_mb}")
 
-    extra_keys = [k for k in data if k not in {"cpu_arch", "arch", "architecture",
-                                                "cpu_model", "cpu", "processor",
-                                                "mem_mb", "memory_mb", "ram_mb"}]
+    extra_keys = [
+        k
+        for k in data
+        if k
+        not in {
+            "cpu_arch",
+            "arch",
+            "architecture",
+            "cpu_model",
+            "cpu",
+            "processor",
+            "mem_mb",
+            "memory_mb",
+            "ram_mb",
+        }
+    ]
     if extra_keys:
         lines.append("")
         lines.append("[extra_attributes]")
@@ -144,8 +149,12 @@ def _render_board_hints(
     lines.append("[board_hints]")
     if cpu_arch:
         arch_map = {
-            "x86_64": "x86_64", "amd64": "x86_64", "arm64": "aarch64",
-            "aarch64": "aarch64", "armv7": "armv7hf", "armhf": "armv7hf",
+            "x86_64": "x86_64",
+            "amd64": "x86_64",
+            "arm64": "aarch64",
+            "aarch64": "aarch64",
+            "armv7": "armv7hf",
+            "armhf": "armv7hf",
             "riscv64": "riscv64",
         }
         norm = arch_map.get(cpu_arch.lower(), cpu_arch)

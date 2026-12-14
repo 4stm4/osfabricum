@@ -97,9 +97,7 @@ def list_user_shell_kinds(*, db_url: str | None = None) -> list[dict[str, Any]]:
                 "description": k.description,
                 "display_order": k.display_order,
             }
-            for k in s.scalars(
-                select(UserShellKind).order_by(UserShellKind.display_order)
-            ).all()
+            for k in s.scalars(select(UserShellKind).order_by(UserShellKind.display_order)).all()
         ]
 
 
@@ -148,9 +146,7 @@ def list_user_profiles(
         return [_profile_to_dict(p) for p in s.scalars(q).all()]
 
 
-def get_user_profile(
-    profile_id: str, *, db_url: str | None = None
-) -> dict[str, Any]:
+def get_user_profile(profile_id: str, *, db_url: str | None = None) -> dict[str, Any]:
     """Return full profile including groups, users (with supplementary groups), and secrets."""
     with sync_session(db_url) as s:
         p = s.get(OsUserProfile, profile_id)
@@ -259,9 +255,7 @@ def add_os_group(
         if s.get(OsUserProfile, profile_id) is None:
             raise ValueError(f"user profile not found: {profile_id!r}")
         existing = s.scalars(
-            select(OsGroup).where(
-                OsGroup.profile_id == profile_id, OsGroup.name == name
-            )
+            select(OsGroup).where(OsGroup.profile_id == profile_id, OsGroup.name == name)
         ).first()
         if existing is not None:
             raise ValueError(f"group {name!r} already exists in profile {profile_id!r}")
@@ -310,14 +304,10 @@ def add_os_user(
         if s.get(OsUserProfile, profile_id) is None:
             raise ValueError(f"user profile not found: {profile_id!r}")
         existing = s.scalars(
-            select(OsUser).where(
-                OsUser.profile_id == profile_id, OsUser.username == username
-            )
+            select(OsUser).where(OsUser.profile_id == profile_id, OsUser.username == username)
         ).first()
         if existing is not None:
-            raise ValueError(
-                f"user {username!r} already exists in profile {profile_id!r}"
-            )
+            raise ValueError(f"user {username!r} already exists in profile {profile_id!r}")
         u = OsUser(
             profile_id=profile_id,
             username=username,
@@ -363,9 +353,7 @@ def add_supplementary_group(
             )
         ).first()
         if existing is not None:
-            raise ValueError(
-                f"user {user_id!r} is already a member of group {group_name!r}"
-            )
+            raise ValueError(f"user {user_id!r} is already a member of group {group_name!r}")
         sg = UserSupplementaryGroup(user_id=user_id, group_name=group_name)
         s.add(sg)
         s.commit()
@@ -390,8 +378,7 @@ def add_secret_variable(
     """Register a named build-time secret reference in a user profile."""
     if kind not in VALID_SECRET_KINDS:
         raise ValueError(
-            f"unknown secret kind {kind!r}; "
-            f"valid: {', '.join(sorted(VALID_SECRET_KINDS))}"
+            f"unknown secret kind {kind!r}; valid: {', '.join(sorted(VALID_SECRET_KINDS))}"
         )
     with sync_session(db_url) as s:
         if s.get(OsUserProfile, profile_id) is None:
@@ -403,9 +390,7 @@ def add_secret_variable(
             )
         ).first()
         if existing is not None:
-            raise ValueError(
-                f"secret {name!r} already exists in profile {profile_id!r}"
-            )
+            raise ValueError(f"secret {name!r} already exists in profile {profile_id!r}")
         sv = SecretVariable(
             profile_id=profile_id,
             name=name,
@@ -473,9 +458,7 @@ def _build_group(
     return "".join(lines)
 
 
-def render_user_config(
-    profile_id: str, *, db_url: str | None = None
-) -> dict[str, Any]:
+def render_user_config(profile_id: str, *, db_url: str | None = None) -> dict[str, Any]:
     """Generate /etc/passwd, /etc/group, secrets manifest; store on profile row.
 
     All three are concatenated for the deterministic sha256: hash.
@@ -485,21 +468,15 @@ def render_user_config(
         if p is None:
             raise ValueError(f"user profile not found: {profile_id!r}")
 
-        groups = s.scalars(
-            select(OsGroup).where(OsGroup.profile_id == profile_id)
-        ).all()
+        groups = s.scalars(select(OsGroup).where(OsGroup.profile_id == profile_id)).all()
 
-        users = s.scalars(
-            select(OsUser).where(OsUser.profile_id == profile_id)
-        ).all()
+        users = s.scalars(select(OsUser).where(OsUser.profile_id == profile_id)).all()
 
         # Build supplementary-group → [username] mapping
         group_members: dict[str, list[str]] = {}
         for u in users:
             supps = s.scalars(
-                select(UserSupplementaryGroup).where(
-                    UserSupplementaryGroup.user_id == u.id
-                )
+                select(UserSupplementaryGroup).where(UserSupplementaryGroup.user_id == u.id)
             ).all()
             for sg in supps:
                 group_members.setdefault(sg.group_name, []).append(u.username)

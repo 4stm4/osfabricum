@@ -11,9 +11,7 @@ from rich.table import Table
 
 from osfabricum import users as us
 
-users_app = typer.Typer(
-    help="Manage OS user / group / secret profiles (M44)", no_args_is_help=True
-)
+users_app = typer.Typer(help="Manage OS user / group / secret profiles (M44)", no_args_is_help=True)
 
 _DbUrl = Annotated[
     str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL", help="DB URL override")
@@ -46,9 +44,7 @@ def shell_list(db_url: _DbUrl = None) -> None:
 
 @users_app.command("list")
 def list_profiles(
-    distribution_id: Annotated[
-        str | None, typer.Option("--distribution-id", "-d")
-    ] = None,
+    distribution_id: Annotated[str | None, typer.Option("--distribution-id", "-d")] = None,
     db_url: _DbUrl = None,
 ) -> None:
     """List user profiles."""

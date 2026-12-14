@@ -18,16 +18,14 @@ VALID_DIFF_KINDS: frozenset[str] = frozenset(
 )
 
 
-def list_diff_report_kinds(session: "Session") -> list[DiffReportKind]:
+def list_diff_report_kinds(session: Session) -> list[DiffReportKind]:
     return list(
-        session.scalars(
-            select(DiffReportKind).order_by(DiffReportKind.display_order)
-        ).all()
+        session.scalars(select(DiffReportKind).order_by(DiffReportKind.display_order)).all()
     )
 
 
 def list_diff_reports(
-    session: "Session",
+    session: Session,
     entity_kind: str | None = None,
     entity_a_id: str | None = None,
     entity_b_id: str | None = None,
@@ -42,7 +40,7 @@ def list_diff_reports(
     return list(session.scalars(q).all())
 
 
-def get_diff_report(session: "Session", report_id: str) -> DiffReport:
+def get_diff_report(session: Session, report_id: str) -> DiffReport:
     r = session.get(DiffReport, report_id)
     if r is None:
         raise KeyError(f"DiffReport {report_id!r} not found")
@@ -50,7 +48,7 @@ def get_diff_report(session: "Session", report_id: str) -> DiffReport:
 
 
 def create_diff_report(
-    session: "Session",
+    session: Session,
     entity_kind: str,
     entity_a_id: str,
     entity_b_id: str,
@@ -62,13 +60,15 @@ def create_diff_report(
             f"Invalid entity_kind {entity_kind!r}. Valid: {sorted(VALID_ENTITY_KINDS)}"
         )
     if diff_kind not in VALID_DIFF_KINDS:
-        raise ValueError(
-            f"Invalid diff_kind {diff_kind!r}. Valid: {sorted(VALID_DIFF_KINDS)}"
-        )
+        raise ValueError(f"Invalid diff_kind {diff_kind!r}. Valid: {sorted(VALID_DIFF_KINDS)}")
     report = DiffReport(
-        id=_uuid(), entity_kind=entity_kind,
-        entity_a_id=entity_a_id, entity_b_id=entity_b_id,
-        rendered_diff=None, summary_json=None, content_hash=None,
+        id=_uuid(),
+        entity_kind=entity_kind,
+        entity_a_id=entity_a_id,
+        entity_b_id=entity_b_id,
+        rendered_diff=None,
+        summary_json=None,
+        content_hash=None,
         created_at=_now(),
     )
     session.add(report)
@@ -77,7 +77,7 @@ def create_diff_report(
 
 
 def render_diff_report(
-    session: "Session",
+    session: Session,
     report_id: str,
     a_data: dict[str, Any] | None = None,
     b_data: dict[str, Any] | None = None,

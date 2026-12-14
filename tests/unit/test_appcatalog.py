@@ -33,9 +33,7 @@ def db_url(tmp_path):
 
 @pytest.fixture()
 def profile(db_url):
-    return ac.create_catalog_profile(
-        "Desktop Suite", distribution_id=None, db_url=db_url
-    )
+    return ac.create_catalog_profile("Desktop Suite", distribution_id=None, db_url=db_url)
 
 
 # ---------------------------------------------------------------------------
@@ -73,9 +71,7 @@ def test_create_catalog_profile(db_url):
 
 
 def test_create_profile_with_description(db_url):
-    p = ac.create_catalog_profile(
-        "Described", description="A test catalog", db_url=db_url
-    )
+    p = ac.create_catalog_profile("Described", description="A test catalog", db_url=db_url)
     assert p["description"] == "A test catalog"
 
 
@@ -98,24 +94,19 @@ def test_get_catalog_profile_not_found(db_url):
 
 
 def test_update_catalog_profile(db_url, profile):
-    updated = ac.update_catalog_profile(
-        profile["id"], description="Updated desc", db_url=db_url
-    )
+    updated = ac.update_catalog_profile(profile["id"], description="Updated desc", db_url=db_url)
     assert updated["description"] == "Updated desc"
 
 
 def test_update_clears_cache(db_url, profile):
     # Add an app and render first
     ac.add_app(
-        profile["id"], "firefox", "Firefox", "firefox",
-        category_name="internet", db_url=db_url
+        profile["id"], "firefox", "Firefox", "firefox", category_name="internet", db_url=db_url
     )
     rendered = ac.render_app_list(profile["id"], db_url=db_url)
     assert rendered["content_hash"]
     # Update should clear the cache
-    updated = ac.update_catalog_profile(
-        profile["id"], description="Changed", db_url=db_url
-    )
+    updated = ac.update_catalog_profile(profile["id"], description="Changed", db_url=db_url)
     assert updated["content_hash"] is None
     assert updated["rendered_app_list"] is None
 
@@ -127,8 +118,12 @@ def test_update_clears_cache(db_url, profile):
 
 def test_add_app_basic(db_url, profile):
     a = ac.add_app(
-        profile["id"], "firefox", "Firefox Web Browser", "firefox",
-        category_name="internet", db_url=db_url,
+        profile["id"],
+        "firefox",
+        "Firefox Web Browser",
+        "firefox",
+        category_name="internet",
+        db_url=db_url,
     )
     assert a["name"] == "firefox"
     assert a["package_name"] == "firefox"
@@ -139,7 +134,10 @@ def test_add_app_basic(db_url, profile):
 
 def test_add_app_optional(db_url, profile):
     a = ac.add_app(
-        profile["id"], "vlc", "VLC", "vlc",
+        profile["id"],
+        "vlc",
+        "VLC",
+        "vlc",
         category_name="multimedia",
         is_default_install=False,
         is_optional=True,
@@ -151,7 +149,10 @@ def test_add_app_optional(db_url, profile):
 
 def test_add_app_with_tags(db_url, profile):
     a = ac.add_app(
-        profile["id"], "gedit", "Text Editor", "gedit",
+        profile["id"],
+        "gedit",
+        "Text Editor",
+        "gedit",
         category_name="productivity",
         tags=["editor", "text"],
         db_url=db_url,
@@ -160,18 +161,29 @@ def test_add_app_with_tags(db_url, profile):
 
 
 def test_add_duplicate_app_raises(db_url, profile):
-    ac.add_app(profile["id"], "firefox", "Firefox", "firefox",
-               category_name="internet", db_url=db_url)
+    ac.add_app(
+        profile["id"], "firefox", "Firefox", "firefox", category_name="internet", db_url=db_url
+    )
     with pytest.raises(ValueError, match="already exists"):
-        ac.add_app(profile["id"], "firefox", "Firefox2", "firefox2",
-                   category_name="internet", db_url=db_url)
+        ac.add_app(
+            profile["id"],
+            "firefox",
+            "Firefox2",
+            "firefox2",
+            category_name="internet",
+            db_url=db_url,
+        )
 
 
 def test_add_app_invalid_category(db_url, profile):
     with pytest.raises(ValueError, match="unknown category"):
         ac.add_app(
-            profile["id"], "foo", "Foo", "foo",
-            category_name="nonexistent", db_url=db_url,
+            profile["id"],
+            "foo",
+            "Foo",
+            "foo",
+            category_name="nonexistent",
+            db_url=db_url,
         )
 
 
@@ -181,10 +193,12 @@ def test_add_app_to_nonexistent_profile(db_url):
 
 
 def test_get_profile_includes_apps(db_url, profile):
-    ac.add_app(profile["id"], "firefox", "Firefox", "firefox",
-               category_name="internet", db_url=db_url)
-    ac.add_app(profile["id"], "gedit", "Gedit", "gedit",
-               category_name="productivity", db_url=db_url)
+    ac.add_app(
+        profile["id"], "firefox", "Firefox", "firefox", category_name="internet", db_url=db_url
+    )
+    ac.add_app(
+        profile["id"], "gedit", "Gedit", "gedit", category_name="productivity", db_url=db_url
+    )
     detail = ac.get_catalog_profile(profile["id"], db_url=db_url)
     app_names = {a["name"] for a in detail["apps"]}
     assert "firefox" in app_names
@@ -198,7 +212,8 @@ def test_get_profile_includes_apps(db_url, profile):
 
 def test_add_group(db_url, profile):
     g = ac.add_group(
-        profile["id"], "Core Apps",
+        profile["id"],
+        "Core Apps",
         description="Essential applications",
         is_default=True,
         db_url=db_url,
@@ -219,19 +234,19 @@ def test_add_group_to_nonexistent_profile(db_url):
 
 
 def test_add_group_member(db_url, profile):
-    ac.add_app(profile["id"], "firefox", "Firefox", "firefox",
-               category_name="internet", db_url=db_url)
-    ac.add_group(profile["id"], "Internet", db_url=db_url)
-    m = ac.add_group_member(
-        profile["id"], "Internet", "firefox", position=0, db_url=db_url
+    ac.add_app(
+        profile["id"], "firefox", "Firefox", "firefox", category_name="internet", db_url=db_url
     )
+    ac.add_group(profile["id"], "Internet", db_url=db_url)
+    m = ac.add_group_member(profile["id"], "Internet", "firefox", position=0, db_url=db_url)
     assert m["app_name"] == "firefox"
     assert m["group_name"] == "Internet"
 
 
 def test_add_duplicate_member_raises(db_url, profile):
-    ac.add_app(profile["id"], "firefox", "Firefox", "firefox",
-               category_name="internet", db_url=db_url)
+    ac.add_app(
+        profile["id"], "firefox", "Firefox", "firefox", category_name="internet", db_url=db_url
+    )
     ac.add_group(profile["id"], "Internet", db_url=db_url)
     ac.add_group_member(profile["id"], "Internet", "firefox", db_url=db_url)
     with pytest.raises(ValueError, match="already a member"):
@@ -239,8 +254,9 @@ def test_add_duplicate_member_raises(db_url, profile):
 
 
 def test_add_member_nonexistent_group(db_url, profile):
-    ac.add_app(profile["id"], "firefox", "Firefox", "firefox",
-               category_name="internet", db_url=db_url)
+    ac.add_app(
+        profile["id"], "firefox", "Firefox", "firefox", category_name="internet", db_url=db_url
+    )
     with pytest.raises(ValueError, match="not found"):
         ac.add_group_member(profile["id"], "NoGroup", "firefox", db_url=db_url)
 
@@ -252,8 +268,9 @@ def test_add_member_nonexistent_app(db_url, profile):
 
 
 def test_get_profile_includes_groups(db_url, profile):
-    ac.add_app(profile["id"], "firefox", "Firefox", "firefox",
-               category_name="internet", db_url=db_url)
+    ac.add_app(
+        profile["id"], "firefox", "Firefox", "firefox", category_name="internet", db_url=db_url
+    )
     ac.add_group(profile["id"], "Core", is_default=True, db_url=db_url)
     ac.add_group_member(profile["id"], "Core", "firefox", db_url=db_url)
     detail = ac.get_catalog_profile(profile["id"], db_url=db_url)
@@ -269,9 +286,7 @@ def test_get_profile_includes_groups(db_url, profile):
 
 
 def test_set_default_role(db_url, profile):
-    r = ac.set_default_role(
-        profile["id"], "web-browser", "firefox", "firefox", db_url=db_url
-    )
+    r = ac.set_default_role(profile["id"], "web-browser", "firefox", "firefox", db_url=db_url)
     assert r["role"] == "web-browser"
     assert r["app_name"] == "firefox"
     assert r["package_name"] == "firefox"
@@ -279,9 +294,7 @@ def test_set_default_role(db_url, profile):
 
 def test_set_default_role_upsert(db_url, profile):
     ac.set_default_role(profile["id"], "web-browser", "firefox", "firefox", db_url=db_url)
-    r2 = ac.set_default_role(
-        profile["id"], "web-browser", "chromium", "chromium", db_url=db_url
-    )
+    r2 = ac.set_default_role(profile["id"], "web-browser", "chromium", "chromium", db_url=db_url)
     assert r2["app_name"] == "chromium"
     detail = ac.get_catalog_profile(profile["id"], db_url=db_url)
     roles = {r["role"]: r["app_name"] for r in detail["default_roles"]}
@@ -290,9 +303,7 @@ def test_set_default_role_upsert(db_url, profile):
 
 def test_set_invalid_role_raises(db_url, profile):
     with pytest.raises(ValueError, match="unknown role"):
-        ac.set_default_role(
-            profile["id"], "bad-role", "foo", "foo", db_url=db_url
-        )
+        ac.set_default_role(profile["id"], "bad-role", "foo", "foo", db_url=db_url)
 
 
 def test_set_role_nonexistent_profile(db_url):
@@ -315,10 +326,24 @@ def test_get_profile_includes_roles(db_url, profile):
 
 
 def _setup_full_catalog(profile_id: str, db_url: str) -> None:
-    ac.add_app(profile_id, "firefox", "Firefox", "firefox",
-               category_name="internet", tags=["web", "browser"], db_url=db_url)
-    ac.add_app(profile_id, "gedit", "Text Editor", "gedit",
-               category_name="productivity", is_optional=True, db_url=db_url)
+    ac.add_app(
+        profile_id,
+        "firefox",
+        "Firefox",
+        "firefox",
+        category_name="internet",
+        tags=["web", "browser"],
+        db_url=db_url,
+    )
+    ac.add_app(
+        profile_id,
+        "gedit",
+        "Text Editor",
+        "gedit",
+        category_name="productivity",
+        is_optional=True,
+        db_url=db_url,
+    )
     ac.add_group(profile_id, "Core", is_default=True, db_url=db_url)
     ac.add_group_member(profile_id, "Core", "firefox", position=0, db_url=db_url)
     ac.add_group_member(profile_id, "Core", "gedit", position=1, db_url=db_url)
@@ -399,17 +424,36 @@ def test_render_nonexistent_profile(db_url):
 
 def test_valid_roles_complete():
     expected = {
-        "web-browser", "text-editor", "file-manager", "terminal",
-        "email-client", "music-player", "video-player", "image-viewer",
-        "pdf-viewer", "archive-manager", "calculator", "calendar",
-        "contacts", "camera",
+        "web-browser",
+        "text-editor",
+        "file-manager",
+        "terminal",
+        "email-client",
+        "music-player",
+        "video-player",
+        "image-viewer",
+        "pdf-viewer",
+        "archive-manager",
+        "calculator",
+        "calendar",
+        "contacts",
+        "camera",
     }
     assert ac.VALID_ROLES == expected
 
 
 def test_valid_categories_complete():
     expected = {
-        "productivity", "internet", "multimedia", "graphics", "office",
-        "development", "games", "utilities", "system", "education", "accessibility",
+        "productivity",
+        "internet",
+        "multimedia",
+        "graphics",
+        "office",
+        "development",
+        "games",
+        "utilities",
+        "system",
+        "education",
+        "accessibility",
     }
     assert ac.VALID_CATEGORIES == expected

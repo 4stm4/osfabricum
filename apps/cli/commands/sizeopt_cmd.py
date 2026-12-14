@@ -17,18 +17,22 @@ _DB = typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
 @sizeopt_app.command("budget")
 def set_budget(
     profile_id: Annotated[str, typer.Argument(help="Profile ID")],
-    budget_kind: Annotated[str, typer.Option("--kind", help="image|rootfs|package-set|kernel|initramfs|apps")] = "image",
+    budget_kind: Annotated[
+        str, typer.Option("--kind", help="image|rootfs|package-set|kernel|initramfs|apps")
+    ] = "image",
     budget_bytes: Annotated[int, typer.Option("--bytes", help="Budget in bytes")] = 536870912,
     hard_limit: Annotated[bool, typer.Option("--hard/--soft")] = False,
     db_url: Annotated[str | None, _DB] = None,
 ) -> None:
     """Set a size budget for a profile."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         try:
             b = size_svc.set_size_budget(
-                s, profile_id=profile_id,
+                s,
+                profile_id=profile_id,
                 budget_kind=budget_kind,
                 budget_bytes=budget_bytes,
                 is_hard_limit=hard_limit,
@@ -50,6 +54,7 @@ def size_report(
 ) -> None:
     """Analyze size for a build."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         r = size_svc.analyze_size(s, build_id=build_id, profile_id=profile_id)
@@ -67,6 +72,7 @@ def list_budgets(
 ) -> None:
     """List size budgets for a profile."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         budgets = size_svc.list_size_budgets(s, profile_id=profile_id)
@@ -74,4 +80,6 @@ def list_budgets(
         typer.echo("(no budgets set)")
         return
     for b in budgets:
-        typer.echo(f"{b.budget_kind}: {b.budget_bytes} bytes  {'HARD' if b.is_hard_limit else 'soft'}")
+        typer.echo(
+            f"{b.budget_kind}: {b.budget_bytes} bytes  {'HARD' if b.is_hard_limit else 'soft'}"
+        )

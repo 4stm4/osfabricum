@@ -103,9 +103,7 @@ def get_policy(profile_id: str, *, db_url: str | None = None) -> dict[str, Any]:
     """Return the runtime policy for *profile_id*. Raises if none set."""
     with sync_session(db_url) as s:
         p = s.scalars(
-            select(RuntimePackagePolicy).where(
-                RuntimePackagePolicy.profile_id == profile_id
-            )
+            select(RuntimePackagePolicy).where(RuntimePackagePolicy.profile_id == profile_id)
         ).first()
         if p is None:
             raise ValueError(f"no runtime policy set for profile {profile_id!r}")
@@ -131,9 +129,7 @@ def set_policy(
     * *backend_name* must be present in ``runtime_package_backends``.
     """
     if policy not in VALID_POLICIES:
-        raise ValueError(
-            f"unknown policy {policy!r}; valid: {', '.join(VALID_POLICIES)}"
-        )
+        raise ValueError(f"unknown policy {policy!r}; valid: {', '.join(VALID_POLICIES)}")
     with sync_session(db_url) as s:
         backend = s.scalars(
             select(RuntimePackageBackend).where(RuntimePackageBackend.name == backend_name)
@@ -142,18 +138,12 @@ def set_policy(
             raise ValueError(f"unknown backend {backend_name!r}")
 
         if policy in _NO_PM_POLICIES and backend_name != "none":
-            raise ValueError(
-                f"policy {policy!r} requires backend 'none', got {backend_name!r}"
-            )
+            raise ValueError(f"policy {policy!r} requires backend 'none', got {backend_name!r}")
         if policy in _NEEDS_PM_POLICIES and backend_name == "none":
-            raise ValueError(
-                f"policy {policy!r} requires a package-manager backend, not 'none'"
-            )
+            raise ValueError(f"policy {policy!r} requires a package-manager backend, not 'none'")
 
         existing = s.scalars(
-            select(RuntimePackagePolicy).where(
-                RuntimePackagePolicy.profile_id == profile_id
-            )
+            select(RuntimePackagePolicy).where(RuntimePackagePolicy.profile_id == profile_id)
         ).first()
 
         now = _now_utc()
@@ -203,9 +193,7 @@ def render_policy(profile_id: str, *, db_url: str | None = None) -> dict[str, An
     """
     with sync_session(db_url) as s:
         p = s.scalars(
-            select(RuntimePackagePolicy).where(
-                RuntimePackagePolicy.profile_id == profile_id
-            )
+            select(RuntimePackagePolicy).where(RuntimePackagePolicy.profile_id == profile_id)
         ).first()
         if p is None:
             raise ValueError(f"no runtime policy set for profile {profile_id!r}")
@@ -218,9 +206,11 @@ def render_policy(profile_id: str, *, db_url: str | None = None) -> dict[str, An
         if not template or p.policy in ("immutable", "build-time"):
             rendered = ""
         else:
-            feeds = s.scalars(
-                select(PackageFeed).where(PackageFeed.id.in_(p.feed_ids))
-            ).all() if p.feed_ids else []
+            feeds = (
+                s.scalars(select(PackageFeed).where(PackageFeed.id.in_(p.feed_ids))).all()
+                if p.feed_ids
+                else []
+            )
 
             if feeds:
                 lines = []

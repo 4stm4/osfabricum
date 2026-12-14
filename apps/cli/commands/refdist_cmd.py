@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated
 
 import typer
 
@@ -20,6 +20,7 @@ def list_refdists(
 ) -> None:
     """List all seeded reference distributions."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         items = svc.list_reference_distributions(s)
@@ -40,6 +41,7 @@ def show_refdist(
 ) -> None:
     """Show detail for a reference distribution."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         dist = svc.get_reference_distribution(s, name)
@@ -72,6 +74,7 @@ def list_profiles(
 ) -> None:
     """List profiles for a reference distribution."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         profiles = svc.list_reference_profiles(s, name)
@@ -89,6 +92,7 @@ def validate_refdist(
 ) -> None:
     """Validate that a reference distribution is fully seeded."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         result = svc.validate_reference_distribution(s, name)
@@ -99,7 +103,5 @@ def validate_refdist(
             typer.echo(f"  ERROR: {err}", err=True)
         raise typer.Exit(1)
     typer.echo(
-        f"  profiles={result['profiles']}  "
-        f"groups={result['groups']}  "
-        f"packages={result['packages']}"
+        f"  profiles={result['profiles']}  groups={result['groups']}  packages={result['packages']}"
     )

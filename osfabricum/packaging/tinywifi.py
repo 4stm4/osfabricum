@@ -33,8 +33,8 @@ from sqlalchemy import select
 
 from osfabricum.db.models import Artifact
 from osfabricum.db.session import sync_session
-from osfabricum.store.ingest import ingest_blob
 from osfabricum.packaging.registry import register
+from osfabricum.store.ingest import ingest_blob
 
 TINYWIFI_REPO = "https://github.com/4stm4/tinyWiFi"
 TINYWIFI_VERSION = "git-main"
@@ -129,10 +129,14 @@ class TinywifiBuildResult:
 
 
 def _store_key(arch: str) -> str:
-    return f"packages/tinywifi-web/{TINYWIFI_VERSION}-v{_STORE_KEY_VERSION}/{arch}/tinywifi-web.ofpkg"
+    return (
+        f"packages/tinywifi-web/{TINYWIFI_VERSION}-v{_STORE_KEY_VERSION}/{arch}/tinywifi-web.ofpkg"
+    )
 
 
-def _run(cmd: list[str], *, cwd: Path, logs: list[str], extra_env: dict[str, str] | None = None) -> None:
+def _run(
+    cmd: list[str], *, cwd: Path, logs: list[str], extra_env: dict[str, str] | None = None
+) -> None:
     env = os.environ.copy()
     if extra_env:
         env.update(extra_env)
@@ -153,26 +157,36 @@ def _ensure_rust(logs: list[str]) -> dict[str, str]:
     if not cargo_exe.exists():
         logs.append("[tinywifi] installing rustup…")
         subprocess.run(
-            ["apt-get", "install", "-y", "--no-install-recommends",
-             "curl", "git", "musl-tools"],
-            capture_output=True, text=True,
+            ["apt-get", "install", "-y", "--no-install-recommends", "curl", "git", "musl-tools"],
+            capture_output=True,
+            text=True,
             env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"},
         )
         rustup_sh = Path("/tmp/rustup-init.sh")
         with urllib.request.urlopen("https://sh.rustup.rs", timeout=120) as r:
             rustup_sh.write_bytes(r.read())
         subprocess.run(
-            ["sh", str(rustup_sh), "-y", "--no-modify-path",
-             "--default-toolchain", "stable", "--profile", "minimal"],
+            [
+                "sh",
+                str(rustup_sh),
+                "-y",
+                "--no-modify-path",
+                "--default-toolchain",
+                "stable",
+                "--profile",
+                "minimal",
+            ],
             env={**os.environ, "HOME": "/root"},
-            check=True, capture_output=True,
+            check=True,
+            capture_output=True,
         )
         logs.append("[tinywifi] rustup installed")
     else:
         logs.append("[tinywifi] cargo already present")
         subprocess.run(
             ["apt-get", "install", "-y", "--no-install-recommends", "git", "musl-tools"],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
             env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"},
         )
 
@@ -229,10 +243,14 @@ def _pack_ofpkg(destdir: Path, arch: str) -> bytes:
         "build_system": "cargo",
     }
     manifest_bytes = json.dumps(manifest, indent=2, sort_keys=True).encode()
-    sbom = json.dumps({
-        "bomFormat": "CycloneDX", "specVersion": "1.4",
-        "components": [{"name": "tinywifi-web", "version": TINYWIFI_VERSION}],
-    }, indent=2).encode()
+    sbom = json.dumps(
+        {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.4",
+            "components": [{"name": "tinywifi-web", "version": TINYWIFI_VERSION}],
+        },
+        indent=2,
+    ).encode()
     checksums = (
         f"{_sha256(manifest_bytes)}  manifest.json\n"
         f"{_sha256(files_tar)}  files.tar.gz\n"
@@ -278,15 +296,26 @@ def build_tinywifi(
     try:
         src = Path(tmp) / "tinyWiFi"
         logs.append(f"[tinywifi] cloning {TINYWIFI_REPO}…")
-        _run(["git", "clone", "--depth=1", TINYWIFI_REPO, str(src)],
-             cwd=Path(tmp), logs=logs, extra_env=rust_env)
+        _run(
+            ["git", "clone", "--depth=1", TINYWIFI_REPO, str(src)],
+            cwd=Path(tmp),
+            logs=logs,
+            extra_env=rust_env,
+        )
 
         logs.append("[tinywifi] building tinywifi-web (static aarch64-musl)…")
         _run(
-            ["cargo", "build", "--release",
-             "--target", "aarch64-unknown-linux-musl",
-             "--bin", "tinywifi-web"],
-            cwd=src, logs=logs,
+            [
+                "cargo",
+                "build",
+                "--release",
+                "--target",
+                "aarch64-unknown-linux-musl",
+                "--bin",
+                "tinywifi-web",
+            ],
+            cwd=src,
+            logs=logs,
             extra_env={
                 **rust_env,
                 "RUSTFLAGS": "-C target-feature=+crt-static",

@@ -15,10 +15,12 @@ BUILD_ID = "build-uuid-0065"
 @pytest.fixture()
 def db_engine(tmp_path):
     from sqlalchemy import create_engine
+
     url = f"sqlite:///{tmp_path}/test_sizeopt.db"
     engine = create_engine(url)
     Base.metadata.create_all(engine)
     from sqlalchemy.orm import Session
+
     with Session(engine) as s:
         seed_size_budget_kinds(s)
         s.commit()
@@ -28,6 +30,7 @@ def db_engine(tmp_path):
 @pytest.fixture()
 def session(db_engine):
     from sqlalchemy.orm import Session
+
     with Session(db_engine) as s:
         yield s
 
@@ -35,6 +38,7 @@ def session(db_engine):
 # ---------------------------------------------------------------------------
 # list_size_budget_kinds
 # ---------------------------------------------------------------------------
+
 
 def test_list_budget_kinds(session):
     kinds = size_svc.list_size_budget_kinds(session)
@@ -49,8 +53,11 @@ def test_list_budget_kinds(session):
 # set_size_budget / list_size_budgets
 # ---------------------------------------------------------------------------
 
+
 def test_set_budget(session):
-    b = size_svc.set_size_budget(session, profile_id=PROFILE_ID, budget_kind="image", budget_bytes=512 * 1024 * 1024)
+    b = size_svc.set_size_budget(
+        session, profile_id=PROFILE_ID, budget_kind="image", budget_bytes=512 * 1024 * 1024
+    )
     session.commit()
     assert b.id
     assert b.profile_id == PROFILE_ID
@@ -60,15 +67,25 @@ def test_set_budget(session):
 
 
 def test_set_budget_hard_limit(session):
-    b = size_svc.set_size_budget(session, profile_id=PROFILE_ID, budget_kind="rootfs", budget_bytes=256 * 1024 * 1024, is_hard_limit=True)
+    b = size_svc.set_size_budget(
+        session,
+        profile_id=PROFILE_ID,
+        budget_kind="rootfs",
+        budget_bytes=256 * 1024 * 1024,
+        is_hard_limit=True,
+    )
     session.commit()
     assert b.is_hard_limit is True
 
 
 def test_set_budget_upsert(session):
-    b1 = size_svc.set_size_budget(session, profile_id=PROFILE_ID, budget_kind="kernel", budget_bytes=10_000_000)
+    b1 = size_svc.set_size_budget(
+        session, profile_id=PROFILE_ID, budget_kind="kernel", budget_bytes=10_000_000
+    )
     session.commit()
-    b2 = size_svc.set_size_budget(session, profile_id=PROFILE_ID, budget_kind="kernel", budget_bytes=20_000_000)
+    b2 = size_svc.set_size_budget(
+        session, profile_id=PROFILE_ID, budget_kind="kernel", budget_bytes=20_000_000
+    )
     session.commit()
     assert b1.id == b2.id
     assert b2.budget_bytes == 20_000_000
@@ -76,12 +93,18 @@ def test_set_budget_upsert(session):
 
 def test_set_budget_invalid_kind(session):
     with pytest.raises(ValueError, match="Invalid budget_kind"):
-        size_svc.set_size_budget(session, profile_id=PROFILE_ID, budget_kind="enormous", budget_bytes=1)
+        size_svc.set_size_budget(
+            session, profile_id=PROFILE_ID, budget_kind="enormous", budget_bytes=1
+        )
 
 
 def test_list_budgets(session):
-    size_svc.set_size_budget(session, profile_id=PROFILE_ID, budget_kind="image", budget_bytes=512_000_000)
-    size_svc.set_size_budget(session, profile_id=PROFILE_ID, budget_kind="rootfs", budget_bytes=256_000_000)
+    size_svc.set_size_budget(
+        session, profile_id=PROFILE_ID, budget_kind="image", budget_bytes=512_000_000
+    )
+    size_svc.set_size_budget(
+        session, profile_id=PROFILE_ID, budget_kind="rootfs", budget_bytes=256_000_000
+    )
     session.commit()
     budgets = size_svc.list_size_budgets(session, profile_id=PROFILE_ID)
     assert len(budgets) == 2
@@ -95,6 +118,7 @@ def test_list_budgets_empty(session):
 # analyze_size
 # ---------------------------------------------------------------------------
 
+
 def test_analyze_size_basic(session):
     r = size_svc.analyze_size(session, build_id=BUILD_ID)
     session.commit()
@@ -106,10 +130,14 @@ def test_analyze_size_basic(session):
 
 
 def test_analyze_size_with_profile_and_budget(session):
-    size_svc.set_size_budget(session, profile_id=PROFILE_ID, budget_kind="image", budget_bytes=10_000_000)
+    size_svc.set_size_budget(
+        session, profile_id=PROFILE_ID, budget_kind="image", budget_bytes=10_000_000
+    )
     session.commit()
     r = size_svc.analyze_size(
-        session, build_id=BUILD_ID, profile_id=PROFILE_ID,
+        session,
+        build_id=BUILD_ID,
+        profile_id=PROFILE_ID,
         size_data={"image": 50_000_000},
     )
     session.commit()
@@ -117,10 +145,18 @@ def test_analyze_size_with_profile_and_budget(session):
 
 
 def test_analyze_size_within_budget(session):
-    size_svc.set_size_budget(session, profile_id=PROFILE_ID, budget_kind="image", budget_bytes=500_000_000, is_hard_limit=True)
+    size_svc.set_size_budget(
+        session,
+        profile_id=PROFILE_ID,
+        budget_kind="image",
+        budget_bytes=500_000_000,
+        is_hard_limit=True,
+    )
     session.commit()
     r = size_svc.analyze_size(
-        session, build_id=BUILD_ID, profile_id=PROFILE_ID,
+        session,
+        build_id=BUILD_ID,
+        profile_id=PROFILE_ID,
         size_data={"image": 10_000_000},
     )
     session.commit()
@@ -140,6 +176,7 @@ def test_analyze_size_deterministic(session):
 # ---------------------------------------------------------------------------
 # list_size_reports
 # ---------------------------------------------------------------------------
+
 
 def test_list_size_reports(session):
     size_svc.analyze_size(session, build_id=BUILD_ID)

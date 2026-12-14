@@ -29,9 +29,7 @@ def _db(db_url: str | None) -> str | None:
 
 @hardening_app.command("mac-list")
 def mac_list(
-    db_url: Annotated[
-        str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
-    ] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")] = None,
 ) -> None:
     """List seeded MAC framework kinds."""
     kinds = hd.list_mac_kinds(db_url=_db(db_url))
@@ -49,14 +47,10 @@ def mac_list(
 @hardening_app.command("list")
 def list_profiles(
     distribution_id: Annotated[str | None, typer.Option("--dist")] = None,
-    db_url: Annotated[
-        str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
-    ] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")] = None,
 ) -> None:
     """List security profiles."""
-    profiles = hd.list_security_profiles(
-        distribution_id=distribution_id, db_url=_db(db_url)
-    )
+    profiles = hd.list_security_profiles(distribution_id=distribution_id, db_url=_db(db_url))
     tbl = Table("ID", "Name", "MAC Policy", "Hash")
     for p in profiles:
         tbl.add_row(
@@ -74,9 +68,7 @@ def create_profile(
     distribution_id: Annotated[str | None, typer.Option("--dist")] = None,
     mac_policy: Annotated[str, typer.Option("--mac-policy")] = "none",
     description: Annotated[str, typer.Option("--description")] = "",
-    db_url: Annotated[
-        str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
-    ] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")] = None,
 ) -> None:
     """Create a new security profile."""
     try:
@@ -96,9 +88,7 @@ def create_profile(
 @hardening_app.command("show")
 def show_profile(
     profile_id: Annotated[str, typer.Argument(help="Profile ID")],
-    db_url: Annotated[
-        str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
-    ] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")] = None,
 ) -> None:
     """Show full security profile details."""
     try:
@@ -132,9 +122,7 @@ def show_profile(
     if p["pam_rules"]:
         tbl = Table("Service", "Type", "Flag", "Module")
         for pr in p["pam_rules"]:
-            tbl.add_row(
-                pr["service"], pr["module_type"], pr["control_flag"], pr["module_path"]
-            )
+            tbl.add_row(pr["service"], pr["module_type"], pr["control_flag"], pr["module_path"])
         console.print(tbl)
 
     if p["capabilities"]:
@@ -155,9 +143,7 @@ def update_profile(
     name: Annotated[str | None, typer.Option("--name")] = None,
     mac_policy: Annotated[str | None, typer.Option("--mac-policy")] = None,
     description: Annotated[str | None, typer.Option("--description")] = None,
-    db_url: Annotated[
-        str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
-    ] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")] = None,
 ) -> None:
     """Update security profile fields."""
     try:
@@ -185,15 +171,11 @@ def sysctl_set(
     key: Annotated[str, typer.Option("--key", help="e.g. net.ipv4.ip_forward")],
     value: Annotated[str, typer.Option("--value")],
     description: Annotated[str, typer.Option("--description")] = "",
-    db_url: Annotated[
-        str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
-    ] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")] = None,
 ) -> None:
     """Set (upsert) a kernel sysctl parameter."""
     try:
-        sc = hd.set_sysctl(
-            profile_id, key, value, description=description, db_url=_db(db_url)
-        )
+        sc = hd.set_sysctl(profile_id, key, value, description=description, db_url=_db(db_url))
         console.print(f"[green]set[/green] {sc['key']} = {sc['value']}")
     except ValueError as exc:
         typer.echo(f"ERROR: {exc}", err=True)
@@ -213,9 +195,7 @@ def mac_add(
     enforcing: Annotated[bool, typer.Option("--enforce/--permissive")] = True,
     priority: Annotated[int, typer.Option("--priority")] = 100,
     comment: Annotated[str | None, typer.Option("--comment")] = None,
-    db_url: Annotated[
-        str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
-    ] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")] = None,
 ) -> None:
     """Add a MAC policy rule to a profile."""
     try:
@@ -245,13 +225,13 @@ def pam_add(
     profile_id: Annotated[str, typer.Argument(help="Profile ID")],
     service: Annotated[str, typer.Option("--service", help="e.g. sshd, login")],
     module_type: Annotated[str, typer.Option("--type", help="auth|account|session|password")],
-    control_flag: Annotated[str, typer.Option("--flag", help="required|requisite|sufficient|optional|include|substack")],
+    control_flag: Annotated[
+        str, typer.Option("--flag", help="required|requisite|sufficient|optional|include|substack")
+    ],
     module_path: Annotated[str, typer.Option("--module", help="e.g. pam_unix.so")],
     module_args: Annotated[str | None, typer.Option("--args")] = None,
     priority: Annotated[int, typer.Option("--priority")] = 100,
-    db_url: Annotated[
-        str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
-    ] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")] = None,
 ) -> None:
     """Add a PAM service configuration entry."""
     try:
@@ -287,9 +267,7 @@ def cap_set(
     drop_caps: Annotated[str | None, typer.Option("--drop")] = None,
     no_new_privs: Annotated[bool, typer.Option("--no-new-privs/--allow-new-privs")] = False,
     description: Annotated[str, typer.Option("--description")] = "",
-    db_url: Annotated[
-        str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
-    ] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")] = None,
 ) -> None:
     """Set (upsert) capability grants/drops for an executable."""
     try:
@@ -316,9 +294,7 @@ def cap_set(
 @hardening_app.command("render")
 def render(
     profile_id: Annotated[str, typer.Argument(help="Profile ID")],
-    db_url: Annotated[
-        str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
-    ] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")] = None,
 ) -> None:
     """Render security config (sysctl, MAC rules, PAM, capabilities) and store hash."""
     try:

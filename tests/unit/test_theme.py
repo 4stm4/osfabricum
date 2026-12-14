@@ -122,17 +122,13 @@ def test_get_profile_not_found(db_url):
 
 
 def test_update_gtk_theme(db_url, profile):
-    updated = th.update_theme_profile(
-        profile["id"], gtk_theme="Breeze", db_url=db_url
-    )
+    updated = th.update_theme_profile(profile["id"], gtk_theme="Breeze", db_url=db_url)
     assert updated["gtk_theme"] == "Breeze"
     assert updated["icon_theme"] == "Adwaita"  # unchanged
 
 
 def test_update_dark_mode(db_url, profile):
-    updated = th.update_theme_profile(
-        profile["id"], dark_mode=True, db_url=db_url
-    )
+    updated = th.update_theme_profile(profile["id"], dark_mode=True, db_url=db_url)
     assert updated["dark_mode"] is True
 
 
@@ -150,17 +146,13 @@ def test_update_font_fields(db_url, profile):
 
 
 def test_update_scaling(db_url, profile):
-    updated = th.update_theme_profile(
-        profile["id"], scaling_factor=2.0, db_url=db_url
-    )
+    updated = th.update_theme_profile(profile["id"], scaling_factor=2.0, db_url=db_url)
     assert updated["scaling_factor"] == 2.0
 
 
 def test_update_clears_cache(db_url, profile):
     th.render_theme_config(profile["id"], db_url=db_url)
-    updated = th.update_theme_profile(
-        profile["id"], gtk_theme="Breeze", db_url=db_url
-    )
+    updated = th.update_theme_profile(profile["id"], gtk_theme="Breeze", db_url=db_url)
     assert updated["content_hash"] is None
     assert updated["rendered_gsettings"] is None
     assert updated["rendered_gtk_ini"] is None
@@ -177,9 +169,7 @@ def test_update_nonexistent_raises(db_url):
 
 
 def test_add_gtk_theme_package(db_url, profile):
-    pkg = th.add_theme_package(
-        profile["id"], "gtk-theme", "arc-theme", db_url=db_url
-    )
+    pkg = th.add_theme_package(profile["id"], "gtk-theme", "arc-theme", db_url=db_url)
     assert pkg["asset_kind"] == "gtk-theme"
     assert pkg["package_name"] == "arc-theme"
     assert pkg["is_default"] is False
@@ -187,25 +177,21 @@ def test_add_gtk_theme_package(db_url, profile):
 
 def test_add_default_package(db_url, profile):
     pkg = th.add_theme_package(
-        profile["id"], "icon-theme", "papirus-icon-theme",
-        is_default=True, db_url=db_url
+        profile["id"], "icon-theme", "papirus-icon-theme", is_default=True, db_url=db_url
     )
     assert pkg["is_default"] is True
 
 
 def test_add_package_with_version(db_url, profile):
     pkg = th.add_theme_package(
-        profile["id"], "font-face", "fonts-cantarell",
-        version_constraint=">=0.301", db_url=db_url
+        profile["id"], "font-face", "fonts-cantarell", version_constraint=">=0.301", db_url=db_url
     )
     assert pkg["version_constraint"] == ">=0.301"
 
 
 def test_add_package_all_kinds(db_url, profile):
     for kind in th.VALID_ASSET_KINDS:
-        th.add_theme_package(
-            profile["id"], kind, f"pkg-{kind}", db_url=db_url
-        )
+        th.add_theme_package(profile["id"], kind, f"pkg-{kind}", db_url=db_url)
     detail = th.get_theme_profile(profile["id"], db_url=db_url)
     kinds_added = {p["asset_kind"] for p in detail["packages"]}
     assert kinds_added == th.VALID_ASSET_KINDS
@@ -258,12 +244,10 @@ def test_set_gsettings_override(db_url, profile):
 
 def test_gsettings_upsert(db_url, profile):
     th.set_gsettings_override(
-        profile["id"], "org/gnome/desktop/interface", "enable-animations", "true",
-        db_url=db_url
+        profile["id"], "org/gnome/desktop/interface", "enable-animations", "true", db_url=db_url
     )
     o2 = th.set_gsettings_override(
-        profile["id"], "org/gnome/desktop/interface", "enable-animations", "false",
-        db_url=db_url
+        profile["id"], "org/gnome/desktop/interface", "enable-animations", "false", db_url=db_url
     )
     assert o2["value"] == "false"
     detail = th.get_theme_profile(profile["id"], db_url=db_url)
@@ -278,12 +262,10 @@ def test_gsettings_nonexistent_profile(db_url):
 
 def test_get_profile_includes_gsettings(db_url, profile):
     th.set_gsettings_override(
-        profile["id"], "org/gnome/desktop/wm/preferences", "num-workspaces", "4",
-        db_url=db_url
+        profile["id"], "org/gnome/desktop/wm/preferences", "num-workspaces", "4", db_url=db_url
     )
     th.set_gsettings_override(
-        profile["id"], "org/gnome/mutter", "dynamic-workspaces", "false",
-        db_url=db_url
+        profile["id"], "org/gnome/mutter", "dynamic-workspaces", "false", db_url=db_url
     )
     detail = th.get_theme_profile(profile["id"], db_url=db_url)
     assert len(detail["gsettings"]) == 2
@@ -301,12 +283,10 @@ def _setup_full_profile(profile_id: str, db_url: str) -> None:
     th.add_theme_package(profile_id, "icon-theme", "papirus-icon-theme", db_url=db_url)
     th.add_theme_package(profile_id, "font-face", "fonts-cantarell", db_url=db_url)
     th.set_gsettings_override(
-        profile_id, "org/gnome/desktop/wm/preferences", "num-workspaces", "4",
-        db_url=db_url
+        profile_id, "org/gnome/desktop/wm/preferences", "num-workspaces", "4", db_url=db_url
     )
     th.set_gsettings_override(
-        profile_id, "org/gnome/mutter", "dynamic-workspaces", "false",
-        db_url=db_url
+        profile_id, "org/gnome/mutter", "dynamic-workspaces", "false", db_url=db_url
     )
 
 
@@ -369,8 +349,7 @@ def test_render_gtk_ini_dark(db_url, dark_profile):
 
 def test_render_non_default_sound_theme(db_url):
     p = th.create_theme_profile(
-        "Yaru", gtk_theme="Yaru", icon_theme="Yaru",
-        sound_theme="Yaru", db_url=db_url
+        "Yaru", gtk_theme="Yaru", icon_theme="Yaru", sound_theme="Yaru", db_url=db_url
     )
     result = th.render_theme_config(p["id"], db_url=db_url)
     gs = result["rendered_gsettings"]

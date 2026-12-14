@@ -614,9 +614,7 @@ def get_feed(feed_id: str, *, db_url: str | None = None) -> dict[str, Any]:
                 "libc": c.libc,
                 "kernel_release": c.kernel_release,
             }
-            for c in s.scalars(
-                select(FeedChannel).where(FeedChannel.feed_id == feed_id)
-            ).all()
+            for c in s.scalars(select(FeedChannel).where(FeedChannel.feed_id == feed_id)).all()
         ]
         last_sig = s.scalars(
             select(FeedSignature)
@@ -718,7 +716,8 @@ def publish_feed(feed_id: str, *, db_url: str | None = None) -> dict[str, Any]:
             )
             s.add(sig)
 
-            from datetime import UTC, datetime as _dt
+            from datetime import UTC
+            from datetime import datetime as _dt
 
             job.status = "done"
             job.index_hash = index_hash

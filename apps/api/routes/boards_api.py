@@ -13,6 +13,7 @@ POST   /v1/boards/{id}/probe-profiles — add probe profile
 """
 
 from __future__ import annotations
+
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request

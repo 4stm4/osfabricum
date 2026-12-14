@@ -80,9 +80,7 @@ def get_profile(profile_id: str, req: Request) -> dict:
 
 
 @router.patch("/v1/user-profiles/{profile_id}")
-def update_profile(
-    profile_id: str, body: UpdateProfileBody, req: Request, _: WriteAuthDep
-) -> dict:
+def update_profile(profile_id: str, body: UpdateProfileBody, req: Request, _: WriteAuthDep) -> dict:
     try:
         return us.update_user_profile(profile_id, name=body.name, db_url=_db(req))
     except ValueError as exc:
@@ -102,9 +100,7 @@ class AddGroupBody(BaseModel):
 
 
 @router.post("/v1/user-profiles/{profile_id}/groups")
-def add_group(
-    profile_id: str, body: AddGroupBody, req: Request, _: WriteAuthDep
-) -> dict:
+def add_group(profile_id: str, body: AddGroupBody, req: Request, _: WriteAuthDep) -> dict:
     try:
         return us.add_os_group(
             profile_id,
@@ -137,9 +133,7 @@ class AddUserBody(BaseModel):
 
 
 @router.post("/v1/user-profiles/{profile_id}/users")
-def add_user(
-    profile_id: str, body: AddUserBody, req: Request, _: WriteAuthDep
-) -> dict:
+def add_user(profile_id: str, body: AddUserBody, req: Request, _: WriteAuthDep) -> dict:
     try:
         return us.add_os_user(
             profile_id,
@@ -177,9 +171,7 @@ def add_supplementary_group(
     _: WriteAuthDep,
 ) -> dict:
     try:
-        return us.add_supplementary_group(
-            user_id, body.group_name, db_url=_db(req)
-        )
+        return us.add_supplementary_group(user_id, body.group_name, db_url=_db(req))
     except ValueError as exc:
         status = 409 if "already" in str(exc) else 404
         raise HTTPException(status_code=status, detail=str(exc)) from exc
@@ -199,9 +191,7 @@ class AddSecretBody(BaseModel):
 
 
 @router.post("/v1/user-profiles/{profile_id}/secrets")
-def add_secret(
-    profile_id: str, body: AddSecretBody, req: Request, _: WriteAuthDep
-) -> dict:
+def add_secret(profile_id: str, body: AddSecretBody, req: Request, _: WriteAuthDep) -> dict:
     try:
         return us.add_secret_variable(
             profile_id,

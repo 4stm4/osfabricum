@@ -35,7 +35,8 @@ _APPLICATIONS = (
 def configure_application_menu(stage_dir: Path) -> None:
     """Customize both stock menus before applying any user overlays."""
     installed = [
-        (label, command) for binary, label, command in _APPLICATIONS
+        (label, command)
+        for binary, label, command in _APPLICATIONS
         if (stage_dir / "usr/bin" / binary).is_file()
     ]
     for relative in _MENU_FILES:
@@ -49,8 +50,10 @@ def configure_application_menu(stage_dir: Path) -> None:
         if menu.get("label") == "Openbox":
             menu.set("label", "Applications")
         for item in menu.findall(f"{_NAMESPACE}item"):
-            if any(action.get("name") in {"Reconfigure", "Exit"}
-                   for action in item.findall(f"{_NAMESPACE}action")):
+            if any(
+                action.get("name") in {"Reconfigure", "Exit"}
+                for action in item.findall(f"{_NAMESPACE}action")
+            ):
                 menu.remove(item)
         existing = {item.get("label") for item in menu.findall(f"{_NAMESPACE}item")}
         index = next(
@@ -91,9 +94,12 @@ def configure_desktop_background(stage_dir: Path) -> None:
 
     for script, background in ((session, solid_background), (autostart, logo_background)):
         if script.is_file():
-            script.write_text(script.read_text().replace(
-                "xsetroot -solid '#1a1a2e' &", background,
-            ))
+            script.write_text(
+                script.read_text().replace(
+                    "xsetroot -solid '#1a1a2e' &",
+                    background,
+                )
+            )
 
 
 def configure_openbox(stage_dir: Path) -> None:
@@ -107,7 +113,9 @@ def configure_openbox(stage_dir: Path) -> None:
             line.partition(":")[0].strip() == "window.button.width" for line in theme.splitlines()
         )
         if not has_width:
-            theme_file.write_text(f"{theme.rstrip()}\n\nwindow.button.width: {_WINDOW_BUTTON_WIDTH}\n")
+            theme_file.write_text(
+                f"{theme.rstrip()}\n\nwindow.button.width: {_WINDOW_BUTTON_WIDTH}\n"
+            )
 
     for relative in _RC_FILES:
         config = stage_dir / relative
@@ -118,23 +126,30 @@ def configure_openbox(stage_dir: Path) -> None:
         if mouse is None:
             mouse = ET.SubElement(tree.getroot(), f"{_RC_NAMESPACE}mouse")
         changed = False
-        for name, action in _WINDOW_BUTTONS:
+        for name, action_name in _WINDOW_BUTTONS:
             context = mouse.find(f"{_RC_NAMESPACE}context[@name='{name}']")
             if context is None:
                 context = ET.SubElement(mouse, f"{_RC_NAMESPACE}context", {"name": name})
-            if context.find(f"{_RC_NAMESPACE}mousebind[@button='Left'][@action='Click']") is not None:
+            if (
+                context.find(f"{_RC_NAMESPACE}mousebind[@button='Left'][@action='Click']")
+                is not None
+            ):
                 continue
             binding = ET.SubElement(
-                context, f"{_RC_NAMESPACE}mousebind", {"button": "Left", "action": "Click"},
+                context,
+                f"{_RC_NAMESPACE}mousebind",
+                {"button": "Left", "action": "Click"},
             )
-            ET.SubElement(binding, f"{_RC_NAMESPACE}action", {"name": action})
+            ET.SubElement(binding, f"{_RC_NAMESPACE}action", {"name": action_name})
             changed = True
         root = mouse.find(f"{_RC_NAMESPACE}context[@name='Root']")
         if root is None:
             root = ET.SubElement(mouse, f"{_RC_NAMESPACE}context", {"name": "Root"})
         if root.find(f"{_RC_NAMESPACE}mousebind[@button='Right'][@action='Press']") is None:
             binding = ET.SubElement(
-                root, f"{_RC_NAMESPACE}mousebind", {"button": "Right", "action": "Press"},
+                root,
+                f"{_RC_NAMESPACE}mousebind",
+                {"button": "Right", "action": "Press"},
             )
             action = ET.SubElement(binding, f"{_RC_NAMESPACE}action", {"name": "ShowMenu"})
             ET.SubElement(action, f"{_RC_NAMESPACE}menu").text = "root-menu"
@@ -159,7 +174,11 @@ def configure_panel(stage_dir: Path) -> None:
     session = stage_dir / "root/.xinitrc"
     if session.is_file():
         start = "exec openbox-session"
-        session.write_text(session.read_text().replace(
-            start, "(sleep 1; exec /usr/bin/tint2 -c /etc/tint2/tint2rc) "
-            "> /tmp/tint2.log 2>&1 &\n" + start, 1,
-        ))
+        session.write_text(
+            session.read_text().replace(
+                start,
+                "(sleep 1; exec /usr/bin/tint2 -c /etc/tint2/tint2rc) "
+                "> /tmp/tint2.log 2>&1 &\n" + start,
+                1,
+            )
+        )

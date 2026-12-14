@@ -11,13 +11,11 @@ from osfabricum.db.models import UpgradeRequest, UpgradeResult, _now, _uuid
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-VALID_STATUSES: frozenset[str] = frozenset(
-    {"pending", "running", "success", "failed", "cancelled"}
-)
+VALID_STATUSES: frozenset[str] = frozenset({"pending", "running", "success", "failed", "cancelled"})
 
 
 def create_upgrade_request(
-    session: "Session",
+    session: Session,
     distribution_id: str | None = None,
     profile_id: str | None = None,
     current_generation_id: str | None = None,
@@ -42,7 +40,7 @@ def create_upgrade_request(
 
 
 def list_upgrade_requests(
-    session: "Session",
+    session: Session,
     distribution_id: str | None = None,
     status: str | None = None,
 ) -> list[UpgradeRequest]:
@@ -54,7 +52,7 @@ def list_upgrade_requests(
     return list(session.scalars(q).all())
 
 
-def get_upgrade_request(session: "Session", upgrade_id: str) -> UpgradeRequest:
+def get_upgrade_request(session: Session, upgrade_id: str) -> UpgradeRequest:
     req = session.get(UpgradeRequest, upgrade_id)
     if req is None:
         raise KeyError(f"UpgradeRequest {upgrade_id!r} not found")
@@ -62,7 +60,7 @@ def get_upgrade_request(session: "Session", upgrade_id: str) -> UpgradeRequest:
 
 
 def update_upgrade_status(
-    session: "Session",
+    session: Session,
     upgrade_id: str,
     status: str,
 ) -> UpgradeRequest:
@@ -77,7 +75,7 @@ def update_upgrade_status(
 
 
 def record_upgrade_result(
-    session: "Session",
+    session: Session,
     upgrade_id: str,
     status: str,
     new_generation_id: str | None = None,
@@ -107,9 +105,7 @@ def record_upgrade_result(
     return result
 
 
-def list_upgrade_results(
-    session: "Session", upgrade_id: str
-) -> list[UpgradeResult]:
+def list_upgrade_results(session: Session, upgrade_id: str) -> list[UpgradeResult]:
     return list(
         session.scalars(
             select(UpgradeResult)

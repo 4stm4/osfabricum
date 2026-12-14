@@ -4,7 +4,14 @@ from alembic import op
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from osfabricum.db.models import Distribution, Kernel, KernelConfig, Package, PackageGroup, PackageGroupMember
+from osfabricum.db.models import (
+    Distribution,
+    Kernel,
+    KernelConfig,
+    Package,
+    PackageGroup,
+    PackageGroupMember,
+)
 from osfabricum.db.seed_data import seed_distribution_catalog
 
 revision = "0064"
@@ -22,9 +29,9 @@ _OPTIONS = (
 
 
 def _update_kernel(session: Session, *, enable: bool) -> None:
-    kernel = session.scalar(select(Kernel).where(
-        Kernel.name == "linux-ocultum-zero2w", Kernel.version == "6.18.67"
-    ))
+    kernel = session.scalar(
+        select(Kernel).where(Kernel.name == "linux-ocultum-zero2w", Kernel.version == "6.18.67")
+    )
     if kernel is None:
         return
     metadata = dict(kernel.metadata_json or {})
@@ -39,9 +46,11 @@ def _update_kernel(session: Session, *, enable: bool) -> None:
         return
     metadata["config"] = config
     kernel.metadata_json = metadata
-    session.execute(update(KernelConfig).where(KernelConfig.kernel_id == kernel.id).values(
-        config_artifact_id=None
-    ))
+    session.execute(
+        update(KernelConfig)
+        .where(KernelConfig.kernel_id == kernel.id)
+        .values(config_artifact_id=None)
+    )
 
 
 def upgrade() -> None:
@@ -53,12 +62,17 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     with Session(bind=op.get_bind()) as session:
-        group_id = select(PackageGroup.id).join(
-            Distribution, Distribution.id == PackageGroup.distribution_id
-        ).where(Distribution.name == "ocultum", PackageGroup.name == "ocultum-core").scalar_subquery()
+        group_id = (
+            select(PackageGroup.id)
+            .join(Distribution, Distribution.id == PackageGroup.distribution_id)
+            .where(Distribution.name == "ocultum", PackageGroup.name == "ocultum-core")
+            .scalar_subquery()
+        )
         package_id = select(Package.id).where(Package.name == "ocultum-shell").scalar_subquery()
-        session.execute(delete(PackageGroupMember).where(
-            PackageGroupMember.group_id == group_id, PackageGroupMember.package_id == package_id
-        ))
+        session.execute(
+            delete(PackageGroupMember).where(
+                PackageGroupMember.group_id == group_id, PackageGroupMember.package_id == package_id
+            )
+        )
         _update_kernel(session, enable=False)
         session.commit()

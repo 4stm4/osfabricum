@@ -52,6 +52,9 @@ def create_build(
         overrides=overrides,
         db_url=db_url,
     )
+    if plan["build_errors"]:
+        raise ValueError(". ".join(plan["build_errors"]))
+
     request = {
         "distribution": distribution,
         "profile": profile,
@@ -273,7 +276,7 @@ def prefetch_report(
     return {
         "resolution_hash": plan["resolution_hash"],
         "missing_artifacts": plan["missing_artifacts"],
-        "toolchain": (plan["toolchain"] or {}).get("name") if plan["toolchain"] else None,
-        "kernel": (plan["kernel"] or {}).get("name") if plan["kernel"] else None,
+        "toolchain": (plan["toolchain"] or {}).get("name"),
+        "kernel": (plan["kernel"] or {}).get("name"),
         "fetch_jobs": [j for j in plan["required_jobs"] if j.startswith(prefetch_kinds)],
     }

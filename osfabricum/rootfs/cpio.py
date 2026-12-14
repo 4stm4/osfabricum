@@ -17,7 +17,6 @@ import io
 import os
 from pathlib import Path
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -138,20 +137,41 @@ def pack_initramfs(src_dir: Path) -> bytes:
         ino += 1
     if "dev/console" not in seen:
         _add_entry(
-            buf, "dev/console", b"", 0o020600, ino=ino,
-            devmajor=0, devminor=0, rdevmajor=5, rdevminor=1,
+            buf,
+            "dev/console",
+            b"",
+            0o020600,
+            ino=ino,
+            devmajor=0,
+            devminor=0,
+            rdevmajor=5,
+            rdevminor=1,
         )
         ino += 1
     if "dev/null" not in seen:
         _add_entry(
-            buf, "dev/null", b"", 0o020666, ino=ino,
-            devmajor=0, devminor=0, rdevmajor=1, rdevminor=3,
+            buf,
+            "dev/null",
+            b"",
+            0o020666,
+            ino=ino,
+            devmajor=0,
+            devminor=0,
+            rdevmajor=1,
+            rdevminor=3,
         )
         ino += 1
     if "dev/tty" not in seen:
         _add_entry(
-            buf, "dev/tty", b"", 0o020666, ino=ino,
-            devmajor=0, devminor=0, rdevmajor=5, rdevminor=0,
+            buf,
+            "dev/tty",
+            b"",
+            0o020666,
+            ino=ino,
+            devmajor=0,
+            devminor=0,
+            rdevmajor=5,
+            rdevminor=0,
         )
         ino += 1
 

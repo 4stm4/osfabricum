@@ -27,7 +27,8 @@ def create_policy(req: Request, body: dict) -> dict:
     with sync_session(_db(req)) as s:
         try:
             p = iso_svc.create_isolation_policy(
-                s, name=body["name"],
+                s,
+                name=body["name"],
                 mode=body.get("mode", "none"),
                 label=body.get("label", ""),
                 description=body.get("description", ""),
@@ -41,7 +42,8 @@ def create_policy(req: Request, body: dict) -> dict:
             s.refresh(p)
         except ValueError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return _policy_dict(p)
 
 
@@ -52,7 +54,8 @@ def get_policy(req: Request, policy_id: str) -> dict:
             p = iso_svc.get_isolation_policy(s, policy_id)
         except KeyError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=404, detail=str(exc))
+
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     return _policy_dict(p)
 
 
@@ -61,7 +64,8 @@ def update_policy(req: Request, policy_id: str, body: dict) -> dict:
     with sync_session(_db(req)) as s:
         try:
             p = iso_svc.update_isolation_policy(
-                s, policy_id,
+                s,
+                policy_id,
                 mode=body.get("mode"),
                 network_allowed=body.get("network_allowed"),
                 write_access=body.get("write_access"),
@@ -73,7 +77,8 @@ def update_policy(req: Request, policy_id: str, body: dict) -> dict:
             s.refresh(p)
         except (KeyError, ValueError) as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return _policy_dict(p)
 
 
@@ -82,7 +87,8 @@ def add_requirement(req: Request, policy_id: str, body: dict) -> dict:
     with sync_session(_db(req)) as s:
         try:
             r = iso_svc.add_recipe_requirement(
-                s, required_mode=body["required_mode"],
+                s,
+                required_mode=body["required_mode"],
                 recipe_id=body.get("recipe_id"),
                 reason=body.get("reason", ""),
             )
@@ -90,18 +96,26 @@ def add_requirement(req: Request, policy_id: str, body: dict) -> dict:
             s.refresh(r)
         except ValueError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {
-        "id": r.id, "recipe_id": r.recipe_id,
-        "required_mode": r.required_mode, "reason": r.reason,
+        "id": r.id,
+        "recipe_id": r.recipe_id,
+        "required_mode": r.required_mode,
+        "reason": r.reason,
     }
 
 
 def _policy_dict(p) -> dict:
     return {
-        "id": p.id, "name": p.name, "label": p.label,
-        "mode": p.mode, "network_allowed": p.network_allowed,
-        "write_access": p.write_access, "cache_mode": p.cache_mode,
-        "secret_access": p.secret_access, "privileged": p.privileged,
+        "id": p.id,
+        "name": p.name,
+        "label": p.label,
+        "mode": p.mode,
+        "network_allowed": p.network_allowed,
+        "write_access": p.write_access,
+        "cache_mode": p.cache_mode,
+        "secret_access": p.secret_access,
+        "privileged": p.privileged,
         "created_at": p.created_at.isoformat() if p.created_at else None,
     }

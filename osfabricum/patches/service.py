@@ -27,16 +27,14 @@ VALID_FORMATS: frozenset[str] = frozenset({"diff", "quilt", "git-am"})
 VALID_STATUSES: frozenset[str] = frozenset({"pending", "success", "failed", "partial"})
 
 
-def list_patch_target_kinds(session: "Session") -> list[PatchTargetKind]:
+def list_patch_target_kinds(session: Session) -> list[PatchTargetKind]:
     return list(
-        session.scalars(
-            select(PatchTargetKind).order_by(PatchTargetKind.display_order)
-        ).all()
+        session.scalars(select(PatchTargetKind).order_by(PatchTargetKind.display_order)).all()
     )
 
 
 def create_patch_set(
-    session: "Session",
+    session: Session,
     name: str,
     distribution_id: str | None = None,
     description: str = "",
@@ -53,39 +51,37 @@ def create_patch_set(
         )
     )
     if existing is not None:
-        raise ValueError(
-            f"Patch set {name!r} already exists for distribution {distribution_id!r}"
-        )
+        raise ValueError(f"Patch set {name!r} already exists for distribution {distribution_id!r}")
     now = _now()
     ps = PatchSet(
-        id=_uuid(), name=name, distribution_id=distribution_id,
-        description=description, target_kind=target_kind,
-        created_at=now, updated_at=now,
+        id=_uuid(),
+        name=name,
+        distribution_id=distribution_id,
+        description=description,
+        target_kind=target_kind,
+        created_at=now,
+        updated_at=now,
     )
     session.add(ps)
     session.flush()
     return ps
 
 
-def list_patch_sets(
-    session: "Session", distribution_id: str | None = None
-) -> list[PatchSet]:
+def list_patch_sets(session: Session, distribution_id: str | None = None) -> list[PatchSet]:
     q = select(PatchSet).order_by(PatchSet.name)
     if distribution_id is not None:
         q = q.where(PatchSet.distribution_id == distribution_id)
     return list(session.scalars(q).all())
 
 
-def get_patch_set(session: "Session", patch_set_id: str) -> PatchSet:
+def get_patch_set(session: Session, patch_set_id: str) -> PatchSet:
     ps = session.get(PatchSet, patch_set_id)
     if ps is None:
         raise KeyError(f"Patch set {patch_set_id!r} not found")
     return ps
 
 
-def update_patch_set(
-    session: "Session", patch_set_id: str, **kwargs: object
-) -> PatchSet:
+def update_patch_set(session: Session, patch_set_id: str, **kwargs: object) -> PatchSet:
     ps = get_patch_set(session, patch_set_id)
     for k, v in kwargs.items():
         setattr(ps, k, v)
@@ -96,7 +92,7 @@ def update_patch_set(
 
 
 def add_patch(
-    session: "Session",
+    session: Session,
     patch_set_id: str,
     sequence_num: int,
     name: str,
@@ -106,9 +102,7 @@ def add_patch(
     description: str = "",
 ) -> Patch:
     if patch_format not in VALID_FORMATS:
-        raise ValueError(
-            f"Invalid patch_format {patch_format!r}. Valid: {sorted(VALID_FORMATS)}"
-        )
+        raise ValueError(f"Invalid patch_format {patch_format!r}. Valid: {sorted(VALID_FORMATS)}")
     get_patch_set(session, patch_set_id)
     existing = session.scalar(
         select(Patch).where(
@@ -126,9 +120,14 @@ def add_patch(
         session.flush()
         return existing
     p = Patch(
-        id=_uuid(), patch_set_id=patch_set_id, sequence_num=sequence_num,
-        name=name, patch_content=patch_content, patch_format=patch_format,
-        is_enabled=is_enabled, description=description,
+        id=_uuid(),
+        patch_set_id=patch_set_id,
+        sequence_num=sequence_num,
+        name=name,
+        patch_content=patch_content,
+        patch_format=patch_format,
+        is_enabled=is_enabled,
+        description=description,
     )
     session.add(p)
     _invalidate(session, patch_set_id)
@@ -136,18 +135,16 @@ def add_patch(
     return p
 
 
-def list_patches(session: "Session", patch_set_id: str) -> list[Patch]:
+def list_patches(session: Session, patch_set_id: str) -> list[Patch]:
     get_patch_set(session, patch_set_id)
     return list(
         session.scalars(
-            select(Patch)
-            .where(Patch.patch_set_id == patch_set_id)
-            .order_by(Patch.sequence_num)
+            select(Patch).where(Patch.patch_set_id == patch_set_id).order_by(Patch.sequence_num)
         ).all()
     )
 
 
-def render_patch_manifest(session: "Session", patch_set_id: str) -> PatchSet:
+def render_patch_manifest(session: Session, patch_set_id: str) -> PatchSet:
     ps = get_patch_set(session, patch_set_id)
     patches = list_patches(session, patch_set_id)
     manifest = _render_manifest(ps, patches)
@@ -160,7 +157,7 @@ def render_patch_manifest(session: "Session", patch_set_id: str) -> PatchSet:
 
 
 def record_application(
-    session: "Session",
+    session: Session,
     patch_set_id: str,
     status: str = "success",
     applied_count: int = 0,
@@ -168,13 +165,13 @@ def record_application(
     error_message: str | None = None,
 ) -> PatchApplicationResult:
     if status not in VALID_STATUSES:
-        raise ValueError(
-            f"Invalid status {status!r}. Valid: {sorted(VALID_STATUSES)}"
-        )
+        raise ValueError(f"Invalid status {status!r}. Valid: {sorted(VALID_STATUSES)}")
     get_patch_set(session, patch_set_id)
     result = PatchApplicationResult(
-        id=_uuid(), patch_set_id=patch_set_id,
-        applied_at=_now(), status=status,
+        id=_uuid(),
+        patch_set_id=patch_set_id,
+        applied_at=_now(),
+        status=status,
         applied_count=applied_count,
         failed_at_sequence=failed_at_sequence,
         error_message=error_message,
@@ -184,9 +181,7 @@ def record_application(
     return result
 
 
-def list_application_results(
-    session: "Session", patch_set_id: str
-) -> list[PatchApplicationResult]:
+def list_application_results(session: Session, patch_set_id: str) -> list[PatchApplicationResult]:
     get_patch_set(session, patch_set_id)
     return list(
         session.scalars(
@@ -213,9 +208,7 @@ def _render_manifest(ps: PatchSet, patches: list[Patch]) -> str:
     lines.append(f"[patches]  # {len(enabled)} enabled, {len(disabled)} disabled")
     if enabled:
         for p in enabled:
-            lines.append(
-                f"  seq={p.sequence_num:04d}  [{p.patch_format:6s}]  {p.name}"
-            )
+            lines.append(f"  seq={p.sequence_num:04d}  [{p.patch_format:6s}]  {p.name}")
     else:
         lines.append("  # No enabled patches")
 
@@ -228,7 +221,7 @@ def _render_manifest(ps: PatchSet, patches: list[Patch]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _invalidate(session: "Session", patch_set_id: str) -> None:
+def _invalidate(session: Session, patch_set_id: str) -> None:
     ps = session.get(PatchSet, patch_set_id)
     if ps is not None:
         ps.content_hash = None

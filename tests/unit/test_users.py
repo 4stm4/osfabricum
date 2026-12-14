@@ -158,9 +158,7 @@ def test_add_system_group(db_url, profile):
 
 
 def test_add_group_with_description(db_url, profile):
-    g = us.add_os_group(
-        profile["id"], "docker", description="Docker engine group", db_url=db_url
-    )
+    g = us.add_os_group(profile["id"], "docker", description="Docker engine group", db_url=db_url)
     assert g["description"] == "Docker engine group"
 
 
@@ -287,9 +285,7 @@ def test_add_supplementary_nonexistent_user(db_url):
 
 
 def test_add_secret_env_var(db_url, profile):
-    sv = us.add_secret_variable(
-        profile["id"], "ROOT_PASSWORD", "env-var", db_url=db_url
-    )
+    sv = us.add_secret_variable(profile["id"], "ROOT_PASSWORD", "env-var", db_url=db_url)
     assert sv["name"] == "ROOT_PASSWORD"
     assert sv["kind"] == "env-var"
     assert sv["is_required"] is True
@@ -357,19 +353,21 @@ def _setup_profile(profile_id: str, db_url: str) -> dict:
     us.add_os_group(profile_id, "users", gid=100, db_url=db_url)
     us.add_os_group(profile_id, "sudo", gid=27, is_system=True, db_url=db_url)
     us.add_os_group(profile_id, "docker", gid=999, db_url=db_url)
-    alice = us.add_os_user(
-        profile_id, "alice", uid=1001, primary_group="users", db_url=db_url
-    )
+    alice = us.add_os_user(profile_id, "alice", uid=1001, primary_group="users", db_url=db_url)
     us.add_os_user(
-        profile_id, "root", uid=0, primary_group="root",
-        home_dir="/root", shell="/bin/bash", is_system=True, db_url=db_url
+        profile_id,
+        "root",
+        uid=0,
+        primary_group="root",
+        home_dir="/root",
+        shell="/bin/bash",
+        is_system=True,
+        db_url=db_url,
     )
     us.add_supplementary_group(alice["id"], "sudo", db_url=db_url)
     us.add_supplementary_group(alice["id"], "docker", db_url=db_url)
     us.add_secret_variable(profile_id, "ROOT_PASSWORD", "env-var", db_url=db_url)
-    us.add_secret_variable(
-        profile_id, "SSH_HOST_KEY", "ssh-key", is_required=True, db_url=db_url
-    )
+    us.add_secret_variable(profile_id, "SSH_HOST_KEY", "ssh-key", is_required=True, db_url=db_url)
     return alice
 
 
@@ -393,8 +391,14 @@ def test_render_passwd_format(db_url, profile):
 def test_render_passwd_locked_user_shell(db_url, profile):
     us.add_os_group(profile["id"], "srv", db_url=db_url)
     us.add_os_user(
-        profile["id"], "daemon", uid=2, primary_group="srv",
-        home_dir="/usr/sbin", shell="/bin/bash", is_locked=True, db_url=db_url
+        profile["id"],
+        "daemon",
+        uid=2,
+        primary_group="srv",
+        home_dir="/usr/sbin",
+        shell="/bin/bash",
+        is_locked=True,
+        db_url=db_url,
     )
     result = us.render_user_config(profile["id"], db_url=db_url)
     passwd = result["rendered_passwd"]

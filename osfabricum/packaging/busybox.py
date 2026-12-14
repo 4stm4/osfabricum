@@ -34,9 +34,7 @@ from osfabricum.packaging.registry import register
 from osfabricum.store.ingest import ingest_blob
 
 BUSYBOX_VERSION = "1.37.0"
-BUSYBOX_URL = (
-    f"https://busybox.net/downloads/busybox-{BUSYBOX_VERSION}.tar.bz2"
-)
+BUSYBOX_URL = f"https://busybox.net/downloads/busybox-{BUSYBOX_VERSION}.tar.bz2"
 
 # Minimal .config fragment — static build, no Linux module utilities
 # (those require kernel headers we don't ship).
@@ -262,13 +260,13 @@ def _patch_busybox_config(config_path: Path) -> None:
     # Options to SET to n (have compile issues or need obscure kernel headers)
     # These are known to fail on GCC 13+/14 in BusyBox 1.37.0
     disable = [
-        "CONFIG_TC",           # tc.c: needs kernel TC/CBQ headers (struct tc_cbq_wrropt undefined)
-        "CONFIG_I2CGET",       # i2c_tools.c: format-string issues on GCC 13+
+        "CONFIG_TC",  # tc.c: needs kernel TC/CBQ headers (struct tc_cbq_wrropt undefined)
+        "CONFIG_I2CGET",  # i2c_tools.c: format-string issues on GCC 13+
         "CONFIG_I2CSET",
         "CONFIG_I2CDUMP",
         "CONFIG_I2CDETECT",
         "CONFIG_I2CTRANSFER",
-        "CONFIG_TFTP",         # tftp.c: uses char *x = x; self-init trick rejected by GCC 14
+        "CONFIG_TFTP",  # tftp.c: uses char *x = x; self-init trick rejected by GCC 14
         "CONFIG_TFTPD",
         "CONFIG_MODPROBE_SMALL",
         "CONFIG_DEPMOD",
@@ -370,13 +368,17 @@ def _pack_ofpkg(destdir: Path, arch: str) -> bytes:
         return hashlib.sha256(b).hexdigest()
 
     checksums = (
-        f"{_sha256(manifest_bytes)}  manifest.json\n"
-        f"{_sha256(files_tar)}  files.tar.gz\n"
+        f"{_sha256(manifest_bytes)}  manifest.json\n{_sha256(files_tar)}  files.tar.gz\n"
     ).encode()
 
-    sbom = json.dumps({"bomFormat": "CycloneDX", "specVersion": "1.4",
-                        "components": [{"name": "busybox", "version": BUSYBOX_VERSION}]},
-                       indent=2).encode()
+    sbom = json.dumps(
+        {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.4",
+            "components": [{"name": "busybox", "version": BUSYBOX_VERSION}],
+        },
+        indent=2,
+    ).encode()
 
     checksums = (
         f"{_sha256(manifest_bytes)}  manifest.json\n"
@@ -464,11 +466,11 @@ def build_busybox(
         if sha_file.exists():
             sha_src = sha_file.read_text()
             if "sha1_process_block64_shaNI" in sha_src:
-                sha_src = sha_src.replace(
-                    "sha1_process_block64_shaNI", "sha1_process_block64"
-                )
+                sha_src = sha_src.replace("sha1_process_block64_shaNI", "sha1_process_block64")
                 sha_file.write_text(sha_src)
-                logs.append("[busybox] patched hash_md5_sha.c: sha1_process_block64_shaNI → software path")
+                logs.append(
+                    "[busybox] patched hash_md5_sha.c: sha1_process_block64_shaNI → software path"
+                )
 
         # ---- configure ----
         # Start from defconfig (a complete, known-good config) and patch it:
@@ -482,15 +484,18 @@ def build_busybox(
         # -Wno-error: downgrade remaining warnings to non-fatal.
         logs.append(f"[busybox] compiling with -j{jobs}…")
         _run(
-            ["make", f"-j{jobs}",
-             "EXTRA_CFLAGS=-Wno-error -march=armv8-a"],
-            cwd=src_dir, logs=logs,
+            ["make", f"-j{jobs}", "EXTRA_CFLAGS=-Wno-error -march=armv8-a"],
+            cwd=src_dir,
+            logs=logs,
         )
 
         # ---- install ----
         destdir = Path(tmp) / "destdir"
         destdir.mkdir()
-        env = {"CONFIG_PREFIX": str(destdir), "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}
+        env = {
+            "CONFIG_PREFIX": str(destdir),
+            "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        }
         _run(["make", f"CONFIG_PREFIX={destdir}", "install"], cwd=src_dir, logs=logs, extra_env=env)
         logs.append(f"[busybox] installed to {destdir}")
 
@@ -536,6 +541,7 @@ def _run(
     extra_env: dict[str, str] | None = None,
 ) -> None:
     import os as _os
+
     env = dict(_os.environ)
     if extra_env:
         env.update(extra_env)

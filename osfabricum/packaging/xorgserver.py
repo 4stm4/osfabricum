@@ -35,50 +35,68 @@ from sqlalchemy import select
 
 from osfabricum.db.models import Artifact
 from osfabricum.db.session import sync_session
-from osfabricum.store.ingest import ingest_blob
 from osfabricum.packaging.registry import register
+from osfabricum.store.ingest import ingest_blob
 
 XORG_SERVER_VERSION = "21.1.11"
 XORG_SERVER_URL = (
-    f"https://www.x.org/releases/individual/xserver/"
-    f"xorg-server-{XORG_SERVER_VERSION}.tar.xz"
+    f"https://www.x.org/releases/individual/xserver/xorg-server-{XORG_SERVER_VERSION}.tar.xz"
 )
 
 FBDEV_VERSION = "0.5.0"
-FBDEV_URL = (
-    f"https://www.x.org/releases/individual/driver/"
-    f"xf86-video-fbdev-{FBDEV_VERSION}.tar.gz"
-)
+FBDEV_URL = f"https://www.x.org/releases/individual/driver/xf86-video-fbdev-{FBDEV_VERSION}.tar.gz"
 
 XINIT_VERSION = "1.4.2"
-XINIT_URL = (
-    f"https://www.x.org/releases/individual/app/"
-    f"xinit-{XINIT_VERSION}.tar.xz"
-)
+XINIT_URL = f"https://www.x.org/releases/individual/app/xinit-{XINIT_VERSION}.tar.xz"
 
 _BUILD_DEPS = [
     # Meson build system
-    "meson", "ninja-build", "pkg-config",
+    "meson",
+    "ninja-build",
+    "pkg-config",
     # X protocol + libs
-    "xserver-xorg-dev", "x11proto-dev",
-    "libx11-dev", "libxau-dev", "libxdmcp-dev", "libxext-dev",
-    "libxfont-dev", "libxkbfile-dev", "libxkbcommon-dev",
+    "xserver-xorg-dev",
+    "x11proto-dev",
+    "libx11-dev",
+    "libxau-dev",
+    "libxdmcp-dev",
+    "libxext-dev",
+    "libxfont-dev",
+    "libxkbfile-dev",
+    "libxkbcommon-dev",
     # DRM / GBM / pixman
-    "libdrm-dev", "libgbm-dev", "libpixman-1-dev",
+    "libdrm-dev",
+    "libgbm-dev",
+    "libpixman-1-dev",
     # EGL / GL
-    "libgl-dev", "libegl-dev", "libgles-dev",
+    "libgl-dev",
+    "libegl-dev",
+    "libgles-dev",
     # Misc
-    "libbsd-dev", "libssl-dev", "libzstd-dev",
-    "libxshmfence-dev", "libdbus-1-dev", "libudev-dev", "libepoxy-dev",
+    "libbsd-dev",
+    "libssl-dev",
+    "libzstd-dev",
+    "libxshmfence-dev",
+    "libdbus-1-dev",
+    "libudev-dev",
+    "libepoxy-dev",
     # xkb data (runtime + build)
-    "xkb-data", "x11-xkb-utils",
+    "xkb-data",
+    "x11-xkb-utils",
     # xinit dependencies
     "libx11-dev",
     # for autoconf-based sub-packages (fbdev, xinit)
-    "autoconf", "automake", "libtool",
+    "autoconf",
+    "automake",
+    "libtool",
     # font support — fontutil.pc is in xfonts-utils
-    "libfreetype-dev", "libfontconfig-dev", "xfonts-utils",
-    "xserver-xorg-input-libinput", "x11-xserver-utils", "xfonts-base", "fonts-dejavu-core",
+    "libfreetype-dev",
+    "libfontconfig-dev",
+    "xfonts-utils",
+    "xserver-xorg-input-libinput",
+    "x11-xserver-utils",
+    "xfonts-base",
+    "fonts-dejavu-core",
 ]
 
 # Minimal /etc/X11/xorg.conf using the modesetting (KMS) driver
@@ -209,8 +227,14 @@ def _store_key(arch: str) -> str:
     return f"packages/xorg-server/{XORG_SERVER_VERSION}-v6/{arch}/xorg-server.ofpkg"
 
 
-def _run(cmd: list[str], *, cwd: Path, logs: list[str],
-         extra_env: dict[str, str] | None = None, tag: str = "xorg") -> None:
+def _run(
+    cmd: list[str],
+    *,
+    cwd: Path,
+    logs: list[str],
+    extra_env: dict[str, str] | None = None,
+    tag: str = "xorg",
+) -> None:
     env = os.environ.copy()
     if extra_env:
         env.update(extra_env)
@@ -225,12 +249,16 @@ def _run(cmd: list[str], *, cwd: Path, logs: list[str],
 
 def _install_build_deps(logs: list[str]) -> None:
     logs.append("[xorg] apt-get update…")
-    subprocess.run(["apt-get", "update", "-qq"], capture_output=True,
-                   env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"})
+    subprocess.run(
+        ["apt-get", "update", "-qq"],
+        capture_output=True,
+        env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"},
+    )
     logs.append("[xorg] installing build deps (this may take a few minutes)…")
     proc = subprocess.run(
         ["apt-get", "install", "-y", "--no-install-recommends"] + _BUILD_DEPS,
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
         env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"},
     )
     if proc.returncode != 0:
@@ -238,8 +266,7 @@ def _install_build_deps(logs: list[str]) -> None:
     logs.append("[xorg] build deps installed")
 
 
-def _bundle_shared_libs(binary: Path, destdir: Path, logs: list[str],
-                        tag: str = "xorg") -> None:
+def _bundle_shared_libs(binary: Path, destdir: Path, logs: list[str], tag: str = "xorg") -> None:
     proc = subprocess.run(["ldd", str(binary)], capture_output=True, text=True)
     copied: set[str] = set()
     for line in proc.stdout.splitlines():
@@ -351,13 +378,17 @@ def _pack_ofpkg(destdir: Path, arch: str) -> bytes:
         "build_system": "meson",
     }
     manifest_bytes = json.dumps(manifest, indent=2, sort_keys=True).encode()
-    sbom = json.dumps({
-        "bomFormat": "CycloneDX", "specVersion": "1.4",
-        "components": [
-            {"name": "xorg-server", "version": XORG_SERVER_VERSION},
-            {"name": "xf86-video-fbdev", "version": FBDEV_VERSION},
-        ],
-    }, indent=2).encode()
+    sbom = json.dumps(
+        {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.4",
+            "components": [
+                {"name": "xorg-server", "version": XORG_SERVER_VERSION},
+                {"name": "xf86-video-fbdev", "version": FBDEV_VERSION},
+            ],
+        },
+        indent=2,
+    ).encode()
     checksums = (
         f"{_sha256(manifest_bytes)}  manifest.json\n"
         f"{_sha256(files_tar)}  files.tar.gz\n"
@@ -390,7 +421,9 @@ def build_xorgserver(
             existing = session.scalar(select(Artifact).where(Artifact.store_key == store_key))
             if existing is not None:
                 logs.append(f"[xorg] cache hit: {existing.id[:8]}")
-                return XorgBuildResult(success=True, artifact_id=existing.id, logs=logs, cache_hit=True)
+                return XorgBuildResult(
+                    success=True, artifact_id=existing.id, logs=logs, cache_hit=True
+                )
 
     try:
         _install_build_deps(logs)
@@ -412,23 +445,33 @@ def build_xorgserver(
         xsrc = entries[0] if entries else src
 
         build_dir = xsrc / "_build"
-        _run([
-            "meson", "setup", str(build_dir),
-            f"--prefix=/usr",
-            f"--sysconfdir=/etc",
-            f"--localstatedir=/var",
-            "-Dxvfb=false",
-            "-Dglamor=true",
-            "-Dxf86bigfont=false",
-            "-Dxdm-auth-1=false",
-            "-Dxcsecurity=false",
-            "-Dsecure-rpc=false",
-            "-Dipv6=true",
-        ], cwd=xsrc, logs=logs)
+        _run(
+            [
+                "meson",
+                "setup",
+                str(build_dir),
+                "--prefix=/usr",
+                "--sysconfdir=/etc",
+                "--localstatedir=/var",
+                "-Dxvfb=false",
+                "-Dglamor=true",
+                "-Dxf86bigfont=false",
+                "-Dxdm-auth-1=false",
+                "-Dxcsecurity=false",
+                "-Dsecure-rpc=false",
+                "-Dipv6=true",
+            ],
+            cwd=xsrc,
+            logs=logs,
+        )
 
         _run(["ninja", f"-j{jobs}", "-C", str(build_dir)], cwd=xsrc, logs=logs)
-        _run(["ninja", "-C", str(build_dir), "install"],
-             cwd=xsrc, logs=logs, extra_env={"DESTDIR": str(destdir)})
+        _run(
+            ["ninja", "-C", str(build_dir), "install"],
+            cwd=xsrc,
+            logs=logs,
+            extra_env={"DESTDIR": str(destdir)},
+        )
         logs.append("[xorg] xorg-server installed")
 
         # Bundle runtime .so for the Xorg binary
@@ -451,8 +494,12 @@ def build_xorgserver(
                 shutil.copy2(_sys, fbdir / _cfg)
                 (fbdir / _cfg).chmod(0o755)
 
-        _run(["./configure", "--prefix=/usr", f"CFLAGS=-O2 -Wno-error"],
-             cwd=fbdir, logs=logs, tag="fbdev")
+        _run(
+            ["./configure", "--prefix=/usr", "CFLAGS=-O2 -Wno-error"],
+            cwd=fbdir,
+            logs=logs,
+            tag="fbdev",
+        )
         _run(["make", f"-j{jobs}"], cwd=fbdir, logs=logs, tag="fbdev")
         _run(["make", "install", f"DESTDIR={destdir}"], cwd=fbdir, logs=logs, tag="fbdev")
         logs.append("[xorg] xf86-video-fbdev installed")
@@ -466,8 +513,7 @@ def build_xorgserver(
         xinit_entries = [e for e in xinit_src.iterdir() if e.is_dir()]
         xinit_dir = xinit_entries[0] if xinit_entries else xinit_src
 
-        _run(["./configure", "--prefix=/usr", f"CFLAGS=-O2"],
-             cwd=xinit_dir, logs=logs, tag="xinit")
+        _run(["./configure", "--prefix=/usr", "CFLAGS=-O2"], cwd=xinit_dir, logs=logs, tag="xinit")
         _run(["make", f"-j{jobs}"], cwd=xinit_dir, logs=logs, tag="xinit")
         _run(["make", "install", f"DESTDIR={destdir}"], cwd=xinit_dir, logs=logs, tag="xinit")
         logs.append("[xorg] xinit (startx) installed")

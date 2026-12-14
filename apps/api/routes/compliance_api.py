@@ -17,7 +17,9 @@ Reads are public; mutations require auth (WriteAuthDep, G-24).
 """
 
 from __future__ import annotations
+
 from typing import Any
+
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
@@ -35,7 +37,7 @@ def _db(req: Request) -> str | None:
         return None
 
 
-def _profile_dict( p: Any) -> dict:
+def _profile_dict(p: Any) -> dict:
     return {
         "id": p.id,
         "name": p.name,
@@ -97,9 +99,7 @@ class UpdateProfileBody(BaseModel):
 
 
 @router.get("/v1/compliance-profiles")
-def list_compliance_profiles(
-    req: Request, distribution_id: str | None = None
-) -> list[dict]:
+def list_compliance_profiles(req: Request, distribution_id: str | None = None) -> list[dict]:
     with sync_session(_db(req)) as s:
         return [_profile_dict(p) for p in cmp.list_compliance_profiles(s, distribution_id)]
 
@@ -171,13 +171,14 @@ def set_license_rule(
 ) -> dict:
     with sync_session(_db(req)) as s:
         try:
-            r = cmp.set_license_rule(
-                s, profile_id, body.spdx_id, body.policy, body.reason
-            )
+            r = cmp.set_license_rule(s, profile_id, body.spdx_id, body.policy, body.reason)
             s.commit()
             return {
-                "id": r.id, "profile_id": r.profile_id,
-                "spdx_id": r.spdx_id, "policy": r.policy, "reason": r.reason,
+                "id": r.id,
+                "profile_id": r.profile_id,
+                "spdx_id": r.spdx_id,
+                "policy": r.policy,
+                "reason": r.reason,
             }
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -191,8 +192,11 @@ def list_license_rules(profile_id: str, req: Request) -> list[dict]:
         try:
             return [
                 {
-                    "id": r.id, "profile_id": r.profile_id,
-                    "spdx_id": r.spdx_id, "policy": r.policy, "reason": r.reason,
+                    "id": r.id,
+                    "profile_id": r.profile_id,
+                    "spdx_id": r.spdx_id,
+                    "policy": r.policy,
+                    "reason": r.reason,
                 }
                 for r in cmp.list_license_rules(s, profile_id)
             ]
@@ -224,15 +228,25 @@ def set_vuln_gate(
     with sync_session(_db(req)) as s:
         try:
             g = cmp.set_vuln_gate(
-                s, profile_id, body.cve_id, body.severity, body.action,
-                body.package_name, body.affected_version, body.reason,
+                s,
+                profile_id,
+                body.cve_id,
+                body.severity,
+                body.action,
+                body.package_name,
+                body.affected_version,
+                body.reason,
             )
             s.commit()
             return {
-                "id": g.id, "profile_id": g.profile_id, "cve_id": g.cve_id,
-                "severity": g.severity, "action": g.action,
+                "id": g.id,
+                "profile_id": g.profile_id,
+                "cve_id": g.cve_id,
+                "severity": g.severity,
+                "action": g.action,
                 "package_name": g.package_name,
-                "affected_version": g.affected_version, "reason": g.reason,
+                "affected_version": g.affected_version,
+                "reason": g.reason,
             }
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -246,10 +260,14 @@ def list_vuln_gates(profile_id: str, req: Request) -> list[dict]:
         try:
             return [
                 {
-                    "id": g.id, "profile_id": g.profile_id, "cve_id": g.cve_id,
-                    "severity": g.severity, "action": g.action,
+                    "id": g.id,
+                    "profile_id": g.profile_id,
+                    "cve_id": g.cve_id,
+                    "severity": g.severity,
+                    "action": g.action,
                     "package_name": g.package_name,
-                    "affected_version": g.affected_version, "reason": g.reason,
+                    "affected_version": g.affected_version,
+                    "reason": g.reason,
                 }
                 for g in cmp.list_vuln_gates(s, profile_id)
             ]
@@ -282,16 +300,26 @@ def add_sbom_entry(
     with sync_session(_db(req)) as s:
         try:
             e = cmp.add_sbom_entry(
-                s, profile_id, body.package_name, body.package_version,
-                body.spdx_id, body.purl, body.supplier,
-                body.source_url, body.is_source_available,
+                s,
+                profile_id,
+                body.package_name,
+                body.package_version,
+                body.spdx_id,
+                body.purl,
+                body.supplier,
+                body.source_url,
+                body.is_source_available,
             )
             s.commit()
             return {
-                "id": e.id, "profile_id": e.profile_id,
-                "package_name": e.package_name, "package_version": e.package_version,
-                "spdx_id": e.spdx_id, "purl": e.purl,
-                "supplier": e.supplier, "source_url": e.source_url,
+                "id": e.id,
+                "profile_id": e.profile_id,
+                "package_name": e.package_name,
+                "package_version": e.package_version,
+                "spdx_id": e.spdx_id,
+                "purl": e.purl,
+                "supplier": e.supplier,
+                "source_url": e.source_url,
                 "is_source_available": e.is_source_available,
             }
         except KeyError as exc:
@@ -304,11 +332,14 @@ def list_sbom_entries(profile_id: str, req: Request) -> list[dict]:
         try:
             return [
                 {
-                    "id": e.id, "profile_id": e.profile_id,
+                    "id": e.id,
+                    "profile_id": e.profile_id,
                     "package_name": e.package_name,
                     "package_version": e.package_version,
-                    "spdx_id": e.spdx_id, "purl": e.purl,
-                    "supplier": e.supplier, "source_url": e.source_url,
+                    "spdx_id": e.spdx_id,
+                    "purl": e.purl,
+                    "supplier": e.supplier,
+                    "source_url": e.source_url,
                     "is_source_available": e.is_source_available,
                 }
                 for e in cmp.list_sbom_entries(s, profile_id)
@@ -323,9 +354,7 @@ def list_sbom_entries(profile_id: str, req: Request) -> list[dict]:
 
 
 @router.post("/v1/compliance-profiles/{profile_id}/render")
-def render_compliance_report(
-    profile_id: str, req: Request, _auth: WriteAuthDep = None
-) -> dict:
+def render_compliance_report(profile_id: str, req: Request, _auth: WriteAuthDep = None) -> dict:
     with sync_session(_db(req)) as s:
         try:
             p = cmp.render_compliance_report(s, profile_id)

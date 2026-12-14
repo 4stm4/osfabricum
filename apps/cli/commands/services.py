@@ -29,9 +29,7 @@ def _db(db_url: str | None) -> str | None:
 
 @services_app.command("kind-list")
 def kind_list(
-    db_url: Annotated[
-        str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
-    ] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")] = None,
 ) -> None:
     """List seeded init system kinds."""
     kinds = svc.list_init_system_kinds(db_url=_db(db_url))
@@ -49,14 +47,10 @@ def kind_list(
 @services_app.command("list")
 def list_profiles(
     distribution_id: Annotated[str | None, typer.Option("--dist")] = None,
-    db_url: Annotated[
-        str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
-    ] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")] = None,
 ) -> None:
     """List service profiles."""
-    profiles = svc.list_service_profiles(
-        distribution_id=distribution_id, db_url=_db(db_url)
-    )
+    profiles = svc.list_service_profiles(distribution_id=distribution_id, db_url=_db(db_url))
     tbl = Table("ID", "Name", "Init System", "Hash")
     for p in profiles:
         tbl.add_row(
@@ -74,9 +68,7 @@ def create_profile(
     distribution_id: Annotated[str | None, typer.Option("--dist")] = None,
     init_system: Annotated[str, typer.Option("--init-system")] = "systemd",
     description: Annotated[str, typer.Option("--description")] = "",
-    db_url: Annotated[
-        str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
-    ] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")] = None,
 ) -> None:
     """Create a new service profile."""
     try:
@@ -96,9 +88,7 @@ def create_profile(
 @services_app.command("show")
 def show_profile(
     profile_id: Annotated[str, typer.Argument(help="Profile ID")],
-    db_url: Annotated[
-        str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
-    ] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")] = None,
 ) -> None:
     """Show full service profile details."""
     try:
@@ -149,9 +139,7 @@ def update_profile(
     name: Annotated[str | None, typer.Option("--name")] = None,
     init_system: Annotated[str | None, typer.Option("--init-system")] = None,
     description: Annotated[str | None, typer.Option("--description")] = None,
-    db_url: Annotated[
-        str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
-    ] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")] = None,
 ) -> None:
     """Update service profile fields."""
     try:
@@ -185,9 +173,7 @@ def entry_add(
     run_user: Annotated[str | None, typer.Option("--user")] = None,
     run_group: Annotated[str | None, typer.Option("--group")] = None,
     is_enabled: Annotated[bool, typer.Option("--enabled/--disabled")] = True,
-    db_url: Annotated[
-        str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
-    ] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")] = None,
 ) -> None:
     """Add a service entry to a profile."""
     try:
@@ -227,9 +213,7 @@ def rule_add(
     group_name: Annotated[str | None, typer.Option("--group")] = None,
     priority: Annotated[int, typer.Option("--priority")] = 90,
     comment: Annotated[str | None, typer.Option("--comment")] = None,
-    db_url: Annotated[
-        str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
-    ] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")] = None,
 ) -> None:
     """Add a udev device rule to a profile."""
     try:
@@ -263,9 +247,7 @@ def override_set(
     unit_name: Annotated[str, typer.Option("--unit", help="e.g. sshd.service")],
     content: Annotated[str, typer.Option("--content", help="Override .conf content")],
     section: Annotated[str, typer.Option("--section")] = "Service",
-    db_url: Annotated[
-        str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
-    ] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")] = None,
 ) -> None:
     """Upsert a drop-in override fragment for an existing unit."""
     try:
@@ -290,9 +272,7 @@ def override_set(
 @services_app.command("render")
 def render(
     profile_id: Annotated[str, typer.Argument(help="Profile ID")],
-    db_url: Annotated[
-        str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
-    ] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")] = None,
 ) -> None:
     """Render service config (unit files, udev rules, overrides) and store hash."""
     try:

@@ -43,6 +43,7 @@ def upgrade() -> None:
         _seed_tinywifi_config_values,
         _seed_tinywifi_service_profile,
     )
+
     with Session(bind=bind) as session:
         dist = session.execute(
             sa.text("SELECT id FROM distributions WHERE name = 'tinywifi'")

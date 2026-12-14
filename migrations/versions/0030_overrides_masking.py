@@ -33,8 +33,10 @@ def upgrade() -> None:
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column("name", sa.String(128), nullable=False),
         sa.Column(
-            "distribution_id", sa.String(36),
-            sa.ForeignKey("distributions.id", ondelete="SET NULL"), nullable=True,
+            "distribution_id",
+            sa.String(36),
+            sa.ForeignKey("distributions.id", ondelete="SET NULL"),
+            nullable=True,
         ),
         sa.Column("description", sa.Text, nullable=False, server_default=""),
         sa.Column("rendered_override_policy", sa.Text, nullable=True),
@@ -49,8 +51,10 @@ def upgrade() -> None:
         "override_rules",
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column(
-            "profile_id", sa.String(36),
-            sa.ForeignKey("override_profiles.id", ondelete="CASCADE"), nullable=False,
+            "profile_id",
+            sa.String(36),
+            sa.ForeignKey("override_profiles.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("target_type", sa.String(32), nullable=False),
         sa.Column("target_key", sa.String(256), nullable=False),
@@ -59,7 +63,9 @@ def upgrade() -> None:
         sa.Column("reason", sa.String(256), nullable=False, server_default=""),
         sa.Column("priority", sa.Integer, nullable=False, server_default="0"),
         sa.UniqueConstraint(
-            "profile_id", "target_type", "target_key",
+            "profile_id",
+            "target_type",
+            "target_key",
             name="uq_override_rules_profile_type_key",
         ),
     )

@@ -66,6 +66,7 @@ from osfabricum.db.models import (
     ToolchainArtifact,
 )
 from osfabricum.db.session import sync_session
+from osfabricum.profile.inheritance import locked_board_ids, resolve_profile_chain
 from osfabricum.resolver.plan import (
     BuildPlan,
     FirmwareRef,
@@ -77,36 +78,9 @@ from osfabricum.resolver.plan import (
     ToolchainRef,
 )
 
-_MAX_INHERIT_DEPTH = 32  # guard against inheritance cycles
-
-
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
-
-
-def _resolve_profile_chain(profile: Profile, session: Any) -> list[Profile]:
-    """Return the profile chain from *profile* up to the root ancestor.
-
-    The first element is *profile*; subsequent elements are its ancestors.
-    """
-    chain: list[Profile] = [profile]
-    visited: set[str] = {profile.id}
-    current = profile
-    for _ in range(_MAX_INHERIT_DEPTH):
-        if current.inherits_id is None:
-            break
-        if current.inherits_id in visited:
-            raise ValueError(f"profile inheritance cycle detected at id={current.inherits_id!r}")
-        parent: Profile | None = session.scalar(
-            select(Profile).where(Profile.id == current.inherits_id)
-        )
-        if parent is None:
-            break
-        chain.append(parent)
-        visited.add(parent.id)
-        current = parent
-    return chain
 
 
 def _merge_inputs(chain: list[Profile]) -> dict[str, Any]:
@@ -225,7 +199,7 @@ def resolve_plan(
             raise ValueError(
                 f"profile not found: {profile_name!r} (distribution={distribution_name!r})"
             )
-        profile_chain = _resolve_profile_chain(profile, session)
+        profile_chain = resolve_profile_chain(profile, session)
         merged_inputs = _merge_inputs(profile_chain)
         if isinstance(override.get("inputs"), dict):
             merged_inputs = {**merged_inputs, **override["inputs"]}
@@ -244,10 +218,10 @@ def resolve_plan(
         board: Board | None = session.scalar(select(Board).where(Board.name == board_name))
         if board is None:
             raise ValueError(f"board not found: {board_name!r}")
-        for member in profile_chain:
-            if (member.inputs_json or {}).get("lock_board") and member.board_id != board.id:
-                expected_board = session.get(Board, member.board_id)
-                expected = expected_board.name if expected_board is not None else member.board_id
+        for locked_id in locked_board_ids(profile_chain):
+            if locked_id != board.id:
+                expected_board = session.get(Board, locked_id) if locked_id else None
+                expected = expected_board.name if expected_board is not None else locked_id
                 raise ValueError(f"{distribution_name}/{profile_name} requires board {expected!r}")
 
         arch: Architecture | None = session.scalar(
@@ -481,4 +455,6 @@ def resolve_plan(
         upstream_rootfs_url=upstream_rootfs_url,
         missing_artifacts=missing,
         required_jobs=required_jobs,
+        profile_inputs=merged_inputs,
+        boot_scheme=board.boot_scheme,
     )

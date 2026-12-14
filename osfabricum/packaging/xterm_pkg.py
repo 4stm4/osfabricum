@@ -30,15 +30,21 @@ from sqlalchemy import select
 
 from osfabricum.db.models import Artifact
 from osfabricum.db.session import sync_session
-from osfabricum.store.ingest import ingest_blob
 from osfabricum.packaging.registry import register
+from osfabricum.store.ingest import ingest_blob
 
 XTERM_VERSION = "394"
 XTERM_URL = f"https://invisible-island.net/archives/xterm/xterm-{XTERM_VERSION}.tgz"
 
 _BUILD_DEPS = [
-    "libx11-dev", "libxft-dev", "libxrender-dev", "libxt-dev",
-    "libxaw7-dev", "libncurses-dev", "pkg-config", "autoconf",
+    "libx11-dev",
+    "libxft-dev",
+    "libxrender-dev",
+    "libxt-dev",
+    "libxaw7-dev",
+    "libncurses-dev",
+    "pkg-config",
+    "autoconf",
 ]
 
 _TERMINFO_ENTRY = r"""
@@ -62,7 +68,9 @@ def _store_key(arch: str) -> str:
     return f"packages/xterm/{XTERM_VERSION}/{arch}/xterm.ofpkg"
 
 
-def _run(cmd: list[str], *, cwd: Path, logs: list[str], extra_env: dict[str, str] | None = None) -> None:
+def _run(
+    cmd: list[str], *, cwd: Path, logs: list[str], extra_env: dict[str, str] | None = None
+) -> None:
     env = os.environ.copy()
     if extra_env:
         env.update(extra_env)
@@ -77,12 +85,16 @@ def _run(cmd: list[str], *, cwd: Path, logs: list[str], extra_env: dict[str, str
 
 def _install_build_deps(logs: list[str]) -> None:
     logs.append("[xterm] apt-get update…")
-    subprocess.run(["apt-get", "update", "-qq"], capture_output=True,
-                   env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"})
+    subprocess.run(
+        ["apt-get", "update", "-qq"],
+        capture_output=True,
+        env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"},
+    )
     logs.append(f"[xterm] installing build deps: {' '.join(_BUILD_DEPS)}")
     proc = subprocess.run(
         ["apt-get", "install", "-y", "--no-install-recommends"] + _BUILD_DEPS,
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
         env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"},
     )
     if proc.returncode != 0:
@@ -155,10 +167,14 @@ def _pack_ofpkg(destdir: Path, arch: str) -> bytes:
         "build_system": "autoconf",
     }
     manifest_bytes = json.dumps(manifest, indent=2, sort_keys=True).encode()
-    sbom = json.dumps({
-        "bomFormat": "CycloneDX", "specVersion": "1.4",
-        "components": [{"name": "xterm", "version": XTERM_VERSION}],
-    }, indent=2).encode()
+    sbom = json.dumps(
+        {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.4",
+            "components": [{"name": "xterm", "version": XTERM_VERSION}],
+        },
+        indent=2,
+    ).encode()
     checksums = (
         f"{_sha256(manifest_bytes)}  manifest.json\n"
         f"{_sha256(files_tar)}  files.tar.gz\n"
@@ -191,7 +207,9 @@ def build_xterm(
             existing = session.scalar(select(Artifact).where(Artifact.store_key == store_key))
             if existing is not None:
                 logs.append(f"[xterm] cache hit: {existing.id[:8]}")
-                return XtermBuildResult(success=True, artifact_id=existing.id, logs=logs, cache_hit=True)
+                return XtermBuildResult(
+                    success=True, artifact_id=existing.id, logs=logs, cache_hit=True
+                )
 
     try:
         _install_build_deps(logs)
@@ -218,15 +236,19 @@ def build_xterm(
         destdir = Path(tmp) / "destdir"
         destdir.mkdir()
 
-        _run([
-            "./configure",
-            f"--prefix=/usr",
-            "--enable-256-color",
-            "--enable-wide-chars",
-            "--enable-luit",
-            "--disable-imake",
-            f"CFLAGS=-O2 -Wno-error",
-        ], cwd=src_dir, logs=logs)
+        _run(
+            [
+                "./configure",
+                "--prefix=/usr",
+                "--enable-256-color",
+                "--enable-wide-chars",
+                "--enable-luit",
+                "--disable-imake",
+                "CFLAGS=-O2 -Wno-error",
+            ],
+            cwd=src_dir,
+            logs=logs,
+        )
 
         _run(["make", f"-j{jobs}"], cwd=src_dir, logs=logs)
         _run(["make", "install", f"DESTDIR={destdir}"], cwd=src_dir, logs=logs)

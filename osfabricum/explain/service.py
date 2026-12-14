@@ -15,21 +15,18 @@ VALID_TARGET_KINDS: frozenset[str] = frozenset(
     {"package", "config", "driver", "service", "firmware", "kernel"}
 )
 VALID_REASON_KINDS: frozenset[str] = frozenset(
-    {"profile-explicit", "group", "dependency", "driver",
-     "security", "layer", "override"}
+    {"profile-explicit", "group", "dependency", "driver", "security", "layer", "override"}
 )
 
 
-def list_explain_trace_kinds(session: "Session") -> list[ExplainTraceKind]:
+def list_explain_trace_kinds(session: Session) -> list[ExplainTraceKind]:
     return list(
-        session.scalars(
-            select(ExplainTraceKind).order_by(ExplainTraceKind.display_order)
-        ).all()
+        session.scalars(select(ExplainTraceKind).order_by(ExplainTraceKind.display_order)).all()
     )
 
 
 def add_trace(
-    session: "Session",
+    session: Session,
     target_kind: str,
     target_key: str,
     reason_kind: str,
@@ -46,10 +43,14 @@ def add_trace(
             f"Invalid reason_kind {reason_kind!r}. Valid: {sorted(VALID_REASON_KINDS)}"
         )
     trace = ExplainTrace(
-        id=_uuid(), build_id=build_id,
-        target_kind=target_kind, target_key=target_key,
-        reason_kind=reason_kind, reason_detail=reason_detail,
-        source_id=source_id, created_at=_now(),
+        id=_uuid(),
+        build_id=build_id,
+        target_kind=target_kind,
+        target_key=target_key,
+        reason_kind=reason_kind,
+        reason_detail=reason_detail,
+        source_id=source_id,
+        created_at=_now(),
     )
     session.add(trace)
     session.flush()
@@ -57,7 +58,7 @@ def add_trace(
 
 
 def explain_item(
-    session: "Session",
+    session: Session,
     target_key: str,
     target_kind: str | None = None,
     build_id: str | None = None,
@@ -71,7 +72,7 @@ def explain_item(
     return list(session.scalars(q).all())
 
 
-def explain_build(session: "Session", build_id: str) -> list[ExplainTrace]:
+def explain_build(session: Session, build_id: str) -> list[ExplainTrace]:
     return list(
         session.scalars(
             select(ExplainTrace)
@@ -82,14 +83,12 @@ def explain_build(session: "Session", build_id: str) -> list[ExplainTrace]:
 
 
 def list_traces(
-    session: "Session",
+    session: Session,
     build_id: str | None = None,
     target_kind: str | None = None,
     reason_kind: str | None = None,
 ) -> list[ExplainTrace]:
-    q = select(ExplainTrace).order_by(
-        ExplainTrace.target_kind, ExplainTrace.target_key
-    )
+    q = select(ExplainTrace).order_by(ExplainTrace.target_kind, ExplainTrace.target_key)
     if build_id is not None:
         q = q.where(ExplainTrace.build_id == build_id)
     if target_kind is not None:
@@ -112,9 +111,7 @@ def render_explain_text(traces: list[ExplainTrace]) -> str:
         lines.append(f"[{key}]")
         for t in by_target[key]:
             build_part = f"  build={t.build_id}" if t.build_id else ""
-            lines.append(
-                f"  reason = {t.reason_kind}{build_part}"
-            )
+            lines.append(f"  reason = {t.reason_kind}{build_part}")
             if t.reason_detail:
                 lines.append(f"  detail = {t.reason_detail}")
         lines.append("")

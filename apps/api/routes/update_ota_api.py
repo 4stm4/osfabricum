@@ -17,7 +17,9 @@ Reads are public; mutations require auth (WriteAuthDep, G-24).
 """
 
 from __future__ import annotations
+
 from typing import Any
+
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
@@ -35,7 +37,7 @@ def _db(req: Request) -> str | None:
         return None
 
 
-def _profile_dict( p: Any) -> dict:
+def _profile_dict(p: Any) -> dict:
     return {
         "id": p.id,
         "name": p.name,
@@ -102,9 +104,7 @@ class UpdateProfileBody(BaseModel):
 
 
 @router.get("/v1/update-profiles")
-def list_update_profiles(
-    req: Request, distribution_id: str | None = None
-) -> list[dict]:
+def list_update_profiles(req: Request, distribution_id: str | None = None) -> list[dict]:
     with sync_session(_db(req)) as s:
         return [_profile_dict(p) for p in upd.list_update_profiles(s, distribution_id)]
 
@@ -178,14 +178,23 @@ def add_update_channel(
     with sync_session(_db(req)) as s:
         try:
             ch = upd.add_update_channel(
-                s, profile_id, body.name, body.priority,
-                body.url, body.signing_key_id, body.is_default,
+                s,
+                profile_id,
+                body.name,
+                body.priority,
+                body.url,
+                body.signing_key_id,
+                body.is_default,
             )
             s.commit()
             return {
-                "id": ch.id, "profile_id": ch.profile_id, "name": ch.name,
-                "url": ch.url, "signing_key_id": ch.signing_key_id,
-                "priority": ch.priority, "is_default": ch.is_default,
+                "id": ch.id,
+                "profile_id": ch.profile_id,
+                "name": ch.name,
+                "url": ch.url,
+                "signing_key_id": ch.signing_key_id,
+                "priority": ch.priority,
+                "is_default": ch.is_default,
             }
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -197,9 +206,13 @@ def list_update_channels(profile_id: str, req: Request) -> list[dict]:
         try:
             return [
                 {
-                    "id": ch.id, "profile_id": ch.profile_id, "name": ch.name,
-                    "url": ch.url, "signing_key_id": ch.signing_key_id,
-                    "priority": ch.priority, "is_default": ch.is_default,
+                    "id": ch.id,
+                    "profile_id": ch.profile_id,
+                    "name": ch.name,
+                    "url": ch.url,
+                    "signing_key_id": ch.signing_key_id,
+                    "priority": ch.priority,
+                    "is_default": ch.is_default,
                 }
                 for ch in upd.list_update_channels(s, profile_id)
             ]
@@ -228,16 +241,25 @@ def add_recovery_target(
     with sync_session(_db(req)) as s:
         try:
             t = upd.add_recovery_target(
-                s, profile_id, body.name, body.target_type,
-                body.kernel_args, body.initramfs_hint,
-                body.is_default, body.priority,
+                s,
+                profile_id,
+                body.name,
+                body.target_type,
+                body.kernel_args,
+                body.initramfs_hint,
+                body.is_default,
+                body.priority,
             )
             s.commit()
             return {
-                "id": t.id, "profile_id": t.profile_id, "name": t.name,
-                "target_type": t.target_type, "kernel_args": t.kernel_args,
+                "id": t.id,
+                "profile_id": t.profile_id,
+                "name": t.name,
+                "target_type": t.target_type,
+                "kernel_args": t.kernel_args,
                 "initramfs_hint": t.initramfs_hint,
-                "is_default": t.is_default, "priority": t.priority,
+                "is_default": t.is_default,
+                "priority": t.priority,
             }
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -251,10 +273,14 @@ def list_recovery_targets(profile_id: str, req: Request) -> list[dict]:
         try:
             return [
                 {
-                    "id": t.id, "profile_id": t.profile_id, "name": t.name,
-                    "target_type": t.target_type, "kernel_args": t.kernel_args,
+                    "id": t.id,
+                    "profile_id": t.profile_id,
+                    "name": t.name,
+                    "target_type": t.target_type,
+                    "kernel_args": t.kernel_args,
                     "initramfs_hint": t.initramfs_hint,
-                    "is_default": t.is_default, "priority": t.priority,
+                    "is_default": t.is_default,
+                    "priority": t.priority,
                 }
                 for t in upd.list_recovery_targets(s, profile_id)
             ]
@@ -281,15 +307,21 @@ def add_update_hook(
     with sync_session(_db(req)) as s:
         try:
             h = upd.add_update_hook(
-                s, profile_id, body.hook_point, body.script_content,
-                body.priority, body.is_enabled,
+                s,
+                profile_id,
+                body.hook_point,
+                body.script_content,
+                body.priority,
+                body.is_enabled,
             )
             s.commit()
             return {
-                "id": h.id, "profile_id": h.profile_id,
+                "id": h.id,
+                "profile_id": h.profile_id,
                 "hook_point": h.hook_point,
                 "script_content": h.script_content,
-                "priority": h.priority, "is_enabled": h.is_enabled,
+                "priority": h.priority,
+                "is_enabled": h.is_enabled,
             }
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -303,10 +335,12 @@ def list_update_hooks(profile_id: str, req: Request) -> list[dict]:
         try:
             return [
                 {
-                    "id": h.id, "profile_id": h.profile_id,
+                    "id": h.id,
+                    "profile_id": h.profile_id,
                     "hook_point": h.hook_point,
                     "script_content": h.script_content,
-                    "priority": h.priority, "is_enabled": h.is_enabled,
+                    "priority": h.priority,
+                    "is_enabled": h.is_enabled,
                 }
                 for h in upd.list_update_hooks(s, profile_id)
             ]
@@ -320,9 +354,7 @@ def list_update_hooks(profile_id: str, req: Request) -> list[dict]:
 
 
 @router.post("/v1/update-profiles/{profile_id}/render")
-def render_update_config(
-    profile_id: str, req: Request, _auth: WriteAuthDep = None
-) -> dict:
+def render_update_config(profile_id: str, req: Request, _auth: WriteAuthDep = None) -> dict:
     with sync_session(_db(req)) as s:
         try:
             p = upd.render_update_config(s, profile_id)

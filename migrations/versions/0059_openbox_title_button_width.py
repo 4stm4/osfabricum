@@ -23,9 +23,7 @@ def upgrade() -> None:
     op.get_bind().execute(
         update(PackageVersion)
         .where(
-            PackageVersion.package_id.in_(
-                select(Package.id).where(Package.name == "openbox")
-            ),
+            PackageVersion.package_id.in_(select(Package.id).where(Package.name == "openbox")),
             PackageVersion.version == "latest",
             PackageVersion.artifact_id.in_(previous_openbox),
         )

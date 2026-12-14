@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 import typer
 from rich.console import Console
 from rich.table import Table
@@ -39,7 +37,8 @@ def spdx_list(ctx: typer.Context) -> None:
     t.add_column("Permissive")
     for k in kinds:
         t.add_row(
-            k.spdx_id, k.name,
+            k.spdx_id,
+            k.name,
             "[red]yes[/red]" if k.is_copyleft else "no",
             "[green]yes[/green]" if k.is_permissive else "no",
         )
@@ -54,7 +53,7 @@ def spdx_list(ctx: typer.Context) -> None:
 @app.command("list")
 def list_profiles(
     ctx: typer.Context,
-    distribution_id: Optional[str] = typer.Option(None, "--dist", help="Filter by distribution ID"),
+    distribution_id: str | None = typer.Option(None, "--dist", help="Filter by distribution ID"),
 ) -> None:
     """List compliance profiles."""
     with sync_session(_db(ctx)) as s:
@@ -68,7 +67,8 @@ def list_profiles(
     t.add_column("Hash", style="dim")
     for p in profiles:
         t.add_row(
-            p.id, p.name,
+            p.id,
+            p.name,
             "[green]allow[/green]" if p.allow_copyleft else "[red]deny[/red]",
             "[red]allow[/red]" if p.allow_proprietary else "deny",
             p.min_vuln_severity_to_block,
@@ -81,7 +81,7 @@ def list_profiles(
 def create_profile(
     ctx: typer.Context,
     name: str = typer.Argument(..., help="Profile name"),
-    distribution_id: Optional[str] = typer.Option(None, "--dist"),
+    distribution_id: str | None = typer.Option(None, "--dist"),
     description: str = typer.Option("", "--desc"),
     allow_copyleft: bool = typer.Option(True, "--allow-copyleft/--deny-copyleft"),
     allow_proprietary: bool = typer.Option(False, "--allow-proprietary/--deny-proprietary"),
@@ -92,9 +92,14 @@ def create_profile(
     with sync_session(_db(ctx)) as s:
         try:
             p = cmp.create_compliance_profile(
-                s, name, distribution_id, description,
-                allow_copyleft, allow_proprietary,
-                min_vuln_severity_to_block, require_sbom,
+                s,
+                name,
+                distribution_id,
+                description,
+                allow_copyleft,
+                allow_proprietary,
+                min_vuln_severity_to_block,
+                require_sbom,
             )
             s.commit()
             console.print(f"[green]Created[/green] compliance profile [cyan]{p.id}[/cyan]")
@@ -142,7 +147,9 @@ def show_profile(ctx: typer.Context, profile_id: str) -> None:
         t.add_column("Package")
         for g in gates:
             t.add_row(
-                g.cve_id, g.severity, g.action,
+                g.cve_id,
+                g.severity,
+                g.action,
                 g.package_name or "",
             )
         console.print(t)
@@ -155,7 +162,8 @@ def show_profile(ctx: typer.Context, profile_id: str) -> None:
         t.add_column("Source?")
         for e in entries:
             t.add_row(
-                e.package_name, e.package_version,
+                e.package_name,
+                e.package_version,
                 e.spdx_id or "—",
                 "[green]yes[/green]" if e.is_source_available else "[red]no[/red]",
             )
@@ -166,11 +174,11 @@ def show_profile(ctx: typer.Context, profile_id: str) -> None:
 def update_profile(
     ctx: typer.Context,
     profile_id: str = typer.Argument(...),
-    allow_copyleft: Optional[bool] = typer.Option(None, "--allow-copyleft/--deny-copyleft"),
-    allow_proprietary: Optional[bool] = typer.Option(None, "--allow-proprietary/--deny-proprietary"),
-    min_vuln_severity_to_block: Optional[str] = typer.Option(None, "--block-severity"),
-    require_sbom: Optional[bool] = typer.Option(None, "--require-sbom/--no-sbom"),
-    description: Optional[str] = typer.Option(None, "--desc"),
+    allow_copyleft: bool | None = typer.Option(None, "--allow-copyleft/--deny-copyleft"),
+    allow_proprietary: bool | None = typer.Option(None, "--allow-proprietary/--deny-proprietary"),
+    min_vuln_severity_to_block: str | None = typer.Option(None, "--block-severity"),
+    require_sbom: bool | None = typer.Option(None, "--require-sbom/--no-sbom"),
+    description: str | None = typer.Option(None, "--desc"),
 ) -> None:
     """Update compliance profile settings."""
     updates: dict = {}
@@ -206,7 +214,7 @@ def license_set(
     profile_id: str = typer.Argument(...),
     spdx_id: str = typer.Argument(..., help="SPDX license identifier"),
     policy: str = typer.Argument(..., help="allow | deny | warn"),
-    reason: Optional[str] = typer.Option(None, "--reason"),
+    reason: str | None = typer.Option(None, "--reason"),
 ) -> None:
     """Set (upsert) a license policy rule."""
     with sync_session(_db(ctx)) as s:
@@ -233,16 +241,22 @@ def vuln_set(
     cve_id: str = typer.Argument(..., help="CVE identifier, e.g. CVE-2024-1234"),
     severity: str = typer.Argument(..., help="critical | high | medium | low | info"),
     action: str = typer.Argument(..., help="block | warn | ignore"),
-    package_name: Optional[str] = typer.Option(None, "--package"),
-    affected_version: Optional[str] = typer.Option(None, "--version"),
-    reason: Optional[str] = typer.Option(None, "--reason"),
+    package_name: str | None = typer.Option(None, "--package"),
+    affected_version: str | None = typer.Option(None, "--version"),
+    reason: str | None = typer.Option(None, "--reason"),
 ) -> None:
     """Set (upsert) a CVE gate entry."""
     with sync_session(_db(ctx)) as s:
         try:
             g = cmp.set_vuln_gate(
-                s, profile_id, cve_id, severity, action,
-                package_name, affected_version, reason,
+                s,
+                profile_id,
+                cve_id,
+                severity,
+                action,
+                package_name,
+                affected_version,
+                reason,
             )
             s.commit()
             console.print(
@@ -264,18 +278,25 @@ def sbom_add(
     profile_id: str = typer.Argument(...),
     package_name: str = typer.Argument(...),
     package_version: str = typer.Argument(...),
-    spdx_id: Optional[str] = typer.Option(None, "--spdx"),
-    purl: Optional[str] = typer.Option(None, "--purl"),
-    supplier: Optional[str] = typer.Option(None, "--supplier"),
-    source_url: Optional[str] = typer.Option(None, "--source-url"),
+    spdx_id: str | None = typer.Option(None, "--spdx"),
+    purl: str | None = typer.Option(None, "--purl"),
+    supplier: str | None = typer.Option(None, "--supplier"),
+    source_url: str | None = typer.Option(None, "--source-url"),
     source_available: bool = typer.Option(True, "--source-available/--no-source"),
 ) -> None:
     """Add or update an SBOM entry."""
     with sync_session(_db(ctx)) as s:
         try:
             e = cmp.add_sbom_entry(
-                s, profile_id, package_name, package_version,
-                spdx_id, purl, supplier, source_url, source_available,
+                s,
+                profile_id,
+                package_name,
+                package_version,
+                spdx_id,
+                purl,
+                supplier,
+                source_url,
+                source_available,
             )
             s.commit()
             console.print(

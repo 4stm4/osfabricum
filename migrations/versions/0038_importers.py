@@ -43,8 +43,10 @@ def upgrade() -> None:
         "import_reports",
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column(
-            "import_job_id", sa.String(36),
-            sa.ForeignKey("import_jobs.id", ondelete="CASCADE"), nullable=False,
+            "import_job_id",
+            sa.String(36),
+            sa.ForeignKey("import_jobs.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("mapped_count", sa.Integer, nullable=False, server_default="0"),
         sa.Column("unknown_count", sa.Integer, nullable=False, server_default="0"),

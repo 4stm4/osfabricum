@@ -116,9 +116,7 @@ def test_update_profile_xdg_dirs(db_url, profile):
 
 
 def test_update_clears_cache(db_url, profile):
-    di.add_mime_association(
-        profile["id"], "text/html", "firefox.desktop", db_url=db_url
-    )
+    di.add_mime_association(profile["id"], "text/html", "firefox.desktop", db_url=db_url)
     di.render_desktop_integration(profile["id"], db_url=db_url)
     updated = di.update_desktop_integration_profile(
         profile["id"], xdg_data_dirs=["/usr/share"], db_url=db_url
@@ -133,9 +131,7 @@ def test_update_clears_cache(db_url, profile):
 
 
 def test_add_mime_association(db_url, profile):
-    a = di.add_mime_association(
-        profile["id"], "text/html", "firefox.desktop", db_url=db_url
-    )
+    a = di.add_mime_association(profile["id"], "text/html", "firefox.desktop", db_url=db_url)
     assert a["mime_type"] == "text/html"
     assert a["desktop_file"] == "firefox.desktop"
     assert a["association_type"] == "default"
@@ -167,13 +163,9 @@ def test_add_mime_association_removed_type(db_url, profile):
 
 
 def test_add_duplicate_mime_assoc_raises(db_url, profile):
-    di.add_mime_association(
-        profile["id"], "text/html", "firefox.desktop", db_url=db_url
-    )
+    di.add_mime_association(profile["id"], "text/html", "firefox.desktop", db_url=db_url)
     with pytest.raises(ValueError, match="already exists"):
-        di.add_mime_association(
-            profile["id"], "text/html", "firefox.desktop", db_url=db_url
-        )
+        di.add_mime_association(profile["id"], "text/html", "firefox.desktop", db_url=db_url)
 
 
 def test_add_mime_assoc_invalid_type(db_url, profile):
@@ -193,12 +185,8 @@ def test_add_mime_assoc_nonexistent_profile(db_url):
 
 
 def test_get_profile_includes_assocs(db_url, profile):
-    di.add_mime_association(
-        profile["id"], "text/html", "firefox.desktop", db_url=db_url
-    )
-    di.add_mime_association(
-        profile["id"], "application/pdf", "evince.desktop", db_url=db_url
-    )
+    di.add_mime_association(profile["id"], "text/html", "firefox.desktop", db_url=db_url)
+    di.add_mime_association(profile["id"], "application/pdf", "evince.desktop", db_url=db_url)
     detail = di.get_desktop_integration_profile(profile["id"], db_url=db_url)
     mime_types = {a["mime_type"] for a in detail["mime_associations"]}
     assert "text/html" in mime_types
@@ -211,9 +199,7 @@ def test_get_profile_includes_assocs(db_url, profile):
 
 
 def test_add_autostart_entry(db_url, profile):
-    e = di.add_autostart_entry(
-        profile["id"], "nm-applet", "/usr/bin/nm-applet", db_url=db_url
-    )
+    e = di.add_autostart_entry(profile["id"], "nm-applet", "/usr/bin/nm-applet", db_url=db_url)
     assert e["name"] == "nm-applet"
     assert e["exec_cmd"] == "/usr/bin/nm-applet"
     assert e["condition"] == "always"
@@ -251,20 +237,14 @@ def test_autostart_x11_condition(db_url, profile):
 
 
 def test_add_duplicate_autostart_raises(db_url, profile):
-    di.add_autostart_entry(
-        profile["id"], "nm-applet", "/usr/bin/nm-applet", db_url=db_url
-    )
+    di.add_autostart_entry(profile["id"], "nm-applet", "/usr/bin/nm-applet", db_url=db_url)
     with pytest.raises(ValueError, match="already exists"):
-        di.add_autostart_entry(
-            profile["id"], "nm-applet", "/usr/bin/nm-applet", db_url=db_url
-        )
+        di.add_autostart_entry(profile["id"], "nm-applet", "/usr/bin/nm-applet", db_url=db_url)
 
 
 def test_add_autostart_invalid_condition(db_url, profile):
     with pytest.raises(ValueError, match="unknown condition"):
-        di.add_autostart_entry(
-            profile["id"], "foo", "foo", condition="never", db_url=db_url
-        )
+        di.add_autostart_entry(profile["id"], "foo", "foo", condition="never", db_url=db_url)
 
 
 def test_add_autostart_nonexistent_profile(db_url):
@@ -273,9 +253,7 @@ def test_add_autostart_nonexistent_profile(db_url):
 
 
 def test_get_profile_includes_autostart(db_url, profile):
-    di.add_autostart_entry(
-        profile["id"], "nm-applet", "/usr/bin/nm-applet", db_url=db_url
-    )
+    di.add_autostart_entry(profile["id"], "nm-applet", "/usr/bin/nm-applet", db_url=db_url)
     detail = di.get_desktop_integration_profile(profile["id"], db_url=db_url)
     names = {e["name"] for e in detail["autostart_entries"]}
     assert "nm-applet" in names
@@ -330,11 +308,14 @@ def _setup_full_profile(profile_id: str, db_url: str) -> None:
         profile_id, "text/html", "firefox.desktop", association_type="default", db_url=db_url
     )
     di.add_mime_association(
-        profile_id, "text/html", "chromium.desktop", association_type="added", priority=1, db_url=db_url
+        profile_id,
+        "text/html",
+        "chromium.desktop",
+        association_type="added",
+        priority=1,
+        db_url=db_url,
     )
-    di.add_mime_association(
-        profile_id, "application/pdf", "evince.desktop", db_url=db_url
-    )
+    di.add_mime_association(profile_id, "application/pdf", "evince.desktop", db_url=db_url)
     di.add_autostart_entry(
         profile_id, "nm-applet", "/usr/bin/nm-applet", condition="graphical", db_url=db_url
     )
@@ -380,7 +361,16 @@ def test_render_user_dirs_defaults(db_url, profile):
 def test_render_user_dirs_all_dirs_present(db_url, profile):
     result = di.render_desktop_integration(profile["id"], db_url=db_url)
     user_dirs = result["rendered_user_dirs"]
-    for dir_name in ("DESKTOP", "DOWNLOAD", "DOCUMENTS", "MUSIC", "PICTURES", "VIDEOS", "TEMPLATES", "PUBLICSHARE"):
+    for dir_name in (
+        "DESKTOP",
+        "DOWNLOAD",
+        "DOCUMENTS",
+        "MUSIC",
+        "PICTURES",
+        "VIDEOS",
+        "TEMPLATES",
+        "PUBLICSHARE",
+    ):
         assert dir_name + "=" in user_dirs
 
 
@@ -415,8 +405,7 @@ def test_render_nonexistent_profile(db_url):
 
 def test_render_removed_section(db_url, profile):
     di.add_mime_association(
-        profile["id"], "image/jpeg", "gimp.desktop",
-        association_type="removed", db_url=db_url
+        profile["id"], "image/jpeg", "gimp.desktop", association_type="removed", db_url=db_url
     )
     result = di.render_desktop_integration(profile["id"], db_url=db_url)
     assert "[Removed Associations]" in result["rendered_mimeapps"]
@@ -438,8 +427,14 @@ def test_valid_conditions():
 
 def test_valid_xdg_dirs():
     expected = {
-        "DESKTOP", "DOWNLOAD", "DOCUMENTS", "MUSIC",
-        "PICTURES", "VIDEOS", "TEMPLATES", "PUBLICSHARE",
+        "DESKTOP",
+        "DOWNLOAD",
+        "DOCUMENTS",
+        "MUSIC",
+        "PICTURES",
+        "VIDEOS",
+        "TEMPLATES",
+        "PUBLICSHARE",
     }
     assert di.VALID_XDG_DIRS == expected
 

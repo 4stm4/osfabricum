@@ -1,7 +1,9 @@
 """M51 — Cache / Mirror / Offline designer API."""
 
 from __future__ import annotations
+
 from typing import Any
+
 from fastapi import APIRouter, Request
 
 from osfabricum import mirror
@@ -64,6 +66,7 @@ def create_profile(req: Request, body: dict) -> dict:
             return _profile_dict(p)
         except (ValueError, KeyError) as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
@@ -75,6 +78,7 @@ def get_profile(req: Request, profile_id: str) -> dict:
             return _profile_dict(p)
         except KeyError as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
@@ -87,9 +91,11 @@ def update_profile(req: Request, profile_id: str, body: dict) -> dict:
             return _profile_dict(p)
         except KeyError as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
@@ -106,6 +112,7 @@ def list_endpoints(req: Request, profile_id: str) -> list[dict]:
             return [_endpoint_dict(e) for e in eps]
         except KeyError as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
@@ -129,6 +136,7 @@ def add_endpoint(req: Request, profile_id: str, body: dict) -> dict:
             return _endpoint_dict(ep)
         except KeyError as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
@@ -145,6 +153,7 @@ def list_rules(req: Request, profile_id: str) -> list[dict]:
             return [_rule_dict(r) for r in rules]
         except KeyError as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
@@ -166,9 +175,11 @@ def add_rule(req: Request, profile_id: str, body: dict) -> dict:
             return _rule_dict(rule)
         except KeyError as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
@@ -191,6 +202,7 @@ def render(req: Request, profile_id: str) -> dict:
             }
         except KeyError as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
@@ -199,7 +211,7 @@ def render(req: Request, profile_id: str) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def _profile_dict( p: Any) -> dict:
+def _profile_dict(p: Any) -> dict:
     return {
         "id": p.id,
         "name": p.name,
@@ -215,7 +227,7 @@ def _profile_dict( p: Any) -> dict:
     }
 
 
-def _endpoint_dict( e: Any) -> dict:
+def _endpoint_dict(e: Any) -> dict:
     return {
         "id": e.id,
         "profile_id": e.profile_id,
@@ -227,7 +239,7 @@ def _endpoint_dict( e: Any) -> dict:
     }
 
 
-def _rule_dict( r: Any) -> dict:
+def _rule_dict(r: Any) -> dict:
     return {
         "id": r.id,
         "profile_id": r.profile_id,

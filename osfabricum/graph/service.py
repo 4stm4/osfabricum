@@ -28,22 +28,18 @@ VALID_GRAPH_KINDS: frozenset[str] = frozenset(
 )
 
 
-def list_graph_kinds(session: "Session") -> list[GraphKind]:
-    return list(
-        session.scalars(select(GraphKind).order_by(GraphKind.display_order)).all()
-    )
+def list_graph_kinds(session: Session) -> list[GraphKind]:
+    return list(session.scalars(select(GraphKind).order_by(GraphKind.display_order)).all())
 
 
-def list_graph_snapshots(
-    session: "Session", kind: str | None = None
-) -> list[GraphSnapshot]:
+def list_graph_snapshots(session: Session, kind: str | None = None) -> list[GraphSnapshot]:
     q = select(GraphSnapshot).order_by(GraphSnapshot.created_at.desc())
     if kind is not None:
         q = q.where(GraphSnapshot.kind == kind)
     return list(session.scalars(q).all())
 
 
-def get_graph_snapshot(session: "Session", snapshot_id: str) -> GraphSnapshot:
+def get_graph_snapshot(session: Session, snapshot_id: str) -> GraphSnapshot:
     s = session.get(GraphSnapshot, snapshot_id)
     if s is None:
         raise KeyError(f"Graph snapshot {snapshot_id!r} not found")
@@ -51,15 +47,13 @@ def get_graph_snapshot(session: "Session", snapshot_id: str) -> GraphSnapshot:
 
 
 def compute_graph(
-    session: "Session",
+    session: Session,
     kind: str,
     distribution_id: str | None = None,
     root_node: str | None = None,
 ) -> GraphSnapshot:
     if kind not in VALID_GRAPH_KINDS:
-        raise ValueError(
-            f"Invalid graph kind {kind!r}. Valid: {sorted(VALID_GRAPH_KINDS)}"
-        )
+        raise ValueError(f"Invalid graph kind {kind!r}. Valid: {sorted(VALID_GRAPH_KINDS)}")
     if kind == "package":
         graph = _compute_package_graph(session, root_node)
     elif kind == "layer":
@@ -71,7 +65,9 @@ def compute_graph(
     content_hash = "sha256:" + hashlib.sha256(graph_json.encode()).hexdigest()
 
     snap = GraphSnapshot(
-        id=_uuid(), kind=kind, distribution_id=distribution_id,
+        id=_uuid(),
+        kind=kind,
+        distribution_id=distribution_id,
         root_node=root_node,
         rendered_graph_json=graph_json,
         node_count=len(graph["nodes"]),
@@ -86,27 +82,31 @@ def compute_graph(
 
 
 def compute_reverse_graph(
-    session: "Session",
+    session: Session,
     kind: str,
     node: str,
     distribution_id: str | None = None,
 ) -> GraphSnapshot:
     """Compute 'who depends on <node>'."""
     if kind not in VALID_GRAPH_KINDS:
-        raise ValueError(
-            f"Invalid graph kind {kind!r}. Valid: {sorted(VALID_GRAPH_KINDS)}"
-        )
+        raise ValueError(f"Invalid graph kind {kind!r}. Valid: {sorted(VALID_GRAPH_KINDS)}")
     if kind == "package":
         graph = _compute_package_reverse(session, node)
     else:
-        graph = {"nodes": [{"id": node, "label": node}], "edges": [],
-                 "kind": kind, "mode": "reverse"}
+        graph = {
+            "nodes": [{"id": node, "label": node}],
+            "edges": [],
+            "kind": kind,
+            "mode": "reverse",
+        }
 
     graph_json = json.dumps(graph, sort_keys=True)
     content_hash = "sha256:" + hashlib.sha256(graph_json.encode()).hexdigest()
 
     snap = GraphSnapshot(
-        id=_uuid(), kind=kind, distribution_id=distribution_id,
+        id=_uuid(),
+        kind=kind,
+        distribution_id=distribution_id,
         root_node=f"reverse:{node}",
         rendered_graph_json=graph_json,
         node_count=len(graph["nodes"]),
@@ -120,9 +120,7 @@ def compute_reverse_graph(
     return snap
 
 
-def _compute_package_graph(
-    session: "Session", root_node: str | None
-) -> dict[str, Any]:
+def _compute_package_graph(session: Session, root_node: str | None) -> dict[str, Any]:
     deps = session.scalars(select(PackageDependency)).all()
     pkgs = {p.name for p in session.scalars(select(Package)).all()}
 
@@ -155,7 +153,7 @@ def _compute_package_graph(
     return {"kind": "package", "nodes": nodes_list, "edges": edges}
 
 
-def _compute_package_reverse(session: "Session", node: str) -> dict[str, Any]:
+def _compute_package_reverse(session: Session, node: str) -> dict[str, Any]:
     deps = session.scalars(
         select(PackageDependency).where(PackageDependency.dep_name == node)
     ).all()
@@ -174,15 +172,14 @@ def _compute_package_reverse(session: "Session", node: str) -> dict[str, Any]:
         edges.append({"from": src, "to": node, "type": dep.dep_type})
 
     return {
-        "kind": "package", "mode": "reverse",
+        "kind": "package",
+        "mode": "reverse",
         "nodes": [{"id": n, "label": n} for n in sorted(nodes_set)],
         "edges": edges,
     }
 
 
-def _compute_layer_graph(
-    session: "Session", distribution_id: str | None
-) -> dict[str, Any]:
+def _compute_layer_graph(session: Session, distribution_id: str | None) -> dict[str, Any]:
     q = select(LayerEntry).order_by(LayerEntry.priority, LayerEntry.name)
     entries = session.scalars(q).all()
 
@@ -193,8 +190,7 @@ def _compute_layer_graph(
         if not e.is_enabled:
             continue
         node_id = f"{e.layer_kind}:{e.name}"
-        nodes.append({"id": node_id, "label": e.name, "kind": e.layer_kind,
-                      "priority": e.priority})
+        nodes.append({"id": node_id, "label": e.name, "kind": e.layer_kind, "priority": e.priority})
         if prev is not None:
             edges.append({"from": prev, "to": node_id, "type": "priority-order"})
         prev = node_id
@@ -204,6 +200,8 @@ def _compute_layer_graph(
 
 def _compute_stub_graph(kind: str, root_node: str | None) -> dict[str, Any]:
     return {
-        "kind": kind, "nodes": [], "edges": [],
+        "kind": kind,
+        "nodes": [],
+        "edges": [],
         "note": f"{kind} graph computation requires {kind}-specific data collection.",
     }

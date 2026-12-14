@@ -35,8 +35,11 @@ def add_trace(
     """Record an explain trace."""
     with sync_session(_db()) as s:
         t = explain_svc.add_trace(
-            s, target_kind=target_kind, target_key=target_key,
-            reason_kind=reason_kind, reason_detail=reason_detail,
+            s,
+            target_kind=target_kind,
+            target_key=target_key,
+            reason_kind=reason_kind,
+            reason_detail=reason_detail,
             build_id=build_id,
         )
         s.commit()

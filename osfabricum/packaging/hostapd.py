@@ -34,8 +34,8 @@ from sqlalchemy import select
 
 from osfabricum.db.models import Artifact
 from osfabricum.db.session import sync_session
-from osfabricum.store.ingest import ingest_blob
 from osfabricum.packaging.registry import register
+from osfabricum.store.ingest import ingest_blob
 
 HOSTAPD_VERSION = "2.10"
 HOSTAPD_URL = f"https://w1.fi/releases/hostapd-{HOSTAPD_VERSION}.tar.gz"
@@ -139,7 +139,9 @@ def _store_key(arch: str) -> str:
     return f"packages/hostapd/{HOSTAPD_VERSION}-v2/{arch}/hostapd.ofpkg"
 
 
-def _run(cmd: list[str], *, cwd: Path, logs: list[str], extra_env: dict[str, str] | None = None) -> None:
+def _run(
+    cmd: list[str], *, cwd: Path, logs: list[str], extra_env: dict[str, str] | None = None
+) -> None:
     env = os.environ.copy()
     if extra_env:
         env.update(extra_env)
@@ -158,14 +160,24 @@ def _install_build_deps(logs: list[str]) -> None:
     logs.append("[hostapd] running apt-get update…")
     subprocess.run(
         ["apt-get", "update", "-qq"],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
         env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"},
     )
     logs.append("[hostapd] installing build dependencies via apt-get…")
     proc = subprocess.run(
-        ["apt-get", "install", "-y", "--no-install-recommends",
-         "pkg-config", "libnl-3-dev", "libnl-genl-3-dev", "libssl-dev"],
-        capture_output=True, text=True,
+        [
+            "apt-get",
+            "install",
+            "-y",
+            "--no-install-recommends",
+            "pkg-config",
+            "libnl-3-dev",
+            "libnl-genl-3-dev",
+            "libssl-dev",
+        ],
+        capture_output=True,
+        text=True,
         env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"},
     )
     if proc.returncode != 0:
@@ -242,10 +254,14 @@ def _pack_ofpkg(destdir: Path, arch: str) -> bytes:
         "build_system": "make",
     }
     manifest_bytes = json.dumps(manifest, indent=2, sort_keys=True).encode()
-    sbom = json.dumps({
-        "bomFormat": "CycloneDX", "specVersion": "1.4",
-        "components": [{"name": "hostapd", "version": HOSTAPD_VERSION}],
-    }, indent=2).encode()
+    sbom = json.dumps(
+        {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.4",
+            "components": [{"name": "hostapd", "version": HOSTAPD_VERSION}],
+        },
+        indent=2,
+    ).encode()
     checksums = (
         f"{_sha256(manifest_bytes)}  manifest.json\n"
         f"{_sha256(files_tar)}  files.tar.gz\n"
@@ -316,7 +332,8 @@ def build_hostapd(
         logs.append(f"[hostapd] compiling with -j{jobs}…")
         _run(
             ["make", f"-j{jobs}"],
-            cwd=src_dir, logs=logs,
+            cwd=src_dir,
+            logs=logs,
             extra_env={"EXTRA_CFLAGS": "-Os -Wno-error"},
         )
 

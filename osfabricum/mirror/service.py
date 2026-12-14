@@ -20,20 +20,16 @@ from osfabricum.db.models import (
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-VALID_CACHE_POLICIES: frozenset[str] = frozenset(
-    {"always", "prefer", "bypass", "offline-only"}
-)
+VALID_CACHE_POLICIES: frozenset[str] = frozenset({"always", "prefer", "bypass", "offline-only"})
 
 # ---------------------------------------------------------------------------
 # Cache policy kinds
 # ---------------------------------------------------------------------------
 
 
-def list_cache_policy_kinds(session: "Session") -> list[CachePolicyKind]:
+def list_cache_policy_kinds(session: Session) -> list[CachePolicyKind]:
     return list(
-        session.scalars(
-            select(CachePolicyKind).order_by(CachePolicyKind.display_order)
-        ).all()
+        session.scalars(select(CachePolicyKind).order_by(CachePolicyKind.display_order)).all()
     )
 
 
@@ -43,7 +39,7 @@ def list_cache_policy_kinds(session: "Session") -> list[CachePolicyKind]:
 
 
 def create_mirror_profile(
-    session: "Session",
+    session: Session,
     name: str,
     distribution_id: str | None = None,
     description: str = "",
@@ -79,7 +75,7 @@ def create_mirror_profile(
 
 
 def list_mirror_profiles(
-    session: "Session",
+    session: Session,
     distribution_id: str | None = None,
 ) -> list[MirrorProfile]:
     q = select(MirrorProfile).order_by(MirrorProfile.name)
@@ -88,16 +84,14 @@ def list_mirror_profiles(
     return list(session.scalars(q).all())
 
 
-def get_mirror_profile(session: "Session", profile_id: str) -> MirrorProfile:
+def get_mirror_profile(session: Session, profile_id: str) -> MirrorProfile:
     p = session.get(MirrorProfile, profile_id)
     if p is None:
         raise KeyError(f"Mirror profile {profile_id!r} not found")
     return p
 
 
-def update_mirror_profile(
-    session: "Session", profile_id: str, **kwargs: object
-) -> MirrorProfile:
+def update_mirror_profile(session: Session, profile_id: str, **kwargs: object) -> MirrorProfile:
     p = get_mirror_profile(session, profile_id)
     for key, val in kwargs.items():
         setattr(p, key, val)
@@ -113,7 +107,7 @@ def update_mirror_profile(
 
 
 def add_mirror_endpoint(
-    session: "Session",
+    session: Session,
     profile_id: str,
     url: str,
     priority: int = 0,
@@ -151,7 +145,7 @@ def add_mirror_endpoint(
     return ep
 
 
-def list_mirror_endpoints(session: "Session", profile_id: str) -> list[MirrorEndpoint]:
+def list_mirror_endpoints(session: Session, profile_id: str) -> list[MirrorEndpoint]:
     get_mirror_profile(session, profile_id)
     return list(
         session.scalars(
@@ -168,7 +162,7 @@ def list_mirror_endpoints(session: "Session", profile_id: str) -> list[MirrorEnd
 
 
 def add_cache_rule(
-    session: "Session",
+    session: Session,
     profile_id: str,
     source_pattern: str,
     cache_policy: str = "prefer",
@@ -176,8 +170,7 @@ def add_cache_rule(
 ) -> CachePriorityRule:
     if cache_policy not in VALID_CACHE_POLICIES:
         raise ValueError(
-            f"Invalid cache_policy {cache_policy!r}. "
-            f"Valid: {sorted(VALID_CACHE_POLICIES)}"
+            f"Invalid cache_policy {cache_policy!r}. Valid: {sorted(VALID_CACHE_POLICIES)}"
         )
     get_mirror_profile(session, profile_id)
     existing = session.scalar(
@@ -205,9 +198,7 @@ def add_cache_rule(
     return rule
 
 
-def list_cache_rules(
-    session: "Session", profile_id: str
-) -> list[CachePriorityRule]:
+def list_cache_rules(session: Session, profile_id: str) -> list[CachePriorityRule]:
     get_mirror_profile(session, profile_id)
     return list(
         session.scalars(
@@ -223,7 +214,7 @@ def list_cache_rules(
 # ---------------------------------------------------------------------------
 
 
-def render_mirror_config(session: "Session", profile_id: str) -> MirrorProfile:
+def render_mirror_config(session: Session, profile_id: str) -> MirrorProfile:
     p = get_mirror_profile(session, profile_id)
     endpoints = list_mirror_endpoints(session, profile_id)
     rules = list_cache_rules(session, profile_id)
@@ -260,9 +251,7 @@ def _render_config(
         for ep in endpoints:
             default_marker = "  (DEFAULT)" if ep.is_default else ""
             auth_note = "  [auth]" if ep.requires_auth else ""
-            lines.append(
-                f"  priority={ep.priority:3d}  {ep.url}{default_marker}{auth_note}"
-            )
+            lines.append(f"  priority={ep.priority:3d}  {ep.url}{default_marker}{auth_note}")
     else:
         lines.append("  # No mirror endpoints defined — using upstream sources directly")
 
@@ -284,7 +273,7 @@ def _render_config(
 # ---------------------------------------------------------------------------
 
 
-def _invalidate(session: "Session", profile_id: str) -> None:
+def _invalidate(session: Session, profile_id: str) -> None:
     p = session.get(MirrorProfile, profile_id)
     if p is not None:
         p.content_hash = None

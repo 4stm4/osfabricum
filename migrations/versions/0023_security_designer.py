@@ -36,11 +36,12 @@ def upgrade() -> None:
     )
 
     # Extend existing security_profiles stub with M47 columns
-    existing_cols = {
-        col["name"] for col in sa.inspect(bind).get_columns("security_profiles")
-    }
+    existing_cols = {col["name"] for col in sa.inspect(bind).get_columns("security_profiles")}
     for col_name, col_def in [
-        ("mac_policy", sa.Column("mac_policy", sa.String(32), nullable=False, server_default="none")),
+        (
+            "mac_policy",
+            sa.Column("mac_policy", sa.String(32), nullable=False, server_default="none"),
+        ),
         ("description", sa.Column("description", sa.Text, nullable=False, server_default="")),
         ("rendered_sysctl", sa.Column("rendered_sysctl", sa.Text, nullable=True)),
         ("rendered_mac_rules", sa.Column("rendered_mac_rules", sa.Text, nullable=True)),
@@ -108,7 +109,10 @@ def upgrade() -> None:
         sa.Column("module_args", sa.Text, nullable=True),
         sa.Column("priority", sa.Integer, nullable=False, default=100),
         sa.UniqueConstraint(
-            "profile_id", "service", "module_type", "module_path",
+            "profile_id",
+            "service",
+            "module_type",
+            "module_path",
             name="uq_pam_rules_profile_svc_type_module",
         ),
     )
@@ -128,13 +132,9 @@ def upgrade() -> None:
         sa.Column("drop_caps", sa.Text, nullable=True),
         sa.Column("no_new_privs", sa.Boolean, nullable=False, default=False),
         sa.Column("description", sa.Text, nullable=False, default=""),
-        sa.UniqueConstraint(
-            "profile_id", "executable", name="uq_capability_grants_profile_exec"
-        ),
+        sa.UniqueConstraint("profile_id", "executable", name="uq_capability_grants_profile_exec"),
     )
-    op.create_index(
-        "ix_capability_grants_profile_id", "capability_grants", ["profile_id"]
-    )
+    op.create_index("ix_capability_grants_profile_id", "capability_grants", ["profile_id"])
 
     # Seed MAC kinds
     from osfabricum.db.seed_data import SECURITY_MAC_KINDS  # noqa: PLC0415
@@ -146,10 +146,7 @@ def upgrade() -> None:
         sa.column("display_order", sa.Integer),
     )
     existing = {
-        row[0]
-        for row in bind.execute(
-            sa.text("SELECT name FROM security_mac_kinds")
-        ).fetchall()
+        row[0] for row in bind.execute(sa.text("SELECT name FROM security_mac_kinds")).fetchall()
     }
     for name, description, display_order in SECURITY_MAC_KINDS:
         if name in existing:

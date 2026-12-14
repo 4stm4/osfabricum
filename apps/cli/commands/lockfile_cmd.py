@@ -24,11 +24,14 @@ def generate_lockfile(
 ) -> None:
     """Create a new lockfile."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         lf = lf_svc.create_lockfile(
-            s, distribution_id=distribution_id,
-            profile_id=profile_id, build_id=build_id,
+            s,
+            distribution_id=distribution_id,
+            profile_id=profile_id,
+            build_id=build_id,
             lock_version=lock_version,
         )
         s.commit()
@@ -43,6 +46,7 @@ def render_lockfile(
 ) -> None:
     """Render lockfile as INI text."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         try:
@@ -63,6 +67,7 @@ def diff_lockfiles(
 ) -> None:
     """Diff two lockfiles."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         try:
@@ -85,6 +90,7 @@ def list_lockfiles(
 ) -> None:
     """List lockfiles."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         lfs = lf_svc.list_lockfiles(s, distribution_id=distribution_id)
@@ -92,4 +98,7 @@ def list_lockfiles(
         typer.echo("(no lockfiles)")
         return
     for lf in lfs:
-        typer.echo(f"{lf.id[:8]}  dist={lf.distribution_id or '—'}  v={lf.lock_version}  hash={lf.content_hash or '—'}")
+        typer.echo(
+            f"{lf.id[:8]}  dist={lf.distribution_id or '—'}  v={lf.lock_version}"
+            f"  hash={lf.content_hash or '—'}"
+        )

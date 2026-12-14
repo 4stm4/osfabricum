@@ -15,7 +15,6 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from osfabricum import orchestrator
-from osfabricum.resolver import resolve_plan
 from osfabricum.security.auth_policy import WriteAuthDep
 
 router = APIRouter(prefix="/v1/plan", tags=["plan"])
@@ -57,10 +56,11 @@ def get_plan(
 ) -> dict[str, Any]:
     """Resolve and return a build plan without building."""
     try:
-        plan = resolve_plan(distribution, profile, board, db_url=_db(request))
+        return orchestrator.resolve_plan_request(
+            distribution=distribution, profile=profile, board=board, db_url=_db(request)
+        )
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
-    return plan.to_dict()
 
 
 @router.post("")

@@ -17,18 +17,22 @@ _DB = typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
 
 @importers_app.command("run")
 def run_import(
-    import_kind: Annotated[str, typer.Argument(help="buildroot|openwrt|yocto|debian|alpine|nixos|rootfs|image|kconfig")],
+    import_kind: Annotated[
+        str, typer.Argument(help="buildroot|openwrt|yocto|debian|alpine|nixos|rootfs|image|kconfig")
+    ],
     source_file: Annotated[Path, typer.Argument(help="Path to source config file")],
     db_url: Annotated[str | None, _DB] = None,
 ) -> None:
     """Run an import job from a source config file."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     source_data = source_file.read_text()
     with sync_session(url) as s:
         try:
             job = imp_svc.create_import_job(
-                s, import_kind=import_kind,
+                s,
+                import_kind=import_kind,
                 source_data=source_data,
                 source_filename=str(source_file),
             )
@@ -53,6 +57,7 @@ def list_jobs(
 ) -> None:
     """List import jobs."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         jobs = imp_svc.list_import_jobs(s, import_kind=import_kind)
@@ -70,6 +75,7 @@ def show_job(
 ) -> None:
     """Show import job report."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         try:

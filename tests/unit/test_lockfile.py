@@ -13,6 +13,7 @@ DIST_ID = "dist-uuid-0062"
 @pytest.fixture()
 def db_engine(tmp_path):
     from sqlalchemy import create_engine
+
     url = f"sqlite:///{tmp_path}/test_lockfile.db"
     engine = create_engine(url)
     Base.metadata.create_all(engine)
@@ -22,6 +23,7 @@ def db_engine(tmp_path):
 @pytest.fixture()
 def session(db_engine):
     from sqlalchemy.orm import Session
+
     with Session(db_engine) as s:
         yield s
 
@@ -36,6 +38,7 @@ def lf(session):
 # ---------------------------------------------------------------------------
 # create_lockfile
 # ---------------------------------------------------------------------------
+
 
 def test_create_defaults(session):
     obj = lf_svc.create_lockfile(session, distribution_id=DIST_ID)
@@ -55,6 +58,7 @@ def test_create_with_version(session):
 # list_lockfiles
 # ---------------------------------------------------------------------------
 
+
 def test_list_empty(session):
     assert lf_svc.list_lockfiles(session) == []
 
@@ -71,6 +75,7 @@ def test_list_by_dist(session, lf):
 # get_lockfile
 # ---------------------------------------------------------------------------
 
+
 def test_get_existing(session, lf):
     fetched = lf_svc.get_lockfile(session, lf.id)
     assert fetched.id == lf.id
@@ -85,10 +90,14 @@ def test_get_missing_raises(session):
 # add_lockfile_entry
 # ---------------------------------------------------------------------------
 
+
 def test_add_entry(session, lf):
     entry = lf_svc.add_lockfile_entry(
-        session, lockfile_id=lf.id,
-        entry_kind="package", entry_key="busybox", version="1.36.1",
+        session,
+        lockfile_id=lf.id,
+        entry_kind="package",
+        entry_key="busybox",
+        version="1.36.1",
     )
     session.commit()
     assert entry.id
@@ -123,6 +132,7 @@ def test_add_entry_invalid_kind(session, lf):
 # list_lockfile_entries
 # ---------------------------------------------------------------------------
 
+
 def test_list_entries(session, lf):
     lf_svc.add_lockfile_entry(session, lf.id, "package", "bash", "5.2")
     lf_svc.add_lockfile_entry(session, lf.id, "kernel", "linux", "6.6")
@@ -137,6 +147,7 @@ def test_list_entries(session, lf):
 # ---------------------------------------------------------------------------
 # render_lockfile
 # ---------------------------------------------------------------------------
+
 
 def test_render_sets_hash(session, lf):
     lf_svc.add_lockfile_entry(session, lf.id, "package", "busybox", "1.36.1")
@@ -165,6 +176,7 @@ def test_render_missing_raises(session):
 # ---------------------------------------------------------------------------
 # diff_lockfiles
 # ---------------------------------------------------------------------------
+
 
 def test_diff_lockfiles(session):
     lf_a = lf_svc.create_lockfile(session, distribution_id=DIST_ID, lock_version="1")

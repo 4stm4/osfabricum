@@ -22,28 +22,22 @@
     nav button:hover { color: var(--fg); }
     .layout { display: flex; height: calc(100vh - 90px); overflow: hidden; }
     .list-pane { width: 420px; min-width: 320px; border-right: 1px solid var(--border); overflow-y: auto; flex-shrink: 0; }
-    .detail-pane { flex: 1; overflow-y: auto; padding: 0; }
+    .detail-pane { flex: 1; min-width: 0; overflow-y: auto; padding: 0; }
     .detail-empty { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--muted); }
 
     /* Build list */
-    .build-row { padding: 12px 16px; border-bottom: 1px solid var(--border); cursor: pointer; position: relative; }
+    .build-row { display: flex; align-items: center; padding-right: 8px; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; }
     .build-row:hover { background: var(--panel); }
-    .build-row.selected { background: var(--panel2); border-left: 3px solid var(--accent); padding-left: 13px; }
-    .build-row-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+    .build-row.selected { background: var(--panel2); border-left-color: var(--accent); }
+    .build-row-link { flex: 1; min-width: 0; padding: 12px 8px 12px 13px; color: inherit; text-decoration: none; }
+    .build-row-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
     .build-name { font-weight: 600; }
-    .build-meta { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
-    .build-del-btn { opacity: 0; position: absolute; top: 10px; right: 8px; background: none; border: none; color: var(--muted); font-size: 14px; cursor: pointer; padding: 2px 5px; border-radius: 4px; line-height: 1; }
-    .build-row:hover .build-del-btn { opacity: 1; }
+    .build-meta { color: var(--muted); font-size: 12px; }
+    .build-del-btn { background: none; border: none; color: var(--muted); font-size: 14px; cursor: pointer; padding: 5px; border-radius: 4px; line-height: 1; }
     .build-del-btn:hover { background: rgba(255,80,80,.15); color: var(--red); }
     .bulk-del-wrap { display: flex; gap: 6px; align-items: center; }
     .bulk-del-btn { background: none; border: 1px solid var(--border); color: var(--muted); font-size: 11px; padding: 2px 8px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
     .bulk-del-btn:hover { border-color: var(--red); color: var(--red); background: rgba(255,80,80,.08); }
-    .progress-bar-wrap { height: 3px; background: var(--border); border-radius: 2px; margin-top: 6px; }
-    .progress-bar-fill { height: 3px; border-radius: 2px; transition: width .4s; }
-    .fill-running { background: var(--yellow); }
-    .fill-success { background: var(--green); }
-    .fill-failed { background: var(--red); }
-    .fill-queued { background: var(--muted); }
 
     /* Badges */
     .badge { padding: 2px 7px; border-radius: 10px; font-size: 11px; font-weight: 500; white-space: nowrap; }
@@ -57,19 +51,9 @@
     .detail-header { padding: 16px 20px; border-bottom: 1px solid var(--border); background: var(--panel); }
     .detail-title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
     .detail-sub { color: var(--muted); font-size: 12px; font-family: monospace; }
-    .detail-stats { display: flex; gap: 20px; margin-top: 12px; flex-wrap: wrap; }
-    .stat { }
-    .stat-val { font-size: 18px; font-weight: 700; }
-    .stat-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; }
-    .stat-val.green { color: var(--green); }
-    .stat-val.yellow { color: var(--yellow); }
-    .stat-val.red { color: var(--red); }
-
-    /* Big progress bar */
-    .big-progress { padding: 12px 20px; border-bottom: 1px solid var(--border); }
-    .big-progress-bar { height: 6px; background: var(--border); border-radius: 4px; overflow: hidden; }
-    .big-progress-fill { height: 6px; border-radius: 4px; transition: width .5s; }
-    .big-progress-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .detail-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .action-error { margin: 8px 0 0; color: var(--red); }
+    .action-error:empty { display: none; }
 
     /* Steps */
     .steps-section { padding: 16px 20px; border-bottom: 1px solid var(--border); }
@@ -111,10 +95,10 @@
     th { color: var(--muted); font-weight: 500; text-transform: uppercase; font-size: 11px; }
     .mono { font-family: "SF Mono", Menlo, monospace; }
     .empty { color: var(--muted); padding: 32px; text-align: center; }
-    button.act { background: var(--panel); border: 1px solid var(--border); color: var(--fg); padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; }
-    button.act:hover { border-color: var(--accent); }
-    .new-build-link { display: inline-block; margin-bottom: 16px; color: var(--accent); text-decoration: none; font-size: 13px; }
-    .new-build-link:hover { text-decoration: underline; }
+    .act { background: var(--panel); border: 1px solid var(--border); color: var(--fg); padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; text-decoration: none; }
+    .act:hover { border-color: var(--accent); }
+    .act.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+    .act:disabled { cursor: default; opacity: .65; }
     .list-header { padding: 10px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
     .list-header-title { font-size: 12px; text-transform: uppercase; color: var(--muted); letter-spacing: .05em; }
 
@@ -143,6 +127,14 @@
     .pkg-msg { margin-top: 10px; font-size: 12px; }
     .pkg-msg.ok { color: var(--green); }
     .pkg-msg.err { color: var(--red); }
+    @media (max-width: 760px) {
+      nav { overflow-x: auto; padding: 0 8px; }
+      .layout { display: flex; flex-direction: column; height: auto; overflow: visible; }
+      .list-pane { width: 100%; min-width: 0; border-right: 0; }
+      .layout.has-selection .detail-pane { order: -1; }
+      .list-header { flex-wrap: wrap; gap: 8px; }
+      .detail-empty { padding: 16px; }
+    }
   </style>
 </head>
 <body>
@@ -150,7 +142,7 @@
   <h1>⚙ OSFabricum</h1>
   <span class="ver" id="version"></span>
   <div style="margin-left:auto;display:flex;gap:8px">
-    <button class="act" onclick="refreshAll()">↻ Refresh</button>
+    <button class="act" onclick="renderApp()">↻ Refresh</button>
   </div>
 </header>
 <nav>
@@ -166,11 +158,10 @@
 <script>
 // ── state ────────────────────────────────────────────────────────────────────
 let currentTab = 'builds';
-let selectedBuildId = null;
-let buildsCache = [];
-let detailCache = {};
+let selectedBuildId = /^\/builds\/([\w-]+)\/?$/.exec(location.pathname)?.[1] ?? null;
+let rebuilding = false;
+let rebuildError = '';
 let autoRefreshTimer = null;
-let sseSource = null;
 let renderEpoch = 0; // incremented on every renderApp() call to cancel stale renders
 
 // ── api helpers ───────────────────────────────────────────────────────────────
@@ -190,10 +181,18 @@ async function workerRequest(path, options = {}) {
   return fetch(path, {...options, headers});
 }
 
-function escapeWorkerText(value) {
+function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[char]);
+}
+
+function buildHref(id) {
+  return `/builds/${encodeURIComponent(id)}`;
+}
+
+function isActiveBuild(build) {
+  return build.status === 'running' || build.status === 'queued';
 }
 
 function fmtDate(iso) {
@@ -222,18 +221,10 @@ function fmtDur(startIso, endIso) {
   return Math.floor(s / 60) + 'm ' + (s % 60) + 's';
 }
 
-function elapsed(isoStart) {
-  if (!isoStart) return '—';
-  const s = Math.floor((Date.now() - parseUTC(isoStart).getTime()) / 1000);
-  if (s < 60) return s + 's';
-  if (s < 3600) return Math.floor(s/60) + 'm ' + (s%60) + 's';
-  return Math.floor(s/3600) + 'h ' + Math.floor((s%3600)/60) + 'm';
-}
-
 function badge(status) {
   const cls = { success:'s-success', failed:'s-failed', running:'s-running',
                 queued:'s-queued', cancelled:'s-cancelled' }[status] || 's-queued';
-  return `<span class="badge ${cls}">${status}</span>`;
+  return `<span class="badge ${cls}">${escapeHtml(status)}</span>`;
 }
 
 // ── build progress helpers ────────────────────────────────────────────────────
@@ -243,49 +234,41 @@ function extractPlan(events) {
 }
 
 function computeStepStates(plan, events) {
-  if (!plan) return [];
-  const steps = (plan.required_jobs || []).map(j => ({
-    name: j, status: 'pending', startedAt: null, endedAt: null, error: null
-  }));
-  // build reverse index: base kind (before ':') → step entry
-  const byBase = {};
-  const byFull = {};
-  steps.forEach(s => {
-    byFull[s.name] = s;
-    const base = s.name.split(':')[0];
-    if (!byBase[base]) byBase[base] = [];
-    byBase[base].push(s);
-  });
+  const pending = name => ({ name, status: 'pending', startedAt: null, endedAt: null, error: null });
+  const steps = new Map((plan?.required_jobs || []).map(name => [name, pending(name)]));
 
-  events.forEach(ev => {
-    const stepName = ev.payload?.step;
-    if (!stepName) return;
-    // exact match first, then base-kind match (e.g. "kernel.build" → "kernel.build:linux-rpi")
-    const step = byFull[stepName] || (byBase[stepName] || [])[0];
-    if (!step) return;
+  for (const ev of events) {
+    const name = ev.payload?.step;
+    if (!name || !['step.start', 'step.done', 'step.failed'].includes(ev.event_type)) continue;
+    const planned = (plan?.required_jobs || []).find(job => job.startsWith(name + ':'));
+    const key = steps.has(name) ? name : planned || name;
+    const step = steps.get(key) || pending(key);
     if (ev.event_type === 'step.start') {
-      step.status = 'running'; step.startedAt = ev.ts;
+      step.status = 'running';
+      step.startedAt = ev.ts;
+      step.endedAt = step.error = null;
     } else if (ev.event_type === 'step.done') {
       step.status = 'done'; step.endedAt = ev.ts;
-    } else if (ev.event_type === 'step.failed') {
+    } else {
       step.status = 'failed'; step.error = ev.payload?.error || 'failed'; step.endedAt = ev.ts;
     }
-  });
-  return steps;
+    steps.set(key, step);
+  }
+  return Array.from(steps.values());
 }
 
-function progressFromEvents(events, plan) {
-  const total = (plan?.required_jobs || []).length;
-  if (!total) return 0;
-  const doneCount = events.filter(e =>
-    e.event_type === 'step.done' || e.event_type === 'step.failed'
-  ).length;
-  return Math.round((doneCount / total) * 100);
-}
-
-function buildStartedAt(events) {
-  const ev = events.find(e => e.event_type === 'build.start' || e.event_type === 'build.request');
-  return ev?.ts || null;
+function runningStepLabel(name) {
+  const [kind, item] = name.split(':', 2);
+  const labels = {
+    'toolchain.fetch': 'Fetching toolchain',
+    'kernel.build': 'Compiling kernel',
+    'package.build': 'Building package',
+    'rootfs.base': 'Preparing base filesystem',
+    'rootfs.compose': 'Assembling filesystem',
+    'image.compose': 'Creating disk image',
+  };
+  const label = labels[kind] || `Running ${kind}`;
+  return item ? `${label} · ${item}` : label;
 }
 
 function buildErrors(events) {
@@ -294,106 +277,88 @@ function buildErrors(events) {
   );
 }
 
-function eta(events, plan) {
-  if (!plan) return null;
-  const total = (plan.required_jobs || []).length;
-  const done = events.filter(e => e.event_type === 'step.done').length;
-  if (!done) return null;
-  const start = buildStartedAt(events);
-  if (!start) return null;
-  const elapsedS = (Date.now() - parseUTC(start).getTime()) / 1000;
-  const perJob = elapsedS / done;
-  const remaining = (total - done) * perJob;
-  if (remaining < 0) return null;
-  if (remaining < 60) return Math.round(remaining) + 's';
-  return Math.floor(remaining / 60) + 'm ' + Math.round(remaining % 60) + 's';
-}
-
 // ── render: builds tab ────────────────────────────────────────────────────────
-function renderBuildRow(b, events) {
-  const plan = extractPlan(events || []);
-  const pct = progressFromEvents(events || [], plan);
-  const isActive = b.status === 'running' || b.status === 'queued';
-  const fillClass = {success:'fill-success', failed:'fill-failed', running:'fill-running', queued:'fill-queued'}[b.status] || 'fill-queued';
-  const sel = selectedBuildId === b.id ? ' selected' : '';
-  const elap = elapsed(b.created_at);
-
-  const canDel = b.status !== 'running' && b.status !== 'queued';
-  const delBtn = canDel
-    ? `<button class="build-del-btn" title="Delete build" onclick="event.stopPropagation();deleteBuild('${b.id}')">✕</button>`
-    : '';
-  return `<div class="build-row${sel}" onclick="selectBuild('${b.id}')">
+function renderBuildRow(build, selected) {
+  const delBtn = isActiveBuild(build)
+    ? ''
+    : `<button class="build-del-btn" title="Delete build" aria-label="Delete build" data-build-id="${escapeHtml(build.id)}" onclick="deleteBuild(this.dataset.buildId)">✕</button>`;
+  const meta = [build.board, build.arch, fmtDate(build.created_at)].filter(Boolean).join(' · ');
+  return `<div class="build-row${selected ? ' selected' : ''}">
+    <a class="build-row-link" href="${buildHref(build.id)}"${selected ? ' aria-current="page"' : ''}>
+      <div class="build-row-top">
+        <span class="build-name">${escapeHtml(build.distribution || '?')}/${escapeHtml(build.profile || '?')}</span>
+        ${badge(build.status)}
+      </div>
+      <div class="build-meta">${escapeHtml(meta)}</div>
+    </a>
     ${delBtn}
-    <div class="build-row-top">
-      <span class="build-name">${b.distribution || '?'}/${b.profile || '?'}</span>
-      ${badge(b.status)}
-    </div>
-    <div class="build-meta">
-      ${b.board || '—'} · ${b.arch || '—'} · ${fmtDate(b.created_at)} · ${elap}
-    </div>
-    ${plan ? `<div class="progress-bar-wrap"><div class="progress-bar-fill ${fillClass}" style="width:${pct}%"></div></div>` : ''}
   </div>`;
 }
 
 async function renderBuildsTab() {
+  const id = selectedBuildId;
   const builds = await api('/v1/builds?limit=50');
-  buildsCache = builds;
-
-  // fetch events for active builds
-  for (const b of builds) {
-    if (!detailCache[b.id]) {
-      try {
-        const events = await api(`/v1/builds/${b.id}/events?limit=100`);
-        detailCache[b.id] = { events };
-      } catch { detailCache[b.id] = { events: [] }; }
-    }
-  }
-
+  const detail = id ? await renderBuildDetail(id, builds.find(b => b.id === id)) : null;
   const failedCount = builds.filter(b => b.status === 'failed').length;
   const listHtml = `
     <div class="list-header">
       <span class="list-header-title">Builds (${builds.length})</span>
       <div class="bulk-del-wrap">
-        ${failedCount ? `<button class="bulk-del-btn" onclick="deleteBulk('failed')" title="Delete all failed builds">✕ Failed (${failedCount})</button>` : ''}
-        ${builds.length > 5 ? `<button class="bulk-del-btn" onclick="deleteBulk('all',5)" title="Keep 5 newest, delete the rest">Keep 5</button>` : ''}
-        <a href="/build/new" class="act" style="text-decoration:none;font-size:12px;">+ New Build</a>
+        ${failedCount ? `<button class="bulk-del-btn" onclick="deleteBulk('failed')">Delete failed (${failedCount})</button>` : ''}
+        ${builds.length > 5 ? `<button class="bulk-del-btn" onclick="deleteBulk('all',5)" title="Delete builds older than the 5 newest">Keep 5 newest</button>` : ''}
+        <a href="/build/new" class="act">+ New Build</a>
       </div>
     </div>
-    ${builds.length ? builds.map(b => renderBuildRow(b, detailCache[b.id]?.events)).join('') : '<div class="empty">No builds yet.</div>'}
+    ${builds.length ? builds.map(b => renderBuildRow(b, b.id === id)).join('') : '<div class="empty">No builds yet.</div>'}
   `;
-
-  const detailHtml = selectedBuildId
-    ? await renderBuildDetail(selectedBuildId)
-    : `<div class="detail-empty">← Select a build to see progress and logs</div>`;
-
-  return `<div class="layout">
-    <div class="list-pane">${listHtml}</div>
-    <div class="detail-pane" id="detail-pane">${detailHtml}</div>
-  </div>`;
+  const detailHtml = detail?.html ?? '<div class="detail-empty">Select a build to see progress and logs</div>';
+  return {
+    active: builds.some(isActiveBuild) || detail?.active,
+    html: `<div class="layout${id ? ' has-selection' : ''}">
+      <div class="list-pane">${listHtml}</div>
+      <div class="detail-pane" id="detail-pane">${detailHtml}</div>
+    </div>`,
+  };
 }
 
-async function renderBuildDetail(buildId) {
-  let build, events, logs, artifacts;
-  try { build = await api(`/v1/builds/${buildId}`); } catch { return `<div class="detail-empty">Build not found.</div>`; }
-  try { events = await api(`/v1/builds/${buildId}/events?limit=200`); } catch { events = []; }
-  try { logs = await api(`/v1/builds/${buildId}/logs?limit=200`); } catch { logs = []; }
-  try { artifacts = await api(`/v1/builds/${buildId}/artifacts`); } catch { artifacts = []; }
-  detailCache[buildId] = { events };
+async function renderBuildDetail(buildId, target) {
+  const path = `/v1/builds/${encodeURIComponent(buildId)}`;
+  let build;
+  try {
+    build = await api(path);
+  } catch (e) {
+    const message = e.message === '404' ? 'Build not found.' : 'Could not load the build.';
+    return { html: `<div class="detail-empty">${message}</div>`, active: false };
+  }
+  const [events, logs, artifacts] = await Promise.all([
+    api(`${path}/events`).catch(() => []),
+    api(`${path}/logs?limit=200`).catch(() => []),
+    build.status === 'success' ? api(`${path}/artifacts`).catch(() => null) : [],
+  ]);
 
+  const request = events.find(e => e.event_type === 'build.request')?.payload;
   const plan = extractPlan(events);
-  const reqEv = (events.find(e => e.event_type === 'build.request')?.payload) || {};
   const steps = computeStepStates(plan, events);
-  const total = steps.length;
-  const doneCount = steps.filter(s => s.status === 'done').length;
-  const failedCount = steps.filter(s => s.status === 'failed').length;
   const runningStep = steps.find(s => s.status === 'running');
-  const pct = build.status === 'success' ? 100 : total ? Math.round((doneCount + failedCount) / total * 100) : 5;
-  const fillClass = {success:'fill-success', failed:'fill-failed', running:'fill-running', queued:'fill-queued'}[build.status] || 'fill-queued';
-  const startedAt = buildStartedAt(events);
-  const elap = elapsed(startedAt);
-  const estEta = eta(events, plan);
+  const startedAt = events.find(e => e.event_type === 'build.start')?.ts;
   const errors = buildErrors(events);
-  const isActive = build.status === 'running' || build.status === 'queued';
+  const active = isActiveBuild(build);
+  const elapsed = fmtDur(startedAt, active ? null : build.updated_at);
+  const distribution = target?.distribution || request?.distribution;
+  const profile = target?.profile || request?.profile;
+  const title = distribution && profile ? `${distribution}/${profile}` : `Build ${build.id.slice(0, 8)}`;
+  const metadata = [target?.board || request?.board, target?.arch, build.id].filter(Boolean).join(' · ');
+  const image = artifacts?.find(artifact => artifact.kind === 'image');
+  const retryable = build.status === 'failed' || build.status === 'cancelled';
+  const canRebuild = retryable && request?.distribution && request?.profile && request?.board;
+
+  let status = '';
+  if (build.status === 'queued') status = 'Waiting for a worker';
+  if (build.status === 'running') status = runningStep ? runningStepLabel(runningStep.name) : 'Build in progress';
+  if (build.status === 'success' && !image) {
+    status = artifacts === null ? 'Could not load build artifacts' : 'No downloadable image for this build';
+  }
+  if (retryable && !canRebuild) status = 'Original build settings are unavailable';
 
   // step icons
   function stepIcon(s) {
@@ -407,10 +372,10 @@ async function renderBuildDetail(buildId) {
     const dur = s.startedAt ? fmtDur(s.startedAt, s.endedAt) : null;
     return `<div class="step">
       <span class="step-icon">${stepIcon(s)}</span>
-      <span class="step-name step-${s.status}">${s.name}${s.error ? ` <span style="color:var(--red);font-size:11px">— ${s.error}</span>` : ''}</span>
+      <span class="step-name step-${s.status}">${escapeHtml(s.name)}${s.error ? ` <span style="color:var(--red);font-size:11px">— ${escapeHtml(s.error)}</span>` : ''}</span>
       ${dur ? `<span class="step-dur">${dur}</span>` : ''}
     </div>`;
-  }).join('') : '<div style="color:var(--muted);font-size:13px">No job steps yet — build is queued.</div>';
+  }).join('') : '<div style="color:var(--muted);font-size:13px">No build steps recorded.</div>';
 
   // event class
   function evClass(type) {
@@ -439,9 +404,9 @@ async function renderBuildDetail(buildId) {
 
   const eventsHtml = events.length ? events.map(ev => `
     <div class="event-row">
-      <span class="event-ts">${ev.ts ? ev.ts.slice(11,19) : '—'}</span>
-      <span class="event-type ${evClass(ev.event_type)}">${ev.event_type}</span>
-      <span class="event-payload">${evSummary(ev)}</span>
+      <span class="event-ts">${escapeHtml(ev.ts ? ev.ts.slice(11,19) : '—')}</span>
+      <span class="event-type ${evClass(ev.event_type)}">${escapeHtml(ev.event_type)}</span>
+      <span class="event-payload">${escapeHtml(evSummary(ev))}</span>
     </div>`).join('') : '<div style="color:var(--muted);font-size:13px">No events yet.</div>';
 
   // logs
@@ -449,64 +414,28 @@ async function renderBuildDetail(buildId) {
     ? `<div class="log-block">${logs.map(l => {
         const lvl = (l.level||'').toUpperCase();
         const col = lvl === 'ERROR' ? 'var(--red)' : lvl === 'WARN' ? 'var(--yellow)' : 'var(--fg)';
-        return `<span style="color:${col}">[${lvl||'LOG'}] ${l.message || JSON.stringify(l)}</span>`;
+        return `<span style="color:${col}">[${escapeHtml(lvl || l.stream || 'LOG')}] ${escapeHtml(l.message || JSON.stringify(l))}</span>`;
       }).join('\n')}</div>`
     : '<div class="log-empty">No log lines yet.</div>';
 
   const errorsHtml = errors.length ? `<div class="error-box">
-    ${errors.map(e => `<div>⚠ <b>${e.event_type}</b>: ${e.payload?.error || JSON.stringify(e.payload)}</div>`).join('')}
+    ${errors.map(e => `<div>⚠ <b>${escapeHtml(e.event_type)}</b>: ${escapeHtml(e.payload?.error || JSON.stringify(e.payload))}</div>`).join('')}
   </div>` : '';
 
-  return `
+  return { active, html: `
     <div class="detail-header">
-      <div class="detail-title">${build.distribution || reqEv?.distribution || '?'}/${build.profile || reqEv?.profile || '?'} ${badge(build.status)}</div>
-      <div class="detail-sub">${build.id} · ${build.board || reqEv?.board || '—'} · ${build.arch || '—'}</div>
-      <div class="detail-sub" style="margin-top:2px;font-family:inherit;font-size:11px;color:var(--muted)">${(build.resolution_hash||'').replace('sha256:','sha256:').slice(0,24)}</div>
-      <div class="detail-stats">
-        <div class="stat">
-          <div class="stat-val ${pct===100 && !failedCount ? 'green' : failedCount ? 'red' : 'yellow'}">${pct}%</div>
-          <div class="stat-lbl">Progress</div>
-        </div>
-        <div class="stat">
-          <div class="stat-val">${doneCount}/${total}</div>
-          <div class="stat-lbl">Jobs done</div>
-        </div>
-        <div class="stat">
-          <div class="stat-val">${elap}</div>
-          <div class="stat-lbl">Elapsed</div>
-        </div>
-        ${estEta ? `<div class="stat"><div class="stat-val yellow">~${estEta}</div><div class="stat-lbl">ETA</div></div>` : ''}
-        ${failedCount ? `<div class="stat"><div class="stat-val red">${failedCount}</div><div class="stat-lbl">Failed</div></div>` : ''}
+      <div class="detail-title">${escapeHtml(title)} ${badge(build.status)}</div>
+      <div class="detail-sub">${escapeHtml(metadata)}</div>
+      ${status ? `<p>${escapeHtml(status)}</p>` : ''}
+      ${elapsed ? `<p class="detail-sub">Build time ${elapsed}</p>` : ''}
+      <div class="detail-actions">
+        ${image ? `<a class="act primary" href="/v1/artifacts/${encodeURIComponent(image.id)}/download">Download image${image.size_bytes == null ? '' : ` (${fmtSize(image.size_bytes)})`}</a>` : ''}
+        ${canRebuild ? `<button id="rebuild-build" class="act primary" onclick="rebuildBuild()"${rebuilding ? ' disabled' : ''}>${rebuilding ? 'Queuing…' : 'Rebuild'}</button>` : ''}
+        ${active
+          ? '<button class="cancel-btn" onclick="cancelBuild(selectedBuildId)">Cancel build</button>'
+          : '<button class="cancel-btn" onclick="deleteBuild(selectedBuildId)">Delete build</button>'}
       </div>
-      <div style="margin-top:8px;display:flex;gap:8px">
-        ${isActive
-          ? `<button class="act" onclick="refreshDetail('${buildId}')">↻ Refresh</button>
-             <button class="cancel-btn" onclick="cancelBuild('${buildId}')">✕ Cancel</button>`
-          : `<button class="cancel-btn" onclick="deleteBuild('${buildId}')">🗑 Delete</button>`
-        }
-      </div>
-      ${(() => {
-        const imgArt = (artifacts || []).find(a => a.kind === 'image');
-        if (!imgArt) return '';
-        const ext = {
-          'application/gzip': '.img.gz',
-          'application/x-xz': '.img.xz',
-        }[imgArt.media_type] || '';
-        const label = imgArt.name ? `${imgArt.name}${ext}` : 'image';
-        const size = imgArt.size_bytes ? ` (${fmtSize(imgArt.size_bytes)})` : '';
-        return `<div style="margin-top:8px">
-          <a class="act" style="text-decoration:none;display:inline-block" href="/v1/artifacts/${imgArt.id}/download" download="${label}">⬇ Download ${label}${size}</a>
-        </div>`;
-
-      })()}
-    </div>
-
-    <div class="big-progress">
-      <div class="big-progress-bar"><div class="big-progress-fill ${fillClass}" style="width:${pct}%"></div></div>
-      <div class="big-progress-label">
-        <span>${runningStep ? `Running: ${runningStep.name}` : (build.status === 'queued' ? 'Waiting for worker…' : build.status)}</span>
-        <span>${doneCount} of ${total || '?'} jobs</span>
-      </div>
+      <p class="action-error" id="build-action-error" role="status">${escapeHtml(rebuildError)}</p>
     </div>
 
     ${errorsHtml}
@@ -524,7 +453,7 @@ async function renderBuildDetail(buildId) {
     <div class="logs-section">
       <div class="steps-title">Logs</div>
       ${logsHtml}
-    </div>`;
+    </div>` };
 }
 
 // ── simple tabs ───────────────────────────────────────────────────────────────
@@ -609,7 +538,7 @@ const simpleRenderers = {
       [{label:'Kind'},{label:'Name'},{label:'Arch'},{label:'Date'},{label:'Build'},{label:'Size'},{label:'Download'}],
       data.map(a => {
         const buildCell = a.producer_build_id
-          ? `<a href="/builds/${a.producer_build_id}" style="color:var(--accent);font-family:monospace">${a.producer_build_id.slice(0,8)}</a>`
+          ? `<a href="${buildHref(a.producer_build_id)}" style="color:var(--accent);font-family:monospace">${escapeHtml(a.producer_build_id.slice(0,8))}</a>`
           : '—';
         const dlCell = (a.kind === 'image' || a.kind === 'kernel')
           ? `<a href="/v1/artifacts/${a.id}/download" style="color:var(--accent)">⬇ download</a>`
@@ -653,12 +582,12 @@ const simpleRenderers = {
         ? `<span style="color:var(--muted);font-size:11px">${fmtDate(w.last_seen_at)}</span>`
         : '<span style="color:var(--muted)">—</span>';
       const stopBtn = w.pid
-        ? `<button class="cancel-btn" data-worker="${escapeWorkerText(w.hostname)}" onclick="stopWorker(this.dataset.worker)">Stop</button>`
+        ? `<button class="cancel-btn" data-worker="${escapeHtml(w.hostname)}" onclick="stopWorker(this.dataset.worker)">Stop</button>`
         : '';
-      const tags = escapeWorkerText((w.tags||[]).join(' ') || '—');
-      const kinds = (w.kinds||[]).map(k => `<code style="font-size:10px;background:var(--panel2);padding:1px 4px;border-radius:3px">${escapeWorkerText(k)}</code>`).join(' ');
+      const tags = escapeHtml((w.tags||[]).join(' ') || '—');
+      const kinds = (w.kinds||[]).map(k => `<code style="font-size:10px;background:var(--panel2);padding:1px 4px;border-radius:3px">${escapeHtml(k)}</code>`).join(' ');
       return `<tr>
-        <td class="mono" style="font-weight:600">${escapeWorkerText(w.hostname)}</td>
+        <td class="mono" style="font-weight:600">${escapeHtml(w.hostname)}</td>
         <td>${onlineDot}</td>
         <td><span style="font-size:12px">${tags}</span></td>
         <td>${kinds}</td>
@@ -694,50 +623,50 @@ const simpleRenderers = {
 };
 
 // ── actions ───────────────────────────────────────────────────────────────────
-async function selectBuild(id) {
-  selectedBuildId = id;
-  if (currentTab === 'builds') {
-    await refreshAll();
-    // scroll detail to top
-    const dp = document.getElementById('detail-pane');
-    if (dp) dp.scrollTop = 0;
-  }
-}
-
-async function refreshDetail(id) {
-  delete detailCache[id];
-  const dp = document.getElementById('detail-pane');
-  if (dp) {
-    dp.innerHTML = '<div class="detail-empty"><span class="spin">◌</span> Loading…</div>';
-    dp.innerHTML = await renderBuildDetail(id);
-  }
-  // also refresh build row
-  const build = buildsCache.find(b => b.id === id);
-  if (build) {
-    const rows = document.querySelectorAll('.build-row');
-    // just reload full list pane
-    const lp = document.querySelector('.list-pane');
-    if (lp) {
-      const updatedBuilds = await api('/v1/builds?limit=50');
-      buildsCache = updatedBuilds;
-      const updatedBuild = updatedBuilds.find(b => b.id === id);
-      if (updatedBuild) {
-        const events = detailCache[id]?.events || [];
-        lp.innerHTML = `
-          <div class="list-header">
-            <span class="list-header-title">Builds (${updatedBuilds.length})</span>
-            <a href="/build/new" class="act" style="text-decoration:none;font-size:12px;">+ New Build</a>
-          </div>
-          ${updatedBuilds.map(b => renderBuildRow(b, detailCache[b.id]?.events)).join('')}`;
-      }
+async function rebuildBuild() {
+  const id = selectedBuildId;
+  if (!id || rebuilding) return;
+  rebuilding = true;
+  rebuildError = '';
+  const button = document.getElementById('rebuild-build');
+  button.disabled = true;
+  button.textContent = 'Queuing…';
+  document.getElementById('build-action-error').textContent = '';
+  try {
+    const response = await fetch(`/v1/builds/${encodeURIComponent(id)}/rebuild`, { method: 'POST' });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || `HTTP ${response.status}`);
+    location.assign(buildHref(result.build_id));
+  } catch (error) {
+    rebuilding = false;
+    if (selectedBuildId !== id) return;
+    rebuildError = `Could not queue rebuild. ${error.message}`;
+    const retry = document.getElementById('rebuild-build');
+    if (retry) {
+      retry.disabled = false;
+      retry.textContent = 'Rebuild';
     }
+    const feedback = document.getElementById('build-action-error');
+    if (feedback) feedback.textContent = rebuildError;
   }
 }
 
 async function cancelBuild(id) {
   if (!confirm('Cancel this build?')) return;
-  await fetch(`/v1/builds/${id}/cancel`, {method:'POST'});
-  await refreshDetail(id);
+  const response = await fetch(`/v1/builds/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    alert('Cancel failed: ' + (result.detail || response.status));
+    return;
+  }
+  await renderApp();
+}
+
+function clearSelectedBuild() {
+  if (!selectedBuildId) return;
+  selectedBuildId = null;
+  rebuildError = '';
+  history.replaceState(null, '', '/');
 }
 
 async function deleteBuild(id) {
@@ -748,8 +677,7 @@ async function deleteBuild(id) {
     alert('Delete failed: ' + (err.detail || r.status));
     return;
   }
-  if (selectedBuildId === id) selectedBuildId = null;
-  delete detailCache[id];
+  if (selectedBuildId === id) clearSelectedBuild();
   await renderApp();
 }
 
@@ -770,8 +698,7 @@ async function deleteBulk(mode, keepLatest = 0) {
     return;
   }
   const result = await r.json();
-  if (result.ids.includes(selectedBuildId)) selectedBuildId = null;
-  result.ids.forEach(id => delete detailCache[id]);
+  if (result.ids.includes(selectedBuildId)) clearSelectedBuild();
   await renderApp();
 }
 
@@ -862,9 +789,9 @@ async function stopWorker(id) {
 
 function renderRemoteWorkerCommand(data) {
   if (!data) return '<button class="act" onclick="loadWorkerCommand()">Load command</button>';
-  if (data.warning) return `<div class="error-box">${escapeWorkerText(data.warning)}</div>`;
+  if (data.warning) return `<div class="error-box">${escapeHtml(data.warning)}</div>`;
   return `<p>Export OSFABRICUM_DB_URL on the remote host using its database credentials.</p>
-    <pre id="worker-command" style="background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:12px;font-size:12px;overflow-x:auto;white-space:pre;margin:0">${escapeWorkerText(data.command)}</pre>
+    <pre id="worker-command" style="background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:12px;font-size:12px;overflow-x:auto;white-space:pre;margin:0">${escapeHtml(data.command)}</pre>
     <button class="act" style="margin-top:8px" onclick="copyInstallCmd()">Copy command</button>`;
 }
 
@@ -891,18 +818,26 @@ function copyInstallCmd() {
 
 // ── main render ───────────────────────────────────────────────────────────────
 async function renderApp() {
+  clearTimeout(autoRefreshTimer);
   const epoch = ++renderEpoch;
   const app = document.getElementById('app');
-  if (!app) return;
 
   if (currentTab === 'builds') {
     try {
-      const html = await renderBuildsTab();
+      const { html, active } = await renderBuildsTab();
       if (renderEpoch !== epoch) return;
+      const scroll = ['.list-pane', '#detail-pane', '.log-block'].map(selector =>
+        [selector, app.querySelector(selector)?.scrollTop || 0]
+      );
       app.innerHTML = html;
+      for (const [selector, top] of scroll) {
+        const pane = app.querySelector(selector);
+        if (pane) pane.scrollTop = top;
+      }
+      if (active) autoRefreshTimer = setTimeout(renderApp, 4000);
     } catch(e) {
       if (renderEpoch !== epoch) return;
-      app.innerHTML = `<div class="detail-empty">Error: ${e.message}</div>`;
+      app.innerHTML = `<div class="detail-empty">Could not load builds. ${escapeHtml(e.message)}</div>`;
     }
   } else {
     app.innerHTML = '<div class="simple-view"><div class="empty"><span class="spin">◌</span> Loading…</div></div>';
@@ -912,26 +847,9 @@ async function renderApp() {
       app.innerHTML = `<div class="simple-view">${html}</div>`;
     } catch(e) {
       if (renderEpoch !== epoch) return;
-      app.innerHTML = `<div class="simple-view"><div class="empty">Error: ${e.message}</div></div>`;
+      app.innerHTML = `<div class="simple-view"><div class="empty">Error: ${escapeHtml(e.message)}</div></div>`;
     }
   }
-
-  // auto-refresh if active builds present
-  clearTimeout(autoRefreshTimer);
-  if (currentTab === 'builds') {
-    const hasActive = buildsCache.some(b => b.status === 'running' || b.status === 'queued');
-    if (hasActive) {
-      autoRefreshTimer = setTimeout(async () => {
-        if (selectedBuildId) await refreshDetail(selectedBuildId);
-        else await renderApp();
-      }, 4000);
-    }
-  }
-}
-
-async function refreshAll() {
-  detailCache = {};
-  await renderApp();
 }
 
 // ── nav ───────────────────────────────────────────────────────────────────────
@@ -940,21 +858,21 @@ document.querySelectorAll('nav button').forEach(btn => {
     document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     currentTab = btn.dataset.tab;
-    selectedBuildId = null;
-    clearTimeout(autoRefreshTimer);
+    clearSelectedBuild();
     renderApp();
   });
 });
 
 // ── init ──────────────────────────────────────────────────────────────────────
-(async () => {
+async function showVersion() {
   try {
     const m = await fetch('/metrics').then(r => r.text());
     const ver = (m.match(/version="([^"]+)"/) || [])[1] || '';
     if (ver) document.getElementById('version').textContent = 'v' + ver;
   } catch {}
-  renderApp();
-})();
+}
+showVersion();
+renderApp();
 </script>
 </body>
 </html>

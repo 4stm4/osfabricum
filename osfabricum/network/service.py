@@ -43,9 +43,7 @@ from osfabricum.db.session import sync_session
 # Valid values
 # ---------------------------------------------------------------------------
 
-VALID_INTERFACE_KINDS: frozenset[str] = frozenset(
-    name for name, *_ in NETWORK_INTERFACE_KINDS
-)
+VALID_INTERFACE_KINDS: frozenset[str] = frozenset(name for name, *_ in NETWORK_INTERFACE_KINDS)
 VALID_CHAINS: frozenset[str] = frozenset({"INPUT", "OUTPUT", "FORWARD"})
 VALID_PROTOCOLS: frozenset[str] = frozenset({"tcp", "udp", "icmp", "any"})
 VALID_ACTIONS: frozenset[str] = frozenset({"ACCEPT", "DROP", "REJECT"})
@@ -165,9 +163,7 @@ def list_network_profiles(
         return [_profile_to_dict(p) for p in s.scalars(q).all()]
 
 
-def get_network_profile(
-    profile_id: str, *, db_url: str | None = None
-) -> dict[str, Any]:
+def get_network_profile(profile_id: str, *, db_url: str | None = None) -> dict[str, Any]:
     """Return full profile with interfaces, DNS entries, routes, and firewall rules."""
     with sync_session(db_url) as s:
         p = s.get(NetworkProfile, profile_id)
@@ -297,8 +293,7 @@ def add_interface(
     """Add a network interface to a profile."""
     if kind not in VALID_INTERFACE_KINDS:
         raise ValueError(
-            f"unknown interface kind {kind!r}; "
-            f"valid: {', '.join(sorted(VALID_INTERFACE_KINDS))}"
+            f"unknown interface kind {kind!r}; valid: {', '.join(sorted(VALID_INTERFACE_KINDS))}"
         )
     with sync_session(db_url) as s:
         if s.get(NetworkProfile, profile_id) is None:
@@ -310,9 +305,7 @@ def add_interface(
             )
         ).first()
         if existing is not None:
-            raise ValueError(
-                f"interface {name!r} already exists in profile {profile_id!r}"
-            )
+            raise ValueError(f"interface {name!r} already exists in profile {profile_id!r}")
         iface = NetInterface(
             profile_id=profile_id,
             name=name,
@@ -372,9 +365,7 @@ def add_dns_entry(
             )
         ).first()
         if existing is not None:
-            raise ValueError(
-                f"nameserver {nameserver!r} already in profile {profile_id!r}"
-            )
+            raise ValueError(f"nameserver {nameserver!r} already in profile {profile_id!r}")
         d = NetDnsEntry(
             profile_id=profile_id,
             nameserver=nameserver,
@@ -463,17 +454,13 @@ def add_firewall_rule(
 ) -> dict[str, Any]:
     """Add a firewall rule to a network profile."""
     if chain not in VALID_CHAINS:
-        raise ValueError(
-            f"unknown chain {chain!r}; valid: {', '.join(sorted(VALID_CHAINS))}"
-        )
+        raise ValueError(f"unknown chain {chain!r}; valid: {', '.join(sorted(VALID_CHAINS))}")
     if protocol not in VALID_PROTOCOLS:
         raise ValueError(
             f"unknown protocol {protocol!r}; valid: {', '.join(sorted(VALID_PROTOCOLS))}"
         )
     if action not in VALID_ACTIONS:
-        raise ValueError(
-            f"unknown action {action!r}; valid: {', '.join(sorted(VALID_ACTIONS))}"
-        )
+        raise ValueError(f"unknown action {action!r}; valid: {', '.join(sorted(VALID_ACTIONS))}")
     with sync_session(db_url) as s:
         if s.get(NetworkProfile, profile_id) is None:
             raise ValueError(f"network profile not found: {profile_id!r}")
@@ -557,13 +544,13 @@ def _network_block(iface: NetInterface, routes: list[NetRoute]) -> str:
             lines.append(f"Gateway={iface.gateway4}\n")
 
     if iface.mtu:
-        lines.append(f"\n[Link]\n")
+        lines.append("\n[Link]\n")
         lines.append(f"MTUBytes={iface.mtu}\n")
 
     # Interface-specific static routes
     iface_routes = [r for r in routes if r.interface_name == iface.name]
     for r in sorted(iface_routes, key=lambda x: (x.metric, x.destination)):
-        lines.append(f"\n[Route]\n")
+        lines.append("\n[Route]\n")
         lines.append(f"Destination={r.destination}\n")
         lines.append(f"Gateway={r.gateway}\n")
         if r.metric:
@@ -572,9 +559,7 @@ def _network_block(iface: NetInterface, routes: list[NetRoute]) -> str:
     return "".join(lines)
 
 
-def _build_networkd(
-    interfaces: list[NetInterface], routes: list[NetRoute]
-) -> str:
+def _build_networkd(interfaces: list[NetInterface], routes: list[NetRoute]) -> str:
     """Build concatenated systemd-networkd config content."""
     sorted_ifaces = sorted(
         interfaces,
@@ -585,21 +570,17 @@ def _build_networkd(
         prefix = f"10-{iface.name}"
         if iface.kind in _NETDEV_KINDS:
             sections.append(
-                f"##-- /etc/systemd/network/{prefix}.netdev --##\n"
-                + _netdev_block(iface)
+                f"##-- /etc/systemd/network/{prefix}.netdev --##\n" + _netdev_block(iface)
             )
         sections.append(
-            f"##-- /etc/systemd/network/{prefix}.network --##\n"
-            + _network_block(iface, routes)
+            f"##-- /etc/systemd/network/{prefix}.network --##\n" + _network_block(iface, routes)
         )
     return "\n".join(sections)
 
 
 def _build_resolv_conf(dns_entries: list[NetDnsEntry]) -> str:
     sorted_dns = sorted(dns_entries, key=lambda d: (d.priority, d.nameserver))
-    search_domains = sorted(
-        {d.search_domain for d in sorted_dns if d.search_domain}
-    )
+    search_domains = sorted({d.search_domain for d in sorted_dns if d.search_domain})
     lines = [_RESOLV_HEADER]
     if search_domains:
         lines.append(f"search {' '.join(search_domains)}\n")
@@ -631,15 +612,11 @@ def _firewall_manifest(rules: list[NetFirewallRule]) -> str:
         proto = f"-p {r.protocol} " if r.protocol != "any" else ""
         port = f"--dport {r.dport} " if r.dport else ""
         cmt = f"  # {r.comment}" if r.comment else ""
-        lines.append(
-            f"iptables -A {r.chain} {proto}{src}{dst}{port}-j {r.action}{cmt}\n"
-        )
+        lines.append(f"iptables -A {r.chain} {proto}{src}{dst}{port}-j {r.action}{cmt}\n")
     return "".join(lines)
 
 
-def render_network_config(
-    profile_id: str, *, db_url: str | None = None
-) -> dict[str, Any]:
+def render_network_config(profile_id: str, *, db_url: str | None = None) -> dict[str, Any]:
     """Generate systemd-networkd files, /etc/resolv.conf, /etc/hosts; store on row.
 
     All outputs are concatenated for the deterministic sha256: hash.
@@ -655,9 +632,7 @@ def render_network_config(
         dns_entries = s.scalars(
             select(NetDnsEntry).where(NetDnsEntry.profile_id == profile_id)
         ).all()
-        routes = s.scalars(
-            select(NetRoute).where(NetRoute.profile_id == profile_id)
-        ).all()
+        routes = s.scalars(select(NetRoute).where(NetRoute.profile_id == profile_id)).all()
         firewall_rules = s.scalars(
             select(NetFirewallRule).where(NetFirewallRule.profile_id == profile_id)
         ).all()

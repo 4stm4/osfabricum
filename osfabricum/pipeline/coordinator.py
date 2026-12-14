@@ -15,30 +15,34 @@
 4. Updates the ``Build.status`` to ``"success"`` or ``"failed"``.
 5. Returns a :class:`PipelineResult` with artifact IDs and logs.
 
-Package build steps (``package.build``) are intentionally skipped at the
-pipeline level when no ``src_dir`` is available — pre-built packages
-(already in the store) are used directly.  Full source-to-binary package
-builds will be dispatched as separate pyjobkit jobs in M18-extended.
+The pipeline uses pre-built packages when available and requires a registered
+builder for every missing package selected by the plan.
 """
 
 from __future__ import annotations
 
 import platform
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from sqlalchemy import update as _sa_update
 
 from osfabricum.composer.rootfs import RootfsComposeSpec, compose_rootfs
-from osfabricum.db.models import Artifact, FirmwareBlob, PackageVersion, ServiceProfile, ServiceEntry
+from osfabricum.db.models import (
+    Artifact,
+    PackageVersion,
+    ServiceEntry,
+    ServiceProfile,
+)
 from osfabricum.db.session import sync_session
 from osfabricum.firmware.fetch import fetch_all_firmware
 from osfabricum.image.composer import ImageSpec, compose_image
-import osfabricum.packaging  # noqa: F401 — registers all built-in builders
-from osfabricum.packaging.registry import get as _get_builder
+from osfabricum.packaging import registry
 from osfabricum.pipeline.log import write_build_logs
+from osfabricum.pipeline.preflight import build_blockers
 from osfabricum.pipeline.record import (
     create_build,
     create_build_job,
@@ -50,6 +54,7 @@ from osfabricum.pipeline.record import (
 from osfabricum.resolver import resolve_plan
 from osfabricum.resolver.plan import BuildPlan
 from osfabricum.rootfs.builder import RootfsSpec, build_base_rootfs, fetch_upstream_rootfs
+from osfabricum.settings import load_settings
 
 # ---------------------------------------------------------------------------
 # Spec & result
@@ -195,6 +200,8 @@ class _BuildInterrupted(Exception):
 
 def run_pipeline(spec: PipelineSpec) -> PipelineResult:
     """Execute the build until it finishes, fails, or is cancelled."""
+    if spec.db_url is None:
+        spec = replace(spec, db_url=load_settings().database.url)
     try:
         return _run_pipeline(spec)
     except _BuildInterrupted as exc:
@@ -278,7 +285,7 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
             )
             logs.append(f"[pipeline] build_id: {build_id}")
         except Exception as exc:
-            logs.append(f"[pipeline] WARNING: could not create Build record: {exc}")
+            return PipelineResult(success=False, error=f"could not record build: {exc}", logs=logs)
 
     def _fail(msg: str, step: str | None = None) -> PipelineResult:
         if step:
@@ -301,16 +308,26 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
         )
 
     check_running()
+    blockers = build_blockers(
+        plan, skip_image=spec.skip_image, has_boot_image=bool(spec.extra_boot_files.get("Image"))
+    )
+    if blockers:
+        return _fail("; ".join(blockers))
+
     # ---- 3. Toolchain fetch + extract (if kernel build is needed) ----
     toolchain_root: Path | None = None
     _host_machine = platform.machine()
     _arch_aliases: dict[str, str] = {"aarch64": "arm64", "arm64": "aarch64"}
     _target_arch = plan.toolchain.arch if plan.toolchain is not None else ""
-    _native_build = (
-        _host_machine == _target_arch
-        or _host_machine == _arch_aliases.get(_target_arch, "")
+    _native_build = _host_machine == _target_arch or _host_machine == _arch_aliases.get(
+        _target_arch, ""
     )
-    if plan.kernel is not None and plan.kernel.artifact_id is None and plan.toolchain is not None and not _native_build:
+    if (
+        plan.kernel is not None
+        and plan.kernel.artifact_id is None
+        and plan.toolchain is not None
+        and not _native_build
+    ):
         logs.append(f"[pipeline] toolchain missing — fetching {plan.toolchain.name}")
 
         def _toolchain_step() -> Any:
@@ -344,7 +361,10 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
             )
     elif plan.kernel is not None and plan.kernel.artifact_id is None:
         if _native_build and plan.toolchain is not None:
-            logs.append(f"[pipeline] native build ({_host_machine}→{_target_arch}) — skipping toolchain fetch, using host gcc")
+            logs.append(
+                f"[pipeline] native build ({_host_machine}→{_target_arch}) — "
+                "skipping toolchain fetch, using host gcc"
+            )
         else:
             logs.append("[pipeline] no toolchain in plan — kernel build will use host PATH")
 
@@ -372,7 +392,9 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
                             _sel(Artifact).where(Artifact.store_key == f"{_pfx}/modules")
                         )
                         kernel_modules_artifact_id = _modules.id if _modules else None
-                        logs.append(f"[pipeline] kernel cached DTBs: {len(kernel_dtb_artifact_ids)}")
+                        logs.append(
+                            f"[pipeline] kernel cached DTBs: {len(kernel_dtb_artifact_ids)}"
+                        )
         else:
             logs.append(f"[pipeline] kernel missing — building {plan.kernel.name}")
 
@@ -429,10 +451,9 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
         if pkg.artifact_id is not None:
             package_artifact_ids.append(pkg.artifact_id)
             continue
-        builder = _get_builder(pkg.name)
+        builder = registry.get(pkg.name)
         if builder is None:
-            logs.append(f"[pipeline] WARNING: no builder registered for {pkg.name} — skipping")
-            continue
+            return _fail(f"no builder registered for {pkg.name}", f"package.build:{pkg.name}")
         check_running()
         logs.append(f"[pipeline] building {pkg.name} ({pkg.arch})…")
         build_package = partial(
@@ -464,7 +485,7 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
     # ---- 5. Collect firmware (fetch missing ones from URL in metadata_json) ----
     firmware_artifact_ids = [fw.artifact_id for fw in plan.firmware if fw.artifact_id is not None]
     missing_fw = [fw for fw in plan.firmware if fw.artifact_id is None]
-    if missing_fw or not plan.firmware:
+    if not spec.skip_image and missing_fw:
         # Try to fetch firmware registered for this board (with URL in metadata_json)
         try:
             fetched = fetch_all_firmware(
@@ -491,9 +512,11 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
         board=spec.board,
         init_system=spec.init_system,
         hostname=(
-            "ocultum" if spec.distribution == "ocultum" and spec.hostname == "osfabricum"
+            plan.profile_inputs.get("hostname", spec.hostname)
+            if spec.hostname == "osfabricum"
             else spec.hostname
         ),
+        build_id=build_id,
     )
 
     def _base_rootfs_step() -> Any:
@@ -536,11 +559,10 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
     _disabled_services: list[str] = []
     if spec.db_url is not None and plan.distribution_id is not None:
         from sqlalchemy import select as _sel  # noqa: PLC0415
+
         with sync_session(spec.db_url) as _ss:
             _sp = _ss.scalar(
-                _sel(ServiceProfile).where(
-                    ServiceProfile.distribution_id == plan.distribution_id
-                )
+                _sel(ServiceProfile).where(ServiceProfile.distribution_id == plan.distribution_id)
             )
             if _sp is not None:
                 _disabled_entries = _ss.scalars(
@@ -565,9 +587,11 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
         init_system=spec.init_system,
         distribution_id=plan.distribution_id,
         disabled_services=_disabled_services,
+        build_id=build_id,
         kernel_modules_artifact_id=(
             kernel_modules_artifact_id
-            if spec.distribution == "tinydesk" and spec.board == "rpi-zero-2w" else None
+            if spec.distribution == "tinydesk" and spec.board == "rpi-zero-2w"
+            else None
         ),
     )
 
@@ -599,7 +623,9 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
     # ---- 8. Image compose ----
     image_artifact_id: str | None = None
     if not spec.skip_image:
-        compact_boot = spec.distribution == "ocultum" and spec.profile == "minimal"
+        image_settings = plan.profile_inputs.get("image", {})
+        if not isinstance(image_settings, dict):
+            return _fail("profile image settings must be an object", "image.compose")
         _config_extra: dict[str, str] = {}
         _cmdline_extra: list[str] = []
         if spec.board == "rpi-zero-2w":
@@ -626,14 +652,30 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
             firmware_artifact_ids=firmware_artifact_ids,
             dtb_artifact_ids=kernel_dtb_artifact_ids,
             extra_boot_files=spec.extra_boot_files,
-            boot_size_mb=32 if compact_boot else 96,
+            boot_size_mb=image_settings.get("boot_size_mb", 96),
             rootfs_size_mb=512,
             use_initramfs=True,
             config_extra=_config_extra,
             cmdline_extra=_cmdline_extra,
-            vt_console=_vt_console,
-            # The upstream Zero 2 W DT selects the mini UART in /chosen/stdout-path.
-            console=None if spec.distribution == "ocultum" else "serial0,115200",
+            vt_console=image_settings.get("vt_console", _vt_console),
+            console=image_settings.get("console", "serial0,115200"),
+            build_id=build_id,
+            required_boot_files=tuple(
+                sorted(
+                    {
+                        "Image",
+                        "initramfs.gz",
+                        "bootcode.bin",
+                        "start.elf",
+                        "fixup.dat",
+                        *(
+                            fw.filename
+                            for fw in plan.firmware
+                            if fw.required and fw.placement == "boot"
+                        ),
+                    }
+                )
+            ),
             state_size_mb=(
                 16 if spec.distribution == "tinydesk" and spec.board == "rpi-zero-2w" else 0
             ),
@@ -664,34 +706,28 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
         logs.append(f"[pipeline] image: {image_artifact_id}")
 
     check_running()
-    # ---- 9. Mark build success ----
+    # ---- 9. Finish the build and link its outputs in the same transaction ----
     if build_id is not None:
+        produced = [
+            artifact_id
+            for artifact_id in (
+                kernel_artifact_id,
+                kernel_modules_artifact_id,
+                *kernel_dtb_artifact_ids,
+                base_rootfs_artifact_id,
+                rootfs_artifact_id,
+                image_artifact_id,
+            )
+            if artifact_id is not None
+        ]
         if not update_build_status(
-            build_id, "success", db_url=spec.db_url, event=("build.success", {})
+            build_id,
+            "success",
+            db_url=spec.db_url,
+            event=("build.success", {}),
+            produced_artifact_ids=produced,
         ):
             raise _BuildInterrupted("build cancelled")
-
-    # ---- 10. Link produced artifacts to this build ----
-    if build_id is not None and spec.db_url is not None:
-        link_ids = [
-            x for x in [
-                kernel_artifact_id, kernel_modules_artifact_id,
-                *kernel_dtb_artifact_ids,
-                base_rootfs_artifact_id, rootfs_artifact_id, image_artifact_id,
-            ]
-            if x is not None
-        ]
-        if link_ids:
-            try:
-                with sync_session(spec.db_url) as _s:
-                    _s.execute(
-                        _sa_update(Artifact)
-                        .where(Artifact.id.in_(link_ids))
-                        .values(producer_build_id=build_id)
-                    )
-                    _s.commit()
-            except Exception:
-                pass
 
     logs.append(f"[pipeline] DONE — steps: {steps_completed}")
 

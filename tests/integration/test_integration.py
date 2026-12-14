@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
-
-
 # ---------------------------------------------------------------------------
 # Health / root
 # ---------------------------------------------------------------------------
@@ -89,8 +86,7 @@ def test_sdk_profile_render(client):
 def test_sdk_variable_set_and_list(client):
     cr = client.post("/v1/sdk-profiles", json={"name": "sdk-var-test"})
     pid = cr.json()["id"]
-    client.put(f"/v1/sdk-profiles/{pid}/variables/MY_VAR",
-               json={"value": "hello"})
+    client.put(f"/v1/sdk-profiles/{pid}/variables/MY_VAR", json={"value": "hello"})
     r = client.get(f"/v1/sdk-profiles/{pid}/variables")
     assert r.status_code == 200
     keys = [v["key"] for v in r.json()]
@@ -143,8 +139,9 @@ def test_mirror_profile_render(client):
 def test_mirror_endpoint_add(client):
     cr = client.post("/v1/mirror-profiles", json={"name": "mirror-ep-test"})
     pid = cr.json()["id"]
-    r = client.put(f"/v1/mirror-profiles/{pid}/endpoints",
-                   json={"url": "https://mirror.example.com/packages"})
+    r = client.put(
+        f"/v1/mirror-profiles/{pid}/endpoints", json={"url": "https://mirror.example.com/packages"}
+    )
     assert r.status_code == 200
     assert r.json()["url"] == "https://mirror.example.com/packages"
 
@@ -152,8 +149,10 @@ def test_mirror_endpoint_add(client):
 def test_mirror_cache_rule_add(client):
     cr = client.post("/v1/mirror-profiles", json={"name": "mirror-cr-test"})
     pid = cr.json()["id"]
-    r = client.put(f"/v1/mirror-profiles/{pid}/cache-rules",
-                   json={"source_pattern": "*.deb", "cache_policy": "always"})
+    r = client.put(
+        f"/v1/mirror-profiles/{pid}/cache-rules",
+        json={"source_pattern": "*.deb", "cache_policy": "always"},
+    )
     assert r.status_code == 200
     assert r.json()["source_pattern"] == "*.deb"
 
@@ -179,11 +178,14 @@ def test_probe_source_kinds_seeded(client):
 
 
 def test_hardware_probe_import(client):
-    r = client.post("/v1/hardware-probes", json={
-        "name": "integ-rpi4",
-        "probe_source": "manual",
-        "probe_data": {"cpu_arch": "aarch64", "mem_mb": 4096},
-    })
+    r = client.post(
+        "/v1/hardware-probes",
+        json={
+            "name": "integ-rpi4",
+            "probe_source": "manual",
+            "probe_data": {"cpu_arch": "aarch64", "mem_mb": 4096},
+        },
+    )
     assert r.status_code == 200
     data = r.json()
     assert data["name"] == "integ-rpi4"
@@ -192,10 +194,13 @@ def test_hardware_probe_import(client):
 
 
 def test_hardware_probe_list(client):
-    client.post("/v1/hardware-probes", json={
-        "name": "probe-list-test",
-        "probe_data": {"cpu_arch": "x86_64"},
-    })
+    client.post(
+        "/v1/hardware-probes",
+        json={
+            "name": "probe-list-test",
+            "probe_data": {"cpu_arch": "x86_64"},
+        },
+    )
     r = client.get("/v1/hardware-probes")
     assert r.status_code == 200
     names = [p["name"] for p in r.json()]
@@ -203,9 +208,13 @@ def test_hardware_probe_list(client):
 
 
 def test_hardware_probe_get(client):
-    cr = client.post("/v1/hardware-probes", json={
-        "name": "probe-get-test", "probe_data": {},
-    })
+    cr = client.post(
+        "/v1/hardware-probes",
+        json={
+            "name": "probe-get-test",
+            "probe_data": {},
+        },
+    )
     pid = cr.json()["id"]
     r = client.get(f"/v1/hardware-probes/{pid}")
     assert r.status_code == 200
@@ -218,9 +227,13 @@ def test_hardware_probe_not_found(client):
 
 
 def test_hardware_probe_delete(client):
-    cr = client.post("/v1/hardware-probes", json={
-        "name": "probe-delete-test", "probe_data": {},
-    })
+    cr = client.post(
+        "/v1/hardware-probes",
+        json={
+            "name": "probe-delete-test",
+            "probe_data": {},
+        },
+    )
     pid = cr.json()["id"]
     dr = client.delete(f"/v1/hardware-probes/{pid}")
     assert dr.status_code == 200
@@ -228,9 +241,14 @@ def test_hardware_probe_delete(client):
 
 
 def test_hardware_probe_invalid_source(client):
-    r = client.post("/v1/hardware-probes", json={
-        "name": "bad-source", "probe_source": "not-valid", "probe_data": {},
-    })
+    r = client.post(
+        "/v1/hardware-probes",
+        json={
+            "name": "bad-source",
+            "probe_source": "not-valid",
+            "probe_data": {},
+        },
+    )
     assert r.status_code == 400
 
 
@@ -286,9 +304,14 @@ def test_layer_profile_not_found(client):
 def test_layer_entry_add(client):
     cr = client.post("/v1/layer-profiles", json={"name": "layer-entry-test"})
     pid = cr.json()["id"]
-    r = client.put(f"/v1/layer-profiles/{pid}/entries", json={
-        "name": "wifi-fw", "layer_kind": "bsp", "priority": 5,
-    })
+    r = client.put(
+        f"/v1/layer-profiles/{pid}/entries",
+        json={
+            "name": "wifi-fw",
+            "layer_kind": "bsp",
+            "priority": 5,
+        },
+    )
     assert r.status_code == 200
     assert r.json()["name"] == "wifi-fw"
 
@@ -317,8 +340,9 @@ def test_layer_manifest_render(client):
 def test_layer_entry_invalid_kind(client):
     cr = client.post("/v1/layer-profiles", json={"name": "layer-bad-kind"})
     pid = cr.json()["id"]
-    r = client.put(f"/v1/layer-profiles/{pid}/entries",
-                   json={"name": "e1", "layer_kind": "nonexistent"})
+    r = client.put(
+        f"/v1/layer-profiles/{pid}/entries", json={"name": "e1", "layer_kind": "nonexistent"}
+    )
     assert r.status_code == 400
 
 
@@ -373,12 +397,15 @@ def test_override_profile_not_found(client):
 def test_override_rule_add(client):
     cr = client.post("/v1/override-profiles", json={"name": "ov-rule-test"})
     pid = cr.json()["id"]
-    r = client.put(f"/v1/override-profiles/{pid}/rules", json={
-        "target_type": "sysctl",
-        "target_key": "net.ipv4.ip_forward",
-        "action": "set",
-        "value": "1",
-    })
+    r = client.put(
+        f"/v1/override-profiles/{pid}/rules",
+        json={
+            "target_type": "sysctl",
+            "target_key": "net.ipv4.ip_forward",
+            "action": "set",
+            "value": "1",
+        },
+    )
     assert r.status_code == 200
     data = r.json()
     assert data["target_key"] == "net.ipv4.ip_forward"
@@ -388,10 +415,12 @@ def test_override_rule_add(client):
 def test_override_rule_list(client):
     cr = client.post("/v1/override-profiles", json={"name": "ov-rlist-test"})
     pid = cr.json()["id"]
-    client.put(f"/v1/override-profiles/{pid}/rules",
-               json={"target_type": "sysctl", "target_key": "a"})
-    client.put(f"/v1/override-profiles/{pid}/rules",
-               json={"target_type": "package", "target_key": "b"})
+    client.put(
+        f"/v1/override-profiles/{pid}/rules", json={"target_type": "sysctl", "target_key": "a"}
+    )
+    client.put(
+        f"/v1/override-profiles/{pid}/rules", json={"target_type": "package", "target_key": "b"}
+    )
     r = client.get(f"/v1/override-profiles/{pid}/rules")
     assert r.status_code == 200
     assert len(r.json()) == 2
@@ -400,10 +429,12 @@ def test_override_rule_list(client):
 def test_override_rule_filter_by_type(client):
     cr = client.post("/v1/override-profiles", json={"name": "ov-filter-test"})
     pid = cr.json()["id"]
-    client.put(f"/v1/override-profiles/{pid}/rules",
-               json={"target_type": "sysctl", "target_key": "s1"})
-    client.put(f"/v1/override-profiles/{pid}/rules",
-               json={"target_type": "package", "target_key": "p1"})
+    client.put(
+        f"/v1/override-profiles/{pid}/rules", json={"target_type": "sysctl", "target_key": "s1"}
+    )
+    client.put(
+        f"/v1/override-profiles/{pid}/rules", json={"target_type": "package", "target_key": "p1"}
+    )
     r = client.get(f"/v1/override-profiles/{pid}/rules?target_type=sysctl")
     assert r.status_code == 200
     rules = r.json()
@@ -414,8 +445,10 @@ def test_override_rule_filter_by_type(client):
 def test_override_policy_render(client):
     cr = client.post("/v1/override-profiles", json={"name": "ov-render-test"})
     pid = cr.json()["id"]
-    client.put(f"/v1/override-profiles/{pid}/rules",
-               json={"target_type": "service", "target_key": "bluetooth", "action": "mask"})
+    client.put(
+        f"/v1/override-profiles/{pid}/rules",
+        json={"target_type": "service", "target_key": "bluetooth", "action": "mask"},
+    )
     r = client.post(f"/v1/override-profiles/{pid}/render")
     assert r.status_code == 200
     data = r.json()
@@ -427,16 +460,19 @@ def test_override_policy_render(client):
 def test_override_rule_invalid_action(client):
     cr = client.post("/v1/override-profiles", json={"name": "ov-bad-action"})
     pid = cr.json()["id"]
-    r = client.put(f"/v1/override-profiles/{pid}/rules",
-                   json={"target_type": "sysctl", "target_key": "k", "action": "bad"})
+    r = client.put(
+        f"/v1/override-profiles/{pid}/rules",
+        json={"target_type": "sysctl", "target_key": "k", "action": "bad"},
+    )
     assert r.status_code == 400
 
 
 def test_override_rule_invalid_target_type(client):
     cr = client.post("/v1/override-profiles", json={"name": "ov-bad-type"})
     pid = cr.json()["id"]
-    r = client.put(f"/v1/override-profiles/{pid}/rules",
-                   json={"target_type": "invalid", "target_key": "k"})
+    r = client.put(
+        f"/v1/override-profiles/{pid}/rules", json={"target_type": "invalid", "target_key": "k"}
+    )
     assert r.status_code == 400
 
 
@@ -464,8 +500,10 @@ def test_full_designer_flow(client):
     lr = client.post("/v1/layer-profiles", json={"name": "cross-layer"})
     assert lr.status_code == 200
     lpid = lr.json()["id"]
-    client.put(f"/v1/layer-profiles/{lpid}/entries",
-               json={"name": "bsp-core", "layer_kind": "bsp", "priority": 1})
+    client.put(
+        f"/v1/layer-profiles/{lpid}/entries",
+        json={"name": "bsp-core", "layer_kind": "bsp", "priority": 1},
+    )
     layer_render = client.post(f"/v1/layer-profiles/{lpid}/render")
     assert layer_render.status_code == 200
     layer_hash = layer_render.json()["content_hash"]

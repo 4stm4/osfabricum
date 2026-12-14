@@ -21,7 +21,8 @@ require auth (WriteAuthDep, G-24).
 """
 
 from __future__ import annotations
-from typing import Any
+
+from typing import Annotated, Any
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from pydantic import BaseModel
@@ -480,9 +481,7 @@ def list_packages(request: Request) -> list[dict[str, Any]]:
     db_url = _db(request)
     with sync_session(db_url) as s:
         packages = s.scalars(select(Package).order_by(Package.name)).all()
-        arch_names: dict[str, str] = {
-            a.id: a.name for a in s.scalars(select(Architecture)).all()
-        }
+        arch_names: dict[str, str] = {a.id: a.name for a in s.scalars(select(Architecture)).all()}
         versions = s.scalars(select(PackageVersion)).all()
         artifact_ids = [pv.artifact_id for pv in versions if pv.artifact_id]
         artifacts: dict[str, Artifact] = {}
@@ -493,25 +492,31 @@ def list_packages(request: Request) -> list[dict[str, Any]]:
         pkg_versions: dict[str, list[dict]] = {}
         for pv in versions:
             pv_art: Artifact | None = artifacts.get(pv.artifact_id) if pv.artifact_id else None
-            pkg_versions.setdefault(pv.package_id, []).append({
-                "id": pv.id,
-                "version": pv.version,
-                "arch": arch_names.get(pv.arch_id, pv.arch_id),
-                "cached": pv.artifact_id is not None,
-                "artifact_id": pv.artifact_id,
-                "size_bytes": pv_art.size_bytes if pv_art else None,
-                "cached_at": pv_art.created_at.isoformat() if pv_art and pv_art.created_at else None,
-            })
+            pkg_versions.setdefault(pv.package_id, []).append(
+                {
+                    "id": pv.id,
+                    "version": pv.version,
+                    "arch": arch_names.get(pv.arch_id, pv.arch_id),
+                    "cached": pv.artifact_id is not None,
+                    "artifact_id": pv.artifact_id,
+                    "size_bytes": pv_art.size_bytes if pv_art else None,
+                    "cached_at": pv_art.created_at.isoformat()
+                    if pv_art and pv_art.created_at
+                    else None,
+                }
+            )
 
         result = []
         for pkg in packages:
-            result.append({
-                "id": pkg.id,
-                "name": pkg.name,
-                "kind": pkg.kind,
-                "layer": pkg.layer,
-                "versions": pkg_versions.get(pkg.id, []),
-            })
+            result.append(
+                {
+                    "id": pkg.id,
+                    "name": pkg.name,
+                    "kind": pkg.kind,
+                    "layer": pkg.layer,
+                    "versions": pkg_versions.get(pkg.id, []),
+                }
+            )
         return result
 
 
@@ -527,7 +532,6 @@ def _ingest_ofpkg_bytes(
     package_version_id: str | None = None,
 ) -> dict[str, Any]:
     """Verify, ingest and link a .ofpkg payload. Returns artifact info dict."""
-    import io  # noqa: PLC0415
     import tempfile  # noqa: PLC0415
     import uuid  # noqa: PLC0415
     from pathlib import Path  # noqa: PLC0415
@@ -651,7 +655,7 @@ def ingest_from_url(
 @router.post("/packages/upload", status_code=201)
 async def ingest_upload(
     request: Request,
-    file: UploadFile = File(...),
+    file: Annotated[UploadFile, File()],
     _auth: WriteAuthDep = None,
 ) -> dict[str, Any]:
     """Upload a .ofpkg file, verify it, and add it to the cache."""

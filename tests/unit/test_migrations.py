@@ -19,7 +19,7 @@ from alembic.config import Config
 from sqlalchemy.orm import Session
 
 from osfabricum.db.engine import _sync_url
-from osfabricum.db.models import Artifact, Base, Package, PackageVersion
+from osfabricum.db.models import Artifact, Base, Kernel, KernelConfig, Package, PackageVersion
 from osfabricum.resolver import resolve_plan
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -131,8 +131,104 @@ def test_upgrade_ocultum_limits_the_minimal_plan_to_zero_2w(
     assert legacy.kernel.name == "linux-rpi"
 
 
+def test_ocultum_modem_uart_rebuilds_the_kernel(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db_url = f"sqlite:///{tmp_path / 'ocultum-uart.db'}"
+    monkeypatch.setenv("OSFABRICUM_DB_URL", db_url)
+    cfg = _cfg(db_url)
+    command.upgrade(cfg, "head")
+    command.downgrade(cfg, "0064")
+
+    engine = sa.create_engine(db_url)
+    try:
+        with Session(engine) as session:
+            kernel = session.scalars(
+                sa.select(Kernel).where(Kernel.name == "linux-ocultum-zero2w")
+            ).one()
+            assert "CONFIG_SERIAL_8250_CONSOLE=y" in kernel.metadata_json["config"].splitlines()
+            artifact = Artifact(
+                kind="kernel",
+                name="previous-ocultum",
+                store_key="test/old-ocultum-kernel",
+                blob_sha256="a" * 64,
+            )
+            session.add(artifact)
+            session.flush()
+            config = session.scalars(
+                sa.select(KernelConfig).where(KernelConfig.kernel_id == kernel.id)
+            ).one_or_none()
+            if config is None:
+                config = KernelConfig(kernel_id=kernel.id, board_id=kernel.board_id)
+                session.add(config)
+            config.config_artifact_id = artifact.id
+            session.commit()
+            kernel_id = kernel.id
+            config_id = config.id
+
+        command.upgrade(cfg, "head")
+        with Session(engine) as session:
+            kernel = session.get(Kernel, kernel_id)
+            config = session.get(KernelConfig, config_id)
+            assert kernel is not None and config is not None and config.config_artifact_id is None
+            assert {
+                "# CONFIG_SERIAL_8250_CONSOLE is not set",
+                "CONFIG_SERIAL_8250_EXTENDED=y",
+                "CONFIG_SERIAL_8250_SHARE_IRQ=y",
+                "CONFIG_SERIAL_8250_BCM2835AUX=y",
+                "CONFIG_SERIAL_AMBA_PL011_CONSOLE=y",
+            } <= set(kernel.metadata_json["config"].splitlines())
+    finally:
+        engine.dispose()
+
+
+def test_ocultum_dialer_refreshes_the_default_shell(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db_url = f"sqlite:///{tmp_path / 'ocultum-dialer.db'}"
+    monkeypatch.setenv("OSFABRICUM_DB_URL", db_url)
+    cfg = _cfg(db_url)
+    command.upgrade(cfg, "0065")
+
+    engine = sa.create_engine(db_url)
+    try:
+        with Session(engine) as session:
+            default = session.scalars(
+                sa.select(PackageVersion)
+                .join(Package)
+                .where(Package.name == "ocultum-shell", PackageVersion.version == "latest")
+            ).one()
+            previous = Artifact(
+                kind="package",
+                name="ocultum-shell",
+                version="0.1.0",
+                store_key="test/ocultum-shell-0.1.0",
+                blob_sha256="a" * 64,
+            )
+            session.add(previous)
+            session.flush()
+            default.artifact_id = previous.id
+            pinned = PackageVersion(
+                package_id=default.package_id,
+                arch_id=default.arch_id,
+                version="0.1.0",
+                artifact_id=previous.id,
+            )
+            session.add(pinned)
+            session.commit()
+            default_id, pinned_id, previous_id = default.id, pinned.id, previous.id
+
+        command.upgrade(cfg, "head")
+        with Session(engine) as session:
+            assert session.get(PackageVersion, default_id).artifact_id is None
+            assert session.get(PackageVersion, pinned_id).artifact_id == previous_id
+    finally:
+        engine.dispose()
+
+
 def test_tinydesk_https_upgrade_rebuilds_only_default_legacy_dillo(
-    tmp_path: Path, monkeypatch,
+    tmp_path: Path,
+    monkeypatch,
 ) -> None:  # type: ignore[no-untyped-def]
     db_url = f"sqlite:///{tmp_path / 'dillo.db'}"
     monkeypatch.setenv("OSFABRICUM_DB_URL", db_url)
@@ -148,7 +244,9 @@ def test_tinydesk_https_upgrade_rebuilds_only_default_legacy_dillo(
                 .where(Package.name == "dillo", PackageVersion.version == "latest")
             ).one()
             legacy = Artifact(
-                kind="package", name="dillo", version="3.0.5-7.1",
+                kind="package",
+                name="dillo",
+                version="3.0.5-7.1",
                 store_key="packages/dillo/3.0.5-7.1/aarch64/dillo-3.0.5-7.1-aarch64.ofpkg",
                 blob_sha256="a" * 64,
             )
@@ -156,8 +254,10 @@ def test_tinydesk_https_upgrade_rebuilds_only_default_legacy_dillo(
             session.flush()
             default.artifact_id = legacy.id
             pinned = PackageVersion(
-                package_id=default.package_id, arch_id=default.arch_id,
-                version="3.0.5-7.1", artifact_id=legacy.id,
+                package_id=default.package_id,
+                arch_id=default.arch_id,
+                version="3.0.5-7.1",
+                artifact_id=legacy.id,
             )
             session.add(pinned)
             session.flush()

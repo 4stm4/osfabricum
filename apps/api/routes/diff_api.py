@@ -20,8 +20,12 @@ def list_diff_report_kinds(req: Request) -> list[dict]:
     with sync_session(_db(req)) as s:
         kinds = diff_svc.list_diff_report_kinds(s)
     return [
-        {"kind": k.kind, "label": k.label, "description": k.description,
-         "display_order": k.display_order}
+        {
+            "kind": k.kind,
+            "label": k.label,
+            "description": k.description,
+            "display_order": k.display_order,
+        }
         for k in kinds
     ]
 
@@ -53,7 +57,8 @@ def create_diff_report(req: Request, body: dict) -> dict:
             s.refresh(r)
         except (KeyError, ValueError) as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return _report_dict(r)
 
 
@@ -64,7 +69,8 @@ def get_diff_report(req: Request, report_id: str) -> dict:
             r = diff_svc.get_diff_report(s, report_id)
         except KeyError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=404, detail=str(exc))
+
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     return _report_dict(r, include_rendered=True)
 
 
@@ -74,7 +80,8 @@ def render_diff_report(req: Request, report_id: str, body: dict | None = None) -
     with sync_session(_db(req)) as s:
         try:
             r = diff_svc.render_diff_report(
-                s, report_id,
+                s,
+                report_id,
                 a_data=b.get("a_data"),
                 b_data=b.get("b_data"),
             )
@@ -82,7 +89,8 @@ def render_diff_report(req: Request, report_id: str, body: dict | None = None) -
             s.refresh(r)
         except KeyError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=404, detail=str(exc))
+
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     return _report_dict(r, include_rendered=True)
 
 

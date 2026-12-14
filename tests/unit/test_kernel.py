@@ -143,7 +143,9 @@ def test_compile_kernel_without_modules(tmp_path: Path) -> None:
         )
     assert modules is None
     assert [call.args[0] for call in make.call_args_list] == [
-        ["olddefconfig"], ["-j", "2", "Image"], ["dtbs"],
+        ["olddefconfig"],
+        ["-j", "2", "Image"],
+        ["dtbs"],
     ]
 
 

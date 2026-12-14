@@ -8,7 +8,6 @@ from osfabricum import probe
 from osfabricum.db.models import Base
 from osfabricum.db.seed_data import seed_probe_source_kinds
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -154,6 +153,7 @@ def test_import_stores_raw_json(session):
     data = {"cpu_arch": "aarch64", "extra_key": "value"}
     p = probe.import_hardware_probe(session, "n1", data)
     import json
+
     stored = json.loads(p.raw_probe_json)
     assert stored["cpu_arch"] == "aarch64"
 

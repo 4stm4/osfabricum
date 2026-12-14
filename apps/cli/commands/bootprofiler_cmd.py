@@ -22,6 +22,7 @@ def capture(
 ) -> None:
     """Create a boot profile for a build."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         try:
@@ -41,6 +42,7 @@ def render_timeline(
 ) -> None:
     """Render boot timeline."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         try:
@@ -61,6 +63,7 @@ def list_profiles(
 ) -> None:
     """List boot profiles for a build."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         profiles = bp_svc.list_boot_profiles(s, build_id=build_id)
@@ -68,4 +71,7 @@ def list_profiles(
         typer.echo("(no boot profiles)")
         return
     for p in profiles:
-        typer.echo(f"{p.id[:8]}  method={p.capture_method}  boot_ms={p.total_boot_ms}  hash={p.content_hash or '—'}")
+        typer.echo(
+            f"{p.id[:8]}  method={p.capture_method}  boot_ms={p.total_boot_ms}"
+            f"  hash={p.content_hash or '—'}"
+        )

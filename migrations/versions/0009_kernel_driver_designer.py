@@ -83,7 +83,9 @@ def upgrade() -> None:
         "kernel_config_values",
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column(
-            "fragment_id", sa.String(36), sa.ForeignKey("kernel_config_fragments.id"),
+            "fragment_id",
+            sa.String(36),
+            sa.ForeignKey("kernel_config_fragments.id"),
             nullable=False,
         ),
         sa.Column("symbol", sa.String(128), nullable=False),

@@ -31,13 +31,11 @@ from sqlalchemy import select
 
 from osfabricum.db.models import Artifact
 from osfabricum.db.session import sync_session
-from osfabricum.store.ingest import ingest_blob
 from osfabricum.packaging.registry import register
+from osfabricum.store.ingest import ingest_blob
 
 DROPBEAR_VERSION = "2022.83"
-DROPBEAR_URL = (
-    f"https://matt.ucc.asn.au/dropbear/releases/dropbear-{DROPBEAR_VERSION}.tar.bz2"
-)
+DROPBEAR_URL = f"https://matt.ucc.asn.au/dropbear/releases/dropbear-{DROPBEAR_VERSION}.tar.bz2"
 
 _S50_DROPBEAR = """\
 #!/bin/sh
@@ -74,14 +72,15 @@ def _store_key(arch: str) -> str:
     return f"packages/dropbear/{DROPBEAR_VERSION}/{arch}/dropbear.ofpkg"
 
 
-def _run(cmd: list[str], *, cwd: Path, logs: list[str], extra_env: dict[str, str] | None = None) -> None:
+def _run(
+    cmd: list[str], *, cwd: Path, logs: list[str], extra_env: dict[str, str] | None = None
+) -> None:
     import os
+
     env = os.environ.copy()
     if extra_env:
         env.update(extra_env)
-    proc = subprocess.run(
-        cmd, cwd=str(cwd), capture_output=True, text=True, env=env
-    )
+    proc = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True, env=env)
     for line in proc.stdout.splitlines()[-30:]:
         logs.append(f"  {line}")
     if proc.returncode != 0:
@@ -130,10 +129,14 @@ def _pack_ofpkg(destdir: Path, arch: str) -> bytes:
         "build_system": "make",
     }
     manifest_bytes = json.dumps(manifest, indent=2, sort_keys=True).encode()
-    sbom = json.dumps({
-        "bomFormat": "CycloneDX", "specVersion": "1.4",
-        "components": [{"name": "dropbear", "version": DROPBEAR_VERSION}],
-    }, indent=2).encode()
+    sbom = json.dumps(
+        {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.4",
+            "components": [{"name": "dropbear", "version": DROPBEAR_VERSION}],
+        },
+        indent=2,
+    ).encode()
     checksums = (
         f"{_sha256(manifest_bytes)}  manifest.json\n"
         f"{_sha256(files_tar)}  files.tar.gz\n"
@@ -207,12 +210,14 @@ def build_dropbear(
                 "CFLAGS=-Os -Wno-error",
                 "LDFLAGS=-static",
             ],
-            cwd=src_dir, logs=logs,
+            cwd=src_dir,
+            logs=logs,
         )
         logs.append(f"[dropbear] compiling with -j{jobs}…")
         _run(
             ["make", f"-j{jobs}", "PROGRAMS=dropbear dropbearkey"],
-            cwd=src_dir, logs=logs,
+            cwd=src_dir,
+            logs=logs,
         )
 
         # ---- install ----

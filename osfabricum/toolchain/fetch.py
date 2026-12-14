@@ -171,9 +171,12 @@ def fetch_and_extract_toolchain(
             retention_class="permanent",
         )
         with sync_session(db_url) as session:
-            if session.scalar(
-                select(ToolchainArtifact).where(ToolchainArtifact.toolchain_id == tc_id)
-            ) is None:
+            if (
+                session.scalar(
+                    select(ToolchainArtifact).where(ToolchainArtifact.toolchain_id == tc_id)
+                )
+                is None
+            ):
                 session.add(
                     ToolchainArtifact(
                         toolchain_id=tc_id,

@@ -36,6 +36,7 @@ sets:
       - name: communicator
         board: rpi-zero-2w
         lock_board: true
+        inputs: {hostname: ocultum, image: {console: null, vt_console: tty3}}
         kernel: [linux-ocultum-zero2w, "6.18.67"]
         toolchain: aarch64-linux-musl-bootlin
 
@@ -45,6 +46,7 @@ sets:
       - name: minimal
         board: rpi-zero-2w
         lock_board: true
+        inputs: {hostname: ocultum, image: {boot_size_mb: 32, console: null, vt_console: tty3}}
         kernel: [linux-ocultum-zero2w, "6.18.67"]
         toolchain: aarch64-linux-musl-bootlin
 
@@ -54,5 +56,6 @@ sets:
       - name: dev
         board: rpi-zero-2w
         lock_board: true
+        inputs: {hostname: ocultum, image: {console: null, vt_console: tty3}}
         kernel: [linux-ocultum-zero2w, "6.18.67"]
         toolchain: aarch64-linux-musl-bootlin

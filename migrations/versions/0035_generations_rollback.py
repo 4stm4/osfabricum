@@ -32,8 +32,10 @@ def upgrade() -> None:
         "generations",
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column(
-            "distribution_id", sa.String(36),
-            sa.ForeignKey("distributions.id", ondelete="SET NULL"), nullable=True,
+            "distribution_id",
+            sa.String(36),
+            sa.ForeignKey("distributions.id", ondelete="SET NULL"),
+            nullable=True,
         ),
         sa.Column("release_id", sa.String(36), nullable=True),
         sa.Column("generation_number", sa.Integer, nullable=False),
@@ -44,35 +46,37 @@ def upgrade() -> None:
         sa.Column("rendered_at", sa.DateTime, nullable=True),
         sa.Column("created_at", sa.DateTime, nullable=False),
         sa.Column("updated_at", sa.DateTime, nullable=False),
-        sa.UniqueConstraint(
-            "distribution_id", "generation_number", name="uq_generations_dist_num"
-        ),
+        sa.UniqueConstraint("distribution_id", "generation_number", name="uq_generations_dist_num"),
     )
 
     op.create_table(
         "generation_artifacts",
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column(
-            "generation_id", sa.String(36),
-            sa.ForeignKey("generations.id", ondelete="CASCADE"), nullable=False,
+            "generation_id",
+            sa.String(36),
+            sa.ForeignKey("generations.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column(
-            "artifact_id", sa.String(36),
-            sa.ForeignKey("artifacts.id", ondelete="SET NULL"), nullable=True,
+            "artifact_id",
+            sa.String(36),
+            sa.ForeignKey("artifacts.id", ondelete="SET NULL"),
+            nullable=True,
         ),
         sa.Column("artifact_role", sa.String(32), nullable=False, server_default="image"),
         sa.Column("artifact_uri", sa.String(512), nullable=True),
-        sa.UniqueConstraint(
-            "generation_id", "artifact_role", name="uq_gen_artifacts_gen_role"
-        ),
+        sa.UniqueConstraint("generation_id", "artifact_role", name="uq_gen_artifacts_gen_role"),
     )
 
     op.create_table(
         "rollback_targets",
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column(
-            "generation_id", sa.String(36),
-            sa.ForeignKey("generations.id", ondelete="CASCADE"), nullable=False,
+            "generation_id",
+            sa.String(36),
+            sa.ForeignKey("generations.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("target_generation_number", sa.Integer, nullable=False),
         sa.Column("rollback_kind", sa.String(32), nullable=False, server_default="full"),
@@ -80,7 +84,8 @@ def upgrade() -> None:
         sa.Column("priority", sa.Integer, nullable=False, server_default="0"),
         sa.Column("created_at", sa.DateTime, nullable=False),
         sa.UniqueConstraint(
-            "generation_id", "target_generation_number",
+            "generation_id",
+            "target_generation_number",
             name="uq_rollback_targets_gen_tgt",
         ),
     )

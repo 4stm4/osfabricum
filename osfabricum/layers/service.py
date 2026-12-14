@@ -18,14 +18,12 @@ VALID_LAYER_KINDS: frozenset[str] = frozenset(
 )
 
 
-def list_layer_kinds(session: "Session") -> list[LayerKind]:
-    return list(
-        session.scalars(select(LayerKind).order_by(LayerKind.display_order)).all()
-    )
+def list_layer_kinds(session: Session) -> list[LayerKind]:
+    return list(session.scalars(select(LayerKind).order_by(LayerKind.display_order)).all())
 
 
 def create_layer_profile(
-    session: "Session",
+    session: Session,
     name: str,
     distribution_id: str | None = None,
     description: str = "",
@@ -43,34 +41,34 @@ def create_layer_profile(
         )
     now = _now()
     p = LayerProfile(
-        id=_uuid(), name=name, distribution_id=distribution_id,
-        description=description, base_layer=base_layer,
-        created_at=now, updated_at=now,
+        id=_uuid(),
+        name=name,
+        distribution_id=distribution_id,
+        description=description,
+        base_layer=base_layer,
+        created_at=now,
+        updated_at=now,
     )
     session.add(p)
     session.flush()
     return p
 
 
-def list_layer_profiles(
-    session: "Session", distribution_id: str | None = None
-) -> list[LayerProfile]:
+def list_layer_profiles(session: Session, distribution_id: str | None = None) -> list[LayerProfile]:
     q = select(LayerProfile).order_by(LayerProfile.name)
     if distribution_id is not None:
         q = q.where(LayerProfile.distribution_id == distribution_id)
     return list(session.scalars(q).all())
 
 
-def get_layer_profile(session: "Session", profile_id: str) -> LayerProfile:
+def get_layer_profile(session: Session, profile_id: str) -> LayerProfile:
     p = session.get(LayerProfile, profile_id)
     if p is None:
         raise KeyError(f"Layer profile {profile_id!r} not found")
     return p
 
 
-def update_layer_profile(
-    session: "Session", profile_id: str, **kwargs: object
-) -> LayerProfile:
+def update_layer_profile(session: Session, profile_id: str, **kwargs: object) -> LayerProfile:
     p = get_layer_profile(session, profile_id)
     for k, v in kwargs.items():
         setattr(p, k, v)
@@ -81,7 +79,7 @@ def update_layer_profile(
 
 
 def add_layer_entry(
-    session: "Session",
+    session: Session,
     profile_id: str,
     name: str,
     layer_kind: str = "extension",
@@ -92,14 +90,10 @@ def add_layer_entry(
     description: str = "",
 ) -> LayerEntry:
     if layer_kind not in VALID_LAYER_KINDS:
-        raise ValueError(
-            f"Invalid layer_kind {layer_kind!r}. Valid: {sorted(VALID_LAYER_KINDS)}"
-        )
+        raise ValueError(f"Invalid layer_kind {layer_kind!r}. Valid: {sorted(VALID_LAYER_KINDS)}")
     get_layer_profile(session, profile_id)
     existing = session.scalar(
-        select(LayerEntry).where(
-            LayerEntry.profile_id == profile_id, LayerEntry.name == name
-        )
+        select(LayerEntry).where(LayerEntry.profile_id == profile_id, LayerEntry.name == name)
     )
     if existing is not None:
         existing.layer_kind = layer_kind
@@ -112,9 +106,15 @@ def add_layer_entry(
         session.flush()
         return existing
     entry = LayerEntry(
-        id=_uuid(), profile_id=profile_id, name=name, layer_kind=layer_kind,
-        source_url=source_url, sha256_hint=sha256_hint,
-        priority=priority, is_enabled=is_enabled, description=description,
+        id=_uuid(),
+        profile_id=profile_id,
+        name=name,
+        layer_kind=layer_kind,
+        source_url=source_url,
+        sha256_hint=sha256_hint,
+        priority=priority,
+        is_enabled=is_enabled,
+        description=description,
     )
     session.add(entry)
     _invalidate(session, profile_id)
@@ -122,7 +122,7 @@ def add_layer_entry(
     return entry
 
 
-def list_layer_entries(session: "Session", profile_id: str) -> list[LayerEntry]:
+def list_layer_entries(session: Session, profile_id: str) -> list[LayerEntry]:
     get_layer_profile(session, profile_id)
     return list(
         session.scalars(
@@ -133,7 +133,7 @@ def list_layer_entries(session: "Session", profile_id: str) -> list[LayerEntry]:
     )
 
 
-def render_layer_manifest(session: "Session", profile_id: str) -> LayerProfile:
+def render_layer_manifest(session: Session, profile_id: str) -> LayerProfile:
     p = get_layer_profile(session, profile_id)
     entries = list_layer_entries(session, profile_id)
     manifest = _render_manifest(p, entries)
@@ -175,7 +175,7 @@ def _render_manifest(profile: LayerProfile, entries: list[LayerEntry]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _invalidate(session: "Session", profile_id: str) -> None:
+def _invalidate(session: Session, profile_id: str) -> None:
     p = session.get(LayerProfile, profile_id)
     if p is not None:
         p.content_hash = None

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import sqlalchemy as sa
@@ -19,9 +19,7 @@ from osfabricum.db.models import (
     _uuid,
 )
 
-VALID_STRATEGIES = frozenset(
-    {"full", "a-b", "delta", "recovery", "rollback", "manual"}
-)
+VALID_STRATEGIES = frozenset({"full", "a-b", "delta", "recovery", "rollback", "manual"})
 VALID_VERIFICATION_MODES = frozenset({"strict", "relaxed", "skip"})
 VALID_RECOVERY_TARGET_TYPES = frozenset(
     {"minimal", "factory-reset", "emergency-shell", "network-boot", "user-data-wipe"}
@@ -71,9 +69,7 @@ def create_update_profile(
     if strategy not in VALID_STRATEGIES:
         raise ValueError(f"strategy must be one of {sorted(VALID_STRATEGIES)}")
     if verification_mode not in VALID_VERIFICATION_MODES:
-        raise ValueError(
-            f"verification_mode must be one of {sorted(VALID_VERIFICATION_MODES)}"
-        )
+        raise ValueError(f"verification_mode must be one of {sorted(VALID_VERIFICATION_MODES)}")
     existing = session.scalars(
         sa.select(UpdateProfile).where(
             UpdateProfile.distribution_id == distribution_id,
@@ -120,9 +116,7 @@ def get_update_profile(session: Session, profile_id: str) -> UpdateProfile:
     return profile
 
 
-def update_update_profile(
-    session: Session, profile_id: str, **kwargs: Any
-) -> UpdateProfile:
+def update_update_profile(session: Session, profile_id: str, **kwargs: Any) -> UpdateProfile:
     profile = get_update_profile(session, profile_id)
     allowed = {
         "name",
@@ -140,9 +134,7 @@ def update_update_profile(
         if k == "strategy" and v not in VALID_STRATEGIES:
             raise ValueError(f"strategy must be one of {sorted(VALID_STRATEGIES)}")
         if k == "verification_mode" and v not in VALID_VERIFICATION_MODES:
-            raise ValueError(
-                f"verification_mode must be one of {sorted(VALID_VERIFICATION_MODES)}"
-            )
+            raise ValueError(f"verification_mode must be one of {sorted(VALID_VERIFICATION_MODES)}")
         setattr(profile, k, v)
     profile.updated_at = _now()
     _invalidate(session, profile_id)
@@ -220,9 +212,7 @@ def add_recovery_target(
     priority: int = 0,
 ) -> RecoveryTarget:
     if target_type not in VALID_RECOVERY_TARGET_TYPES:
-        raise ValueError(
-            f"target_type must be one of {sorted(VALID_RECOVERY_TARGET_TYPES)}"
-        )
+        raise ValueError(f"target_type must be one of {sorted(VALID_RECOVERY_TARGET_TYPES)}")
     get_update_profile(session, profile_id)
     existing = session.scalars(
         sa.select(RecoveryTarget).where(
@@ -339,7 +329,7 @@ def render_update_config(session: Session, profile_id: str) -> UpdateProfile:
     profile.rendered_update_config = update_text
     profile.rendered_recovery_config = recovery_text
     profile.content_hash = content_hash
-    profile.rendered_at = datetime.now(tz=timezone.utc).replace(tzinfo=None)
+    profile.rendered_at = datetime.now(tz=UTC).replace(tzinfo=None)
     session.flush()
     return profile
 
@@ -376,9 +366,12 @@ def _render_update_section(
         lines.append("")
 
     _hook_order = [
-        "pre-download", "post-download",
-        "pre-apply", "post-apply",
-        "post-reboot", "rollback",
+        "pre-download",
+        "post-download",
+        "pre-apply",
+        "post-apply",
+        "post-reboot",
+        "rollback",
     ]
     active_hooks = [h for h in hooks if h.is_enabled]
     if active_hooks:
@@ -398,9 +391,7 @@ def _render_update_section(
     return "\n".join(lines)
 
 
-def _render_recovery_section(
-    profile: UpdateProfile, targets: list[RecoveryTarget]
-) -> str:
+def _render_recovery_section(profile: UpdateProfile, targets: list[RecoveryTarget]) -> str:
     lines: list[str] = [
         "## Recovery Configuration",
         "",

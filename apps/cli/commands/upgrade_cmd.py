@@ -23,10 +23,12 @@ def request_upgrade(
 ) -> None:
     """Create an upgrade request."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         req = upg_svc.create_upgrade_request(
-            s, distribution_id=distribution_id,
+            s,
+            distribution_id=distribution_id,
             target_channel=target_channel,
             target_version=target_version,
         )
@@ -43,6 +45,7 @@ def list_upgrades(
 ) -> None:
     """List upgrade requests."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         reqs = upg_svc.list_upgrade_requests(s, distribution_id=distribution_id, status=status)
@@ -50,7 +53,10 @@ def list_upgrades(
         typer.echo("(no upgrade requests)")
         return
     for r in reqs:
-        typer.echo(f"{r.id[:8]}  dist={r.distribution_id or '—'}  status={r.status}  channel={r.target_channel}")
+        typer.echo(
+            f"{r.id[:8]}  dist={r.distribution_id or '—'}  status={r.status}"
+            f"  channel={r.target_channel}"
+        )
 
 
 @upgrade_app.command("show")
@@ -60,6 +66,7 @@ def show_upgrade(
 ) -> None:
     """Show upgrade request details."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         try:

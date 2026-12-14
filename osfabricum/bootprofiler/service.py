@@ -20,19 +20,23 @@ VALID_EVENT_KINDS: frozenset[str] = frozenset(
 
 
 def create_boot_profile(
-    session: "Session",
+    session: Session,
     build_id: str | None = None,
     capture_method: str = "qemu",
 ) -> BootProfile:
     if capture_method not in VALID_CAPTURE_METHODS:
         raise ValueError(
-            f"Invalid capture_method {capture_method!r}. "
-            f"Valid: {sorted(VALID_CAPTURE_METHODS)}"
+            f"Invalid capture_method {capture_method!r}. Valid: {sorted(VALID_CAPTURE_METHODS)}"
         )
     bp = BootProfile(
-        id=_uuid(), build_id=build_id, capture_method=capture_method,
-        total_boot_ms=None, rendered_timeline=None, summary_json=None,
-        content_hash=None, created_at=_now(),
+        id=_uuid(),
+        build_id=build_id,
+        capture_method=capture_method,
+        total_boot_ms=None,
+        rendered_timeline=None,
+        summary_json=None,
+        content_hash=None,
+        created_at=_now(),
     )
     session.add(bp)
     session.flush()
@@ -40,7 +44,7 @@ def create_boot_profile(
 
 
 def add_boot_sample(
-    session: "Session",
+    session: Session,
     boot_profile_id: str,
     event_kind: str,
     event_name: str,
@@ -49,13 +53,14 @@ def add_boot_sample(
     is_critical_path: bool = False,
 ) -> BootSample:
     if event_kind not in VALID_EVENT_KINDS:
-        raise ValueError(
-            f"Invalid event_kind {event_kind!r}. Valid: {sorted(VALID_EVENT_KINDS)}"
-        )
+        raise ValueError(f"Invalid event_kind {event_kind!r}. Valid: {sorted(VALID_EVENT_KINDS)}")
     sample = BootSample(
-        id=_uuid(), boot_profile_id=boot_profile_id,
-        event_kind=event_kind, event_name=event_name,
-        timestamp_ms=timestamp_ms, duration_ms=duration_ms,
+        id=_uuid(),
+        boot_profile_id=boot_profile_id,
+        event_kind=event_kind,
+        event_name=event_name,
+        timestamp_ms=timestamp_ms,
+        duration_ms=duration_ms,
         is_critical_path=is_critical_path,
     )
     session.add(sample)
@@ -66,9 +71,7 @@ def add_boot_sample(
     return sample
 
 
-def list_boot_samples(
-    session: "Session", boot_profile_id: str
-) -> list[BootSample]:
+def list_boot_samples(session: Session, boot_profile_id: str) -> list[BootSample]:
     return list(
         session.scalars(
             select(BootSample)
@@ -78,23 +81,21 @@ def list_boot_samples(
     )
 
 
-def list_boot_profiles(
-    session: "Session", build_id: str | None = None
-) -> list[BootProfile]:
+def list_boot_profiles(session: Session, build_id: str | None = None) -> list[BootProfile]:
     q = select(BootProfile).order_by(BootProfile.created_at.desc())
     if build_id is not None:
         q = q.where(BootProfile.build_id == build_id)
     return list(session.scalars(q).all())
 
 
-def get_boot_profile(session: "Session", profile_id: str) -> BootProfile:
+def get_boot_profile(session: Session, profile_id: str) -> BootProfile:
     bp = session.get(BootProfile, profile_id)
     if bp is None:
         raise KeyError(f"BootProfile {profile_id!r} not found")
     return bp
 
 
-def render_boot_timeline(session: "Session", profile_id: str) -> BootProfile:
+def render_boot_timeline(session: Session, profile_id: str) -> BootProfile:
     bp = get_boot_profile(session, profile_id)
     samples = list_boot_samples(session, profile_id)
 
@@ -110,7 +111,7 @@ def render_boot_timeline(session: "Session", profile_id: str) -> BootProfile:
         "[timeline]",
     ]
     critical = [s for s in samples if s.is_critical_path]
-    others = [s for s in samples if not s.is_critical_path]
+    _others = [s for s in samples if not s.is_critical_path]
 
     for s in samples:
         dur = f"+{s.duration_ms}ms" if s.duration_ms else ""

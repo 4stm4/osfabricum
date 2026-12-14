@@ -250,6 +250,51 @@ def test_api_import_export(client: TestClient) -> None:
     assert client.post("/v1/profiles/import", json={"kind": "Nope"}).status_code == 400
 
 
+def test_profile_list_reports_the_board_required_by_the_build_planner(
+    db_url: str, client: TestClient
+) -> None:
+    with sync_session(db_url) as session:
+        arch = Architecture(name="aarch64")
+        session.add(arch)
+        session.flush()
+        session.add_all(
+            [
+                Board(name=name, arch_id=arch.id, boot_scheme="rpi-firmware")
+                for name in ("rpi", "other")
+            ]
+        )
+        session.commit()
+
+    for name, parent, board, locked in (
+        ("default", None, "rpi", False),
+        ("locked", None, "rpi", True),
+        ("inherited", "locked", None, False),
+        ("conflict", "locked", "other", True),
+        ("invalid", None, None, True),
+    ):
+        svc.create_profile(
+            distribution="edge-os",
+            name=name,
+            inherits=parent,
+            refs={"board": board},
+            inputs={"lock_board": locked},
+            db_url=db_url,
+        )
+
+    response = client.get("/v1/profiles?distribution=edge-os")
+    assert response.status_code == 200, response.text
+    assert {p["name"]: p["required_board"] for p in response.json()} == {
+        "default": None,
+        "locked": "rpi",
+        "inherited": "rpi",
+        "conflict": None,
+        "invalid": None,
+    }
+    assert resolve_plan("edge-os", "inherited", "rpi", db_url=db_url).board == "rpi"
+    with pytest.raises(ValueError, match="requires board 'rpi'"):
+        resolve_plan("edge-os", "inherited", "other", db_url=db_url)
+
+
 def test_cli_create_list_clone_export(db_url: str, tmp_path: Path) -> None:
     res = runner.invoke(
         cli_app,

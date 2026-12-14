@@ -32,6 +32,7 @@ from osfabricum.db.models import (
     ValidationProfile,
 )
 from osfabricum.db.session import sync_session
+from osfabricum.profile.inheritance import locked_board_ids, resolve_profile_chain
 from osfabricum.profile.schema import API_VERSION, KIND, REF_FIELDS, validate_doc
 
 # field -> (Model, dist_scoped). dist_scoped entities resolve within the
@@ -185,7 +186,18 @@ def list_profiles(distribution: str, *, db_url: str | None = None) -> list[dict[
         profiles = s.scalars(
             select(Profile).where(Profile.distribution_id == dist.id).order_by(Profile.name)
         ).all()
-        return [_to_dict(s, p) for p in profiles]
+        result = []
+        for profile in profiles:
+            data = _to_dict(s, profile)
+            try:
+                locked_ids = set(locked_board_ids(resolve_profile_chain(profile, s)))
+            except ValueError:
+                locked_ids = set()  # Keep a profile with invalid inheritance editable.
+            data["required_board"] = (
+                _ref_name(s, "board", locked_ids.pop()) if len(locked_ids) == 1 else None
+            )
+            result.append(data)
+        return result
 
 
 def update_profile(

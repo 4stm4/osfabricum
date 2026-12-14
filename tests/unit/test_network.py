@@ -50,8 +50,17 @@ def test_list_kinds_seeded(db_url):
     kinds = net.list_interface_kinds(db_url=db_url)
     assert len(kinds) == 9
     names = {k["name"] for k in kinds}
-    for expected in ("ethernet", "wifi", "loopback", "vlan", "bridge", "bond",
-                     "dummy", "wireguard", "veth"):
+    for expected in (
+        "ethernet",
+        "wifi",
+        "loopback",
+        "vlan",
+        "bridge",
+        "bond",
+        "dummy",
+        "wireguard",
+        "veth",
+    ):
         assert expected in names
 
 
@@ -107,25 +116,19 @@ def test_get_profile_not_found(db_url):
 
 
 def test_update_hostname(db_url, profile):
-    updated = net.update_network_profile(
-        profile["id"], hostname="router.home", db_url=db_url
-    )
+    updated = net.update_network_profile(profile["id"], hostname="router.home", db_url=db_url)
     assert updated["hostname"] == "router.home"
 
 
 def test_update_name(db_url, profile):
-    updated = net.update_network_profile(
-        profile["id"], name="Renamed", db_url=db_url
-    )
+    updated = net.update_network_profile(profile["id"], name="Renamed", db_url=db_url)
     assert updated["name"] == "Renamed"
 
 
 def test_update_clears_cache(db_url, profile):
     net.add_interface(profile["id"], "lo", "loopback", db_url=db_url)
     net.render_network_config(profile["id"], db_url=db_url)
-    updated = net.update_network_profile(
-        profile["id"], hostname="new.host", db_url=db_url
-    )
+    updated = net.update_network_profile(profile["id"], hostname="new.host", db_url=db_url)
     assert updated["content_hash"] is None
     assert updated["rendered_networkd"] is None
     assert updated["rendered_resolv_conf"] is None
@@ -159,7 +162,8 @@ def test_add_loopback(db_url, profile):
 
 def test_add_static_interface(db_url, profile):
     i = net.add_interface(
-        profile["id"], "eth0",
+        profile["id"],
+        "eth0",
         is_dhcp4=False,
         static_addresses=["192.168.1.10/24", "10.0.0.1/8"],
         gateway4="192.168.1.1",
@@ -175,8 +179,7 @@ def test_add_static_interface(db_url, profile):
 
 def test_add_vlan_interface(db_url, profile):
     i = net.add_interface(
-        profile["id"], "eth0.100", "vlan",
-        parent_name="eth0", vlan_id=100, db_url=db_url
+        profile["id"], "eth0.100", "vlan", parent_name="eth0", vlan_id=100, db_url=db_url
     )
     assert i["kind"] == "vlan"
     assert i["parent_name"] == "eth0"
@@ -272,8 +275,12 @@ def test_add_route(db_url, profile):
 
 def test_add_route_with_options(db_url, profile):
     r = net.add_route(
-        profile["id"], "10.8.0.0/24", "10.0.0.1",
-        metric=100, interface_name="wg0", description="VPN route",
+        profile["id"],
+        "10.8.0.0/24",
+        "10.0.0.1",
+        metric=100,
+        interface_name="wg0",
+        description="VPN route",
         db_url=db_url,
     )
     assert r["metric"] == 100
@@ -306,10 +313,7 @@ def test_get_profile_includes_routes(db_url, profile):
 
 
 def test_add_firewall_rule_defaults(db_url, profile):
-    fr = net.add_firewall_rule(
-        profile["id"], "INPUT", "tcp", "ACCEPT",
-        dport="22", db_url=db_url
-    )
+    fr = net.add_firewall_rule(profile["id"], "INPUT", "tcp", "ACCEPT", dport="22", db_url=db_url)
     assert fr["chain"] == "INPUT"
     assert fr["protocol"] == "tcp"
     assert fr["action"] == "ACCEPT"
@@ -319,8 +323,7 @@ def test_add_firewall_rule_defaults(db_url, profile):
 
 def test_add_firewall_rule_drop(db_url, profile):
     fr = net.add_firewall_rule(
-        profile["id"], "INPUT", "any", "DROP",
-        source_cidr="10.0.0.0/8", db_url=db_url
+        profile["id"], "INPUT", "any", "DROP", source_cidr="10.0.0.0/8", db_url=db_url
     )
     assert fr["action"] == "DROP"
     assert fr["source_cidr"] == "10.0.0.0/8"
@@ -328,8 +331,7 @@ def test_add_firewall_rule_drop(db_url, profile):
 
 def test_add_firewall_rule_forward(db_url, profile):
     fr = net.add_firewall_rule(
-        profile["id"], "FORWARD", "any", "ACCEPT",
-        comment="Allow forwarding", db_url=db_url
+        profile["id"], "FORWARD", "any", "ACCEPT", comment="Allow forwarding", db_url=db_url
     )
     assert fr["chain"] == "FORWARD"
     assert fr["comment"] == "Allow forwarding"
@@ -371,21 +373,32 @@ def test_get_profile_includes_firewall_rules(db_url, profile):
 def _setup_full_profile(profile_id: str, db_url: str) -> None:
     net.add_interface(profile_id, "lo", "loopback", db_url=db_url)
     net.add_interface(
-        profile_id, "eth0", "ethernet",
+        profile_id,
+        "eth0",
+        "ethernet",
         is_dhcp4=False,
         static_addresses=["192.168.1.10/24"],
         gateway4="192.168.1.1",
         db_url=db_url,
     )
     net.add_interface(
-        profile_id, "eth0.100", "vlan",
-        parent_name="eth0", vlan_id=100, is_dhcp4=True, db_url=db_url
+        profile_id,
+        "eth0.100",
+        "vlan",
+        parent_name="eth0",
+        vlan_id=100,
+        is_dhcp4=True,
+        db_url=db_url,
     )
-    net.add_dns_entry(profile_id, "8.8.8.8", search_domain="example.com", priority=10, db_url=db_url)
+    net.add_dns_entry(
+        profile_id, "8.8.8.8", search_domain="example.com", priority=10, db_url=db_url
+    )
     net.add_dns_entry(profile_id, "8.8.4.4", priority=20, db_url=db_url)
     net.add_route(profile_id, "0.0.0.0/0", "192.168.1.1", metric=100, db_url=db_url)
     net.add_route(profile_id, "10.8.0.0/24", "10.0.0.1", interface_name="eth0", db_url=db_url)
-    net.add_firewall_rule(profile_id, "INPUT", "tcp", "ACCEPT", dport="22", comment="SSH", db_url=db_url)
+    net.add_firewall_rule(
+        profile_id, "INPUT", "tcp", "ACCEPT", dport="22", comment="SSH", db_url=db_url
+    )
     net.add_firewall_rule(profile_id, "INPUT", "any", "DROP", priority=999, db_url=db_url)
 
 
@@ -435,10 +448,7 @@ def test_render_networkd_vlan_has_netdev(db_url, profile):
 
 def test_render_interface_specific_route(db_url, profile):
     net.add_interface(profile["id"], "eth0", db_url=db_url)
-    net.add_route(
-        profile["id"], "10.8.0.0/24", "10.0.0.1",
-        interface_name="eth0", db_url=db_url
-    )
+    net.add_route(profile["id"], "10.8.0.0/24", "10.0.0.1", interface_name="eth0", db_url=db_url)
     result = net.render_network_config(profile["id"], db_url=db_url)
     nd = result["rendered_networkd"]
     assert "[Route]" in nd
@@ -517,8 +527,17 @@ def test_render_nonexistent_profile(db_url):
 
 
 def test_valid_interface_kinds():
-    expected = {"ethernet", "wifi", "loopback", "vlan", "bridge",
-                "bond", "dummy", "wireguard", "veth"}
+    expected = {
+        "ethernet",
+        "wifi",
+        "loopback",
+        "vlan",
+        "bridge",
+        "bond",
+        "dummy",
+        "wireguard",
+        "veth",
+    }
     assert net.VALID_INTERFACE_KINDS == expected
 
 

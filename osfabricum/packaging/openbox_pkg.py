@@ -31,8 +31,8 @@ from sqlalchemy import select
 
 from osfabricum.db.models import Artifact
 from osfabricum.db.session import sync_session
-from osfabricum.store.ingest import ingest_blob
 from osfabricum.packaging.registry import register
+from osfabricum.store.ingest import ingest_blob
 
 OPENBOX_VERSION = "3.6.1"
 OPENBOX_URL = f"https://openbox.org/dist/openbox/openbox-{OPENBOX_VERSION}.tar.gz"
@@ -40,12 +40,25 @@ _OPENBOX_SHA256 = "8b4ac0760018c77c0044fab06a4f0c510ba87eae934d9983b10878483bde7
 _TITLE_BUTTON_PATCH = Path(__file__).with_name("patches") / "openbox-title-button-width.patch"
 
 _BUILD_DEPS = [
-    "libx11-dev", "libxft-dev", "libxrender-dev", "libxrandr-dev",
-    "libxinerama-dev", "libxext-dev", "libxau-dev",
-    "libxml2-dev", "libglib2.0-dev", "libpango1.0-dev",
-    "libcairo2-dev", "libstartup-notification0-dev",
-    "autoconf", "automake", "libtool", "intltool",
-    "pkg-config", "gettext", "patch",
+    "libx11-dev",
+    "libxft-dev",
+    "libxrender-dev",
+    "libxrandr-dev",
+    "libxinerama-dev",
+    "libxext-dev",
+    "libxau-dev",
+    "libxml2-dev",
+    "libglib2.0-dev",
+    "libpango1.0-dev",
+    "libcairo2-dev",
+    "libstartup-notification0-dev",
+    "autoconf",
+    "automake",
+    "libtool",
+    "intltool",
+    "pkg-config",
+    "gettext",
+    "patch",
 ]
 
 # Minimal Openbox config — clean dark theme, right-click launches xterm
@@ -71,14 +84,19 @@ _RC_XML = """\
     <dragThreshold>8</dragThreshold>
     <doubleClickTime>200</doubleClickTime>
     <context name="Frame">
-      <mousebind button="A-Left" action="Press"><action name="Focus"/><action name="Move"/></mousebind>
-      <mousebind button="A-Right" action="Press"><action name="Focus"/><action name="Resize"/></mousebind>
+      <mousebind button="A-Left" action="Press">
+      <action name="Focus"/><action name="Move"/></mousebind>
+      <mousebind button="A-Right" action="Press">
+      <action name="Focus"/><action name="Resize"/></mousebind>
     </context>
     <context name="Desktop">
-      <mousebind button="Right" action="Press"><action name="ShowMenu"><menu>root-menu</menu></action></mousebind>
+      <mousebind button="Right" action="Press">
+      <action name="ShowMenu"><menu>root-menu</menu></action>
+    </mousebind>
     </context>
     <context name="Titlebar">
-      <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
+      <mousebind button="Left" action="Press">
+      <action name="Focus"/><action name="Raise"/></mousebind>
       <mousebind button="Left" action="Drag"><action name="Move"/></mousebind>
       <mousebind button="Left" action="DoubleClick"><action name="MaximizeFull"/></mousebind>
     </context>
@@ -124,7 +142,9 @@ def _store_key(arch: str) -> str:
     return f"packages/openbox/{OPENBOX_VERSION}-v3/{arch}/openbox.ofpkg"
 
 
-def _run(cmd: list[str], *, cwd: Path, logs: list[str], extra_env: dict[str, str] | None = None) -> None:
+def _run(
+    cmd: list[str], *, cwd: Path, logs: list[str], extra_env: dict[str, str] | None = None
+) -> None:
     env = os.environ.copy()
     if extra_env:
         env.update(extra_env)
@@ -139,12 +159,16 @@ def _run(cmd: list[str], *, cwd: Path, logs: list[str], extra_env: dict[str, str
 
 def _install_build_deps(logs: list[str]) -> None:
     logs.append("[openbox] apt-get update…")
-    subprocess.run(["apt-get", "update", "-qq"], capture_output=True,
-                   env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"})
-    logs.append(f"[openbox] installing build deps…")
+    subprocess.run(
+        ["apt-get", "update", "-qq"],
+        capture_output=True,
+        env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"},
+    )
+    logs.append("[openbox] installing build deps…")
     proc = subprocess.run(
         ["apt-get", "install", "-y", "--no-install-recommends"] + _BUILD_DEPS,
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
         env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"},
     )
     if proc.returncode != 0:
@@ -225,10 +249,14 @@ def _pack_ofpkg(destdir: Path, arch: str) -> bytes:
         "build_system": "autoconf",
     }
     manifest_bytes = json.dumps(manifest, indent=2, sort_keys=True).encode()
-    sbom = json.dumps({
-        "bomFormat": "CycloneDX", "specVersion": "1.4",
-        "components": [{"name": "openbox", "version": OPENBOX_VERSION}],
-    }, indent=2).encode()
+    sbom = json.dumps(
+        {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.4",
+            "components": [{"name": "openbox", "version": OPENBOX_VERSION}],
+        },
+        indent=2,
+    ).encode()
     checksums = (
         f"{_sha256(manifest_bytes)}  manifest.json\n"
         f"{_sha256(files_tar)}  files.tar.gz\n"
@@ -261,7 +289,9 @@ def build_openbox(
             existing = session.scalar(select(Artifact).where(Artifact.store_key == store_key))
             if existing is not None:
                 logs.append(f"[openbox] cache hit: {existing.id[:8]}")
-                return OpenboxBuildResult(success=True, artifact_id=existing.id, logs=logs, cache_hit=True)
+                return OpenboxBuildResult(
+                    success=True, artifact_id=existing.id, logs=logs, cache_hit=True
+                )
 
     try:
         _install_build_deps(logs)
@@ -299,13 +329,17 @@ def build_openbox(
                 shutil.copy2(_sys, src_dir / _cfg)
                 (src_dir / _cfg).chmod(0o755)
 
-        _run([
-            "./configure",
-            "--prefix=/usr",
-            "--sysconfdir=/etc",
-            "--disable-nls",
-            "CFLAGS=-O2 -Wno-error",
-        ], cwd=src_dir, logs=logs)
+        _run(
+            [
+                "./configure",
+                "--prefix=/usr",
+                "--sysconfdir=/etc",
+                "--disable-nls",
+                "CFLAGS=-O2 -Wno-error",
+            ],
+            cwd=src_dir,
+            logs=logs,
+        )
 
         _run(["make", f"-j{jobs}"], cwd=src_dir, logs=logs)
         _run(["make", "install", f"DESTDIR={destdir}"], cwd=src_dir, logs=logs)

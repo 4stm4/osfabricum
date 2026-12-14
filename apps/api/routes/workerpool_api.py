@@ -16,9 +16,7 @@ def _db(req: Request) -> str:
 
 
 @router.get("/worker-pools")
-def list_worker_pools(
-    req: Request, pool_kind: str | None = None
-) -> list[dict]:
+def list_worker_pools(req: Request, pool_kind: str | None = None) -> list[dict]:
     with sync_session(_db(req)) as s:
         pools = wp_svc.list_worker_pools(s, pool_kind)
     return [_pool_dict(p) for p in pools]
@@ -29,7 +27,8 @@ def create_worker_pool(req: Request, body: dict) -> dict:
     with sync_session(_db(req)) as s:
         try:
             p = wp_svc.create_worker_pool(
-                s, name=body["name"],
+                s,
+                name=body["name"],
                 pool_kind=body.get("pool_kind", "local"),
                 label=body.get("label", ""),
                 description=body.get("description", ""),
@@ -39,7 +38,8 @@ def create_worker_pool(req: Request, body: dict) -> dict:
             s.refresh(p)
         except ValueError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return _pool_dict(p)
 
 
@@ -50,7 +50,8 @@ def get_worker_pool(req: Request, pool_id: str) -> dict:
             p = wp_svc.get_worker_pool(s, pool_id)
         except KeyError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=404, detail=str(exc))
+
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     return _pool_dict(p)
 
 
@@ -59,7 +60,9 @@ def update_worker_pool(req: Request, pool_id: str, body: dict) -> dict:
     with sync_session(_db(req)) as s:
         try:
             p = wp_svc.update_worker_pool(
-                s, pool_id, label=body.get("label"),
+                s,
+                pool_id,
+                label=body.get("label"),
                 description=body.get("description"),
                 max_parallelism=body.get("max_parallelism"),
                 pool_kind=body.get("pool_kind"),
@@ -68,7 +71,8 @@ def update_worker_pool(req: Request, pool_id: str, body: dict) -> dict:
             s.refresh(p)
         except (KeyError, ValueError) as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return _pool_dict(p)
 
 
@@ -80,7 +84,8 @@ def add_pool_member(req: Request, pool_id: str, body: dict | None = None) -> dic
         s.commit()
         s.refresh(m)
     return {
-        "id": m.id, "worker_pool_id": m.worker_pool_id,
+        "id": m.id,
+        "worker_pool_id": m.worker_pool_id,
         "worker_id": m.worker_id,
         "joined_at": m.joined_at.isoformat() if m.joined_at else None,
     }
@@ -90,14 +95,18 @@ def add_pool_member(req: Request, pool_id: str, body: dict | None = None) -> dic
 def add_affinity(req: Request, pool_id: str, body: dict) -> dict:
     with sync_session(_db(req)) as s:
         a = wp_svc.add_job_affinity(
-            s, pool_id, job_kind=body["job_kind"],
+            s,
+            pool_id,
+            job_kind=body["job_kind"],
             weight=body.get("affinity_weight", 1),
         )
         s.commit()
         s.refresh(a)
     return {
-        "id": a.id, "pool_id": a.pool_id,
-        "job_kind": a.job_kind, "affinity_weight": a.affinity_weight,
+        "id": a.id,
+        "pool_id": a.pool_id,
+        "job_kind": a.job_kind,
+        "affinity_weight": a.affinity_weight,
     }
 
 
@@ -106,7 +115,8 @@ def set_quota(req: Request, pool_id: str, body: dict) -> dict:
     with sync_session(_db(req)) as s:
         try:
             q = wp_svc.set_pool_quota(
-                s, pool_id,
+                s,
+                pool_id,
                 resource_kind=body["resource_kind"],
                 limit_value=body["limit_value"],
                 period_seconds=body.get("period_seconds", 3600),
@@ -115,17 +125,23 @@ def set_quota(req: Request, pool_id: str, body: dict) -> dict:
             s.refresh(q)
         except ValueError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {
-        "id": q.id, "pool_id": q.pool_id,
+        "id": q.id,
+        "pool_id": q.pool_id,
         "resource_kind": q.resource_kind,
-        "limit_value": q.limit_value, "period_seconds": q.period_seconds,
+        "limit_value": q.limit_value,
+        "period_seconds": q.period_seconds,
     }
 
 
 def _pool_dict(p) -> dict:
     return {
-        "id": p.id, "name": p.name, "label": p.label, "pool_kind": p.pool_kind,
+        "id": p.id,
+        "name": p.name,
+        "label": p.label,
+        "pool_kind": p.pool_kind,
         "max_parallelism": p.max_parallelism,
         "created_at": p.created_at.isoformat() if p.created_at else None,
     }

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from typing import Optional
 
 import typer
 from rich.console import Console
@@ -50,8 +49,14 @@ def list_probes(ctx: typer.Context) -> None:
     t.add_column("CPU")
     t.add_column("RAM (MB)")
     for p in probes:
-        t.add_row(p.id, p.name, p.probe_source, p.cpu_arch or "—",
-                  (p.cpu_model or "—")[:40], str(p.mem_mb) if p.mem_mb else "—")
+        t.add_row(
+            p.id,
+            p.name,
+            p.probe_source,
+            p.cpu_arch or "—",
+            (p.cpu_model or "—")[:40],
+            str(p.mem_mb) if p.mem_mb else "—",
+        )
     console.print(t)
 
 
@@ -61,11 +66,12 @@ def import_probe(
     name: str = typer.Argument(...),
     probe_json: str = typer.Argument(..., help="JSON string or @file path"),
     probe_source: str = typer.Option("manual", "--source", "-s"),
-    board_id: Optional[str] = typer.Option(None, "--board"),
+    board_id: str | None = typer.Option(None, "--board"),
 ) -> None:
     """Import a hardware probe record."""
     if probe_json.startswith("@"):
         from pathlib import Path  # noqa: PLC0415
+
         probe_data = json.loads(Path(probe_json[1:]).read_text())
     else:
         probe_data = json.loads(probe_json)
@@ -73,7 +79,9 @@ def import_probe(
         try:
             p = probe.import_hardware_probe(s, name, probe_data, probe_source, board_id)
             s.commit()
-            console.print(f"[green]Imported[/green] probe [cyan]{p.id}[/cyan]  hash={p.content_hash}")
+            console.print(
+                f"[green]Imported[/green] probe [cyan]{p.id}[/cyan]  hash={p.content_hash}"
+            )
         except (ValueError, json.JSONDecodeError) as exc:
             console.print(f"[red]Error:[/red] {exc}")
             raise typer.Exit(1) from exc

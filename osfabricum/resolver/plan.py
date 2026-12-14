@@ -108,7 +108,11 @@ class BuildPlan:
 
     missing_artifacts: list[str] = field(default_factory=list)
     required_jobs: list[str] = field(default_factory=list)
+    profile_inputs: dict[str, Any] = field(default_factory=dict)
+    boot_scheme: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to a JSON-compatible dict."""
-        return asdict(self)
+        data = asdict(self)
+        data.pop("profile_inputs")
+        return data

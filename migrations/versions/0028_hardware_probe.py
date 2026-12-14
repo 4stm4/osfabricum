@@ -33,8 +33,10 @@ def upgrade() -> None:
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column("name", sa.String(128), nullable=False),
         sa.Column(
-            "board_id", sa.String(36),
-            sa.ForeignKey("boards.id", ondelete="SET NULL"), nullable=True,
+            "board_id",
+            sa.String(36),
+            sa.ForeignKey("boards.id", ondelete="SET NULL"),
+            nullable=True,
         ),
         sa.Column("probe_source", sa.String(32), nullable=False, server_default="manual"),
         sa.Column("raw_probe_json", sa.Text, nullable=False, server_default="{}"),

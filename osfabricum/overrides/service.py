@@ -13,22 +13,18 @@ from osfabricum.db.models import OverrideKind, OverrideProfile, OverrideRule, _n
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-VALID_ACTIONS: frozenset[str] = frozenset(
-    {"set", "unset", "mask", "append", "prepend", "replace"}
-)
+VALID_ACTIONS: frozenset[str] = frozenset({"set", "unset", "mask", "append", "prepend", "replace"})
 VALID_TARGET_TYPES: frozenset[str] = frozenset(
     {"package", "config", "kernel-param", "service", "sysctl"}
 )
 
 
-def list_override_kinds(session: "Session") -> list[OverrideKind]:
-    return list(
-        session.scalars(select(OverrideKind).order_by(OverrideKind.display_order)).all()
-    )
+def list_override_kinds(session: Session) -> list[OverrideKind]:
+    return list(session.scalars(select(OverrideKind).order_by(OverrideKind.display_order)).all())
 
 
 def create_override_profile(
-    session: "Session",
+    session: Session,
     name: str,
     distribution_id: str | None = None,
     description: str = "",
@@ -45,8 +41,12 @@ def create_override_profile(
         )
     now = _now()
     p = OverrideProfile(
-        id=_uuid(), name=name, distribution_id=distribution_id,
-        description=description, created_at=now, updated_at=now,
+        id=_uuid(),
+        name=name,
+        distribution_id=distribution_id,
+        description=description,
+        created_at=now,
+        updated_at=now,
     )
     session.add(p)
     session.flush()
@@ -54,7 +54,7 @@ def create_override_profile(
 
 
 def list_override_profiles(
-    session: "Session", distribution_id: str | None = None
+    session: Session, distribution_id: str | None = None
 ) -> list[OverrideProfile]:
     q = select(OverrideProfile).order_by(OverrideProfile.name)
     if distribution_id is not None:
@@ -62,16 +62,14 @@ def list_override_profiles(
     return list(session.scalars(q).all())
 
 
-def get_override_profile(session: "Session", profile_id: str) -> OverrideProfile:
+def get_override_profile(session: Session, profile_id: str) -> OverrideProfile:
     p = session.get(OverrideProfile, profile_id)
     if p is None:
         raise KeyError(f"Override profile {profile_id!r} not found")
     return p
 
 
-def update_override_profile(
-    session: "Session", profile_id: str, **kwargs: object
-) -> OverrideProfile:
+def update_override_profile(session: Session, profile_id: str, **kwargs: object) -> OverrideProfile:
     p = get_override_profile(session, profile_id)
     for k, v in kwargs.items():
         setattr(p, k, v)
@@ -82,7 +80,7 @@ def update_override_profile(
 
 
 def add_override_rule(
-    session: "Session",
+    session: Session,
     profile_id: str,
     target_type: str,
     target_key: str,
@@ -92,9 +90,7 @@ def add_override_rule(
     priority: int = 0,
 ) -> OverrideRule:
     if action not in VALID_ACTIONS:
-        raise ValueError(
-            f"Invalid action {action!r}. Valid: {sorted(VALID_ACTIONS)}"
-        )
+        raise ValueError(f"Invalid action {action!r}. Valid: {sorted(VALID_ACTIONS)}")
     if target_type not in VALID_TARGET_TYPES:
         raise ValueError(
             f"Invalid target_type {target_type!r}. Valid: {sorted(VALID_TARGET_TYPES)}"
@@ -116,9 +112,14 @@ def add_override_rule(
         session.flush()
         return existing
     rule = OverrideRule(
-        id=_uuid(), profile_id=profile_id, target_type=target_type,
-        target_key=target_key, action=action, value=value,
-        reason=reason, priority=priority,
+        id=_uuid(),
+        profile_id=profile_id,
+        target_type=target_type,
+        target_key=target_key,
+        action=action,
+        value=value,
+        reason=reason,
+        priority=priority,
     )
     session.add(rule)
     _invalidate(session, profile_id)
@@ -127,7 +128,7 @@ def add_override_rule(
 
 
 def list_override_rules(
-    session: "Session",
+    session: Session,
     profile_id: str,
     target_type: str | None = None,
 ) -> list[OverrideRule]:
@@ -142,7 +143,7 @@ def list_override_rules(
     return list(session.scalars(q).all())
 
 
-def render_override_policy(session: "Session", profile_id: str) -> OverrideProfile:
+def render_override_policy(session: Session, profile_id: str) -> OverrideProfile:
     p = get_override_profile(session, profile_id)
     rules = list_override_rules(session, profile_id)
     policy = _render_policy(p, rules)
@@ -183,7 +184,7 @@ def _render_policy(profile: OverrideProfile, rules: list[OverrideRule]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _invalidate(session: "Session", profile_id: str) -> None:
+def _invalidate(session: Session, profile_id: str) -> None:
     p = session.get(OverrideProfile, profile_id)
     if p is not None:
         p.content_hash = None

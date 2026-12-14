@@ -72,9 +72,7 @@ def _create_network_schema(bind: sa.Connection) -> None:
         sa.Column("metric", sa.Integer, nullable=True),
         sa.Column("parent_name", sa.String(15), nullable=True),
         sa.Column("vlan_id", sa.Integer, nullable=True),
-        sa.UniqueConstraint(
-            "profile_id", "name", name="uq_net_interfaces_profile_name"
-        ),
+        sa.UniqueConstraint("profile_id", "name", name="uq_net_interfaces_profile_name"),
     )
     op.create_index("ix_net_interfaces_profile_id", "net_interfaces", ["profile_id"])
 
@@ -90,13 +88,9 @@ def _create_network_schema(bind: sa.Connection) -> None:
         sa.Column("nameserver", sa.String(45), nullable=False),
         sa.Column("search_domain", sa.String(253), nullable=True),
         sa.Column("priority", sa.Integer, nullable=False, default=100),
-        sa.UniqueConstraint(
-            "profile_id", "nameserver", name="uq_net_dns_entries_profile_ns"
-        ),
+        sa.UniqueConstraint("profile_id", "nameserver", name="uq_net_dns_entries_profile_ns"),
     )
-    op.create_index(
-        "ix_net_dns_entries_profile_id", "net_dns_entries", ["profile_id"]
-    )
+    op.create_index("ix_net_dns_entries_profile_id", "net_dns_entries", ["profile_id"])
 
     op.create_table(
         "net_routes",
@@ -113,7 +107,9 @@ def _create_network_schema(bind: sa.Connection) -> None:
         sa.Column("interface_name", sa.String(15), nullable=True),
         sa.Column("description", sa.Text, nullable=False, default=""),
         sa.UniqueConstraint(
-            "profile_id", "destination", "gateway",
+            "profile_id",
+            "destination",
+            "gateway",
             name="uq_net_routes_profile_dest_gw",
         ),
     )
@@ -137,9 +133,7 @@ def _create_network_schema(bind: sa.Connection) -> None:
         sa.Column("priority", sa.Integer, nullable=False, default=100),
         sa.Column("comment", sa.String(128), nullable=True),
     )
-    op.create_index(
-        "ix_net_firewall_rules_profile_id", "net_firewall_rules", ["profile_id"]
-    )
+    op.create_index("ix_net_firewall_rules_profile_id", "net_firewall_rules", ["profile_id"])
 
 
 def upgrade() -> None:
@@ -158,9 +152,7 @@ def upgrade() -> None:
     )
     existing = {
         row[0]
-        for row in bind.execute(
-            sa.text("SELECT name FROM network_interface_kinds")
-        ).fetchall()
+        for row in bind.execute(sa.text("SELECT name FROM network_interface_kinds")).fetchall()
     }
     for name, description, display_order in NETWORK_INTERFACE_KINDS:
         if name in existing:

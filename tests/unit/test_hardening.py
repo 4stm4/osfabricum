@@ -33,16 +33,12 @@ def db_url(tmp_path):
 
 @pytest.fixture()
 def profile(db_url):
-    return hd.create_security_profile(
-        "server-hardened", mac_policy="apparmor", db_url=db_url
-    )
+    return hd.create_security_profile("server-hardened", mac_policy="apparmor", db_url=db_url)
 
 
 @pytest.fixture()
 def profile2(db_url):
-    return hd.create_security_profile(
-        "minimal", mac_policy="none", db_url=db_url
-    )
+    return hd.create_security_profile("minimal", mac_policy="none", db_url=db_url)
 
 
 # ---------------------------------------------------------------------------
@@ -141,9 +137,7 @@ def test_create_invalid_mac_policy(db_url):
 
 def test_update_invalid_mac_policy(db_url, profile):
     with pytest.raises(ValueError, match="unknown MAC policy"):
-        hd.update_security_profile(
-            profile["id"], mac_policy="seharden", db_url=db_url
-        )
+        hd.update_security_profile(profile["id"], mac_policy="seharden", db_url=db_url)
 
 
 # ---------------------------------------------------------------------------
@@ -166,9 +160,7 @@ def test_set_sysctl(db_url, profile):
 
 def test_set_sysctl_upsert(db_url, profile):
     hd.set_sysctl(profile["id"], "kernel.randomize_va_space", "1", db_url=db_url)
-    sc2 = hd.set_sysctl(
-        profile["id"], "kernel.randomize_va_space", "2", db_url=db_url
-    )
+    sc2 = hd.set_sysctl(profile["id"], "kernel.randomize_va_space", "2", db_url=db_url)
     assert sc2["value"] == "2"
     p = hd.get_security_profile(profile["id"], db_url=db_url)
     assert len(p["sysctl"]) == 1
@@ -270,18 +262,19 @@ def test_add_pam_rule(db_url, profile):
 
 def test_add_pam_rule_all_types(db_url, profile):
     for mtype in ("auth", "account", "session", "password"):
-        hd.add_pam_rule(
-            profile["id"], "login", mtype, "required", "pam_unix.so", db_url=db_url
-        )
+        hd.add_pam_rule(profile["id"], "login", mtype, "required", "pam_unix.so", db_url=db_url)
     p = hd.get_security_profile(profile["id"], db_url=db_url)
     assert len(p["pam_rules"]) == 4
 
 
 def test_add_pam_rule_all_flags(db_url, profile):
     pairs = [
-        ("svc1", "required"), ("svc2", "requisite"),
-        ("svc3", "sufficient"), ("svc4", "optional"),
-        ("svc5", "include"), ("svc6", "substack"),
+        ("svc1", "required"),
+        ("svc2", "requisite"),
+        ("svc3", "sufficient"),
+        ("svc4", "optional"),
+        ("svc5", "include"),
+        ("svc6", "substack"),
     ]
     for svc, flag in pairs:
         hd.add_pam_rule(profile["id"], svc, "auth", flag, "pam_unix.so", db_url=db_url)
@@ -297,16 +290,12 @@ def test_add_pam_rule_duplicate_raises(db_url, profile):
 
 def test_add_pam_rule_invalid_module_type(db_url, profile):
     with pytest.raises(ValueError, match="unknown module type"):
-        hd.add_pam_rule(
-            profile["id"], "sshd", "security", "required", "pam_unix.so", db_url=db_url
-        )
+        hd.add_pam_rule(profile["id"], "sshd", "security", "required", "pam_unix.so", db_url=db_url)
 
 
 def test_add_pam_rule_invalid_control_flag(db_url, profile):
     with pytest.raises(ValueError, match="unknown control flag"):
-        hd.add_pam_rule(
-            profile["id"], "sshd", "auth", "binding", "pam_unix.so", db_url=db_url
-        )
+        hd.add_pam_rule(profile["id"], "sshd", "auth", "binding", "pam_unix.so", db_url=db_url)
 
 
 def test_add_pam_rule_profile_not_found(db_url):
@@ -344,9 +333,7 @@ def test_set_capability_grant(db_url, profile):
 
 
 def test_set_capability_grant_upsert(db_url, profile):
-    hd.set_capability_grant(
-        profile["id"], "/usr/bin/ping", add_caps="net_raw", db_url=db_url
-    )
+    hd.set_capability_grant(profile["id"], "/usr/bin/ping", add_caps="net_raw", db_url=db_url)
     cg2 = hd.set_capability_grant(
         profile["id"], "/usr/bin/ping", add_caps="net_raw net_admin", db_url=db_url
     )
@@ -356,18 +343,14 @@ def test_set_capability_grant_upsert(db_url, profile):
 
 
 def test_set_capability_grant_drop_only(db_url, profile):
-    cg = hd.set_capability_grant(
-        profile["id"], "/usr/sbin/nginx", drop_caps="all", db_url=db_url
-    )
+    cg = hd.set_capability_grant(profile["id"], "/usr/sbin/nginx", drop_caps="all", db_url=db_url)
     assert cg["add_caps"] is None
     assert cg["drop_caps"] == "all"
 
 
 def test_set_capability_grant_multiple(db_url, profile):
     hd.set_capability_grant(profile["id"], "/usr/bin/ping", add_caps="net_raw", db_url=db_url)
-    hd.set_capability_grant(
-        profile["id"], "/usr/sbin/nginx", drop_caps="all", db_url=db_url
-    )
+    hd.set_capability_grant(profile["id"], "/usr/sbin/nginx", drop_caps="all", db_url=db_url)
     p = hd.get_security_profile(profile["id"], db_url=db_url)
     assert len(p["capabilities"]) == 2
 
@@ -437,21 +420,22 @@ def test_render_mac_rules_content(db_url, profile):
 
 
 def test_render_mac_rule_permissive_marker(db_url, profile):
-    hd.add_mac_rule(
-        profile["id"], "/usr/bin/test", "  /** r,\n", is_enforcing=False, db_url=db_url
-    )
+    hd.add_mac_rule(profile["id"], "/usr/bin/test", "  /** r,\n", is_enforcing=False, db_url=db_url)
     result = hd.render_security_config(profile["id"], db_url=db_url)
     assert "(permissive)" in result["rendered_mac_rules"]
 
 
 def test_render_pam_config_content(db_url, profile):
     hd.add_pam_rule(
-        profile["id"], "sshd", "auth", "required", "pam_unix.so",
-        module_args="nullok", db_url=db_url
+        profile["id"],
+        "sshd",
+        "auth",
+        "required",
+        "pam_unix.so",
+        module_args="nullok",
+        db_url=db_url,
     )
-    hd.add_pam_rule(
-        profile["id"], "sshd", "account", "required", "pam_unix.so", db_url=db_url
-    )
+    hd.add_pam_rule(profile["id"], "sshd", "account", "required", "pam_unix.so", db_url=db_url)
     result = hd.render_security_config(profile["id"], db_url=db_url)
     pam = result["rendered_pam_config"]
     assert "/etc/pam.d/sshd" in pam
@@ -461,12 +445,15 @@ def test_render_pam_config_content(db_url, profile):
 
 
 def test_render_pam_type_order(db_url, profile):
+    hd.add_pam_rule(profile["id"], "login", "session", "required", "pam_unix.so", db_url=db_url)
     hd.add_pam_rule(
-        profile["id"], "login", "session", "required", "pam_unix.so", db_url=db_url
-    )
-    hd.add_pam_rule(
-        profile["id"], "login", "auth", "required", "pam_unix.so",
-        module_args="try_first_pass", db_url=db_url
+        profile["id"],
+        "login",
+        "auth",
+        "required",
+        "pam_unix.so",
+        module_args="try_first_pass",
+        db_url=db_url,
     )
     result = hd.render_security_config(profile["id"], db_url=db_url)
     pam = result["rendered_pam_config"]
@@ -475,12 +462,8 @@ def test_render_pam_type_order(db_url, profile):
 
 
 def test_render_pam_multiple_services(db_url, profile):
-    hd.add_pam_rule(
-        profile["id"], "sshd", "auth", "required", "pam_unix.so", db_url=db_url
-    )
-    hd.add_pam_rule(
-        profile["id"], "sudo", "auth", "required", "pam_unix.so", db_url=db_url
-    )
+    hd.add_pam_rule(profile["id"], "sshd", "auth", "required", "pam_unix.so", db_url=db_url)
+    hd.add_pam_rule(profile["id"], "sudo", "auth", "required", "pam_unix.so", db_url=db_url)
     result = hd.render_security_config(profile["id"], db_url=db_url)
     pam = result["rendered_pam_config"]
     assert "/etc/pam.d/sshd" in pam
@@ -507,12 +490,8 @@ def test_render_capabilities_content(db_url, profile):
 
 
 def test_render_capabilities_sorted(db_url, profile):
-    hd.set_capability_grant(
-        profile["id"], "/usr/sbin/nginx", drop_caps="all", db_url=db_url
-    )
-    hd.set_capability_grant(
-        profile["id"], "/usr/bin/ping", add_caps="net_raw", db_url=db_url
-    )
+    hd.set_capability_grant(profile["id"], "/usr/sbin/nginx", drop_caps="all", db_url=db_url)
+    hd.set_capability_grant(profile["id"], "/usr/bin/ping", add_caps="net_raw", db_url=db_url)
     result = hd.render_security_config(profile["id"], db_url=db_url)
     caps = result["rendered_capabilities"]
     assert caps.index("/usr/bin/ping") < caps.index("/usr/sbin/nginx")

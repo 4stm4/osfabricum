@@ -2,19 +2,27 @@
 
 from __future__ import annotations
 
+import gzip
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
 from typer.testing import CliRunner
 
+from apps.api.app import create_app
 from apps.cli.main import app
 from osfabricum.db.engine import make_sync_engine
 from osfabricum.db.models import (
     Architecture,
+    Artifact,
     Base,
     Board,
     Distribution,
+    FirmwareBlob,
+    Kernel,
+    KernelConfig,
     Profile,
 )
 from osfabricum.db.session import sync_session
@@ -30,6 +38,9 @@ from osfabricum.pipeline.record import (
     update_build_status,
 )
 from osfabricum.resolver.plan import BuildPlan, PackageRef
+from osfabricum.settings import Settings
+from osfabricum.store.ingest import ingest_blob
+from osfabricum.store.layout import blob_path
 
 runner = CliRunner()
 
@@ -53,8 +64,21 @@ def store_root(tmp_path: Path) -> Path:
 
 
 @pytest.fixture()
-def base_data(db_url: str) -> dict:
+def base_data(db_url: str, store_root: Path) -> dict:
     """Minimal DB records for resolve_plan to succeed."""
+    kernel_artifact = ingest_blob(
+        b"kernel", store_root, "kernel/test/image", "kernel", "Image", db_url=db_url
+    )
+    dtb_name = "bcm2710-rpi-zero-2-w.dtb"
+    ingest_blob(
+        b"device tree", store_root, f"kernel/test/dtb/{dtb_name}", "dtb", dtb_name, db_url=db_url
+    )
+    firmware = {
+        name: ingest_blob(
+            name.encode(), store_root, f"firmware/test/{name}", "firmware", name, db_url=db_url
+        ).id
+        for name in ("bootcode.bin", "start.elf", "fixup.dat")
+    }
     with sync_session(db_url) as session:
         arch = Architecture(name="aarch64")
         session.add(arch)
@@ -62,11 +86,23 @@ def base_data(db_url: str) -> dict:
         board = Board(
             name="rpi-zero-2w",
             arch_id=arch.id,
-            boot_scheme="uboot",
+            boot_scheme="rpi-firmware",
             firmware_required=True,
         )
         session.add(board)
         session.flush()
+        kernel = Kernel(name="test-linux", version="1", arch_id=arch.id, board_id=board.id)
+        session.add(kernel)
+        session.flush()
+        session.add(
+            KernelConfig(
+                kernel_id=kernel.id, board_id=board.id, config_artifact_id=kernel_artifact.id
+            )
+        )
+        session.add_all(
+            FirmwareBlob(board_id=board.id, filename=name, artifact_id=artifact_id)
+            for name, artifact_id in firmware.items()
+        )
         dist = Distribution(name="tinywifi", default_channel="dev")
         session.add(dist)
         session.flush()
@@ -190,6 +226,73 @@ def test_run_pipeline_succeeds(db_url: str, store_root: Path, base_data: dict) -
     assert result.image_artifact_id is not None
 
 
+def test_rebuild_preserves_previous_download(
+    db_url: str, store_root: Path, base_data: dict
+) -> None:
+    settings = Settings()
+    settings.database.url = db_url
+    settings.store.root = str(store_root)
+    first = run_pipeline(
+        _make_spec(base_data, store_root, db_url, extra_boot_files={"mark.txt": b"old"})
+    )
+    assert first.success and first.image_artifact_id
+    with TestClient(create_app(settings)) as client:
+        download = f"/v1/artifacts/{first.image_artifact_id}/download"
+        content = client.get(download).content
+        second = run_pipeline(
+            _make_spec(base_data, store_root, db_url, extra_boot_files={"mark.txt": b"new"})
+        )
+        assert second.success and second.image_artifact_id != first.image_artifact_id
+        assert client.get(download).content == content
+        artifacts = client.get(f"/v1/builds/{first.build_id}/artifacts").json()
+        assert first.image_artifact_id in {row["id"] for row in artifacts}
+
+
+def test_image_missing_firmware_fails(db_url: str, store_root: Path, base_data: dict) -> None:
+    with sync_session(db_url) as session:
+        firmware = session.scalars(
+            select(FirmwareBlob).where(FirmwareBlob.filename == "bootcode.bin")
+        ).one()
+        firmware.artifact_id = None
+        session.commit()
+    result = run_pipeline(_make_spec(base_data, store_root, db_url))
+    assert not result.success and result.image_artifact_id is None
+    assert result.error and "required boot files are missing: bootcode.bin" in result.error
+
+
+def test_ocultum_image_keeps_gpio_uart_free(db_url: str, store_root: Path, base_data: dict) -> None:
+    with sync_session(db_url) as session:
+        distribution = session.get(Distribution, base_data["dist_id"])
+        profile = session.get(Profile, base_data["profile_id"])
+        assert distribution is not None and profile is not None
+        distribution.name = "ocultum"
+        profile.name = "minimal"
+        profile.inputs_json = {
+            "hostname": "ocultum",
+            "image": {"console": None, "vt_console": "tty3", "boot_size_mb": 32},
+        }
+        session.commit()
+
+    result = run_pipeline(
+        PipelineSpec(
+            distribution="ocultum",
+            profile="minimal",
+            board="rpi-zero-2w",
+            store_root=store_root,
+            db_url=db_url,
+        )
+    )
+    assert result.success, result.error
+    assert result.image_artifact_id is not None
+    with sync_session(db_url) as session:
+        image = session.get(Artifact, result.image_artifact_id)
+        assert image is not None
+        data = gzip.decompress(blob_path(store_root, image.blob_sha256).read_bytes())
+    assert b"enable_uart=1\n" in data
+    assert b"console=tty3 rw fbcon=map:0\n" in data
+    assert b"console=serial0" not in data
+
+
 def test_failed_package_build_does_not_publish_image(
     db_url: str, store_root: Path, base_data: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -206,13 +309,15 @@ def test_failed_package_build_does_not_publish_image(
     )
     monkeypatch.setattr("osfabricum.pipeline.coordinator.resolve_plan", lambda *a, **kw: plan)
     monkeypatch.setattr(
-        "osfabricum.pipeline.coordinator._get_builder",
-        lambda name: lambda **kwargs: SimpleNamespace(
-            success=False, error="compiler failed", logs=["compiler failed"]
+        "osfabricum.packaging.registry.get",
+        lambda name: (
+            lambda **kwargs: SimpleNamespace(
+                success=False, error="compiler failed", logs=["compiler failed"]
+            )
         ),
     )
 
-    result = run_pipeline(_make_spec(base_data, store_root, db_url))
+    result = run_pipeline(_make_spec(base_data, store_root, db_url, skip_image=True))
 
     assert result.success is False
     assert result.image_artifact_id is None

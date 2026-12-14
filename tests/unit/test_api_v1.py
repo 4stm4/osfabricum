@@ -283,8 +283,9 @@ def test_build_events_stream_not_found(client: TestClient, seeded: dict) -> None
 # ---------------------------------------------------------------------------
 
 
-def test_dashboard_served(client: TestClient) -> None:
-    resp = client.get("/")
+@pytest.mark.parametrize("path", ["/", "/builds/31d331a1-7cb6-4915-86b4-31ec6ffef7c9"])
+def test_dashboard_served(client: TestClient, path: str) -> None:
+    resp = client.get(path)
     assert resp.status_code == 200
     assert "text/html" in resp.headers["content-type"]
     assert "OSFabricum" in resp.text

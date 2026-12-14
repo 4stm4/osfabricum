@@ -87,9 +87,7 @@ def upgrade() -> None:
             name="uq_mime_associations_profile_mime_desktop",
         ),
     )
-    op.create_index(
-        "ix_mime_associations_profile_id", "mime_associations", ["profile_id"]
-    )
+    op.create_index("ix_mime_associations_profile_id", "mime_associations", ["profile_id"])
 
     op.create_table(
         "autostart_entries",
@@ -106,13 +104,9 @@ def upgrade() -> None:
         sa.Column("condition", sa.String(16), nullable=False, default="always"),
         sa.Column("is_enabled", sa.Boolean, nullable=False, default=True),
         sa.Column("desktop_entry", sa.Text, nullable=True),
-        sa.UniqueConstraint(
-            "profile_id", "name", name="uq_autostart_entries_profile_name"
-        ),
+        sa.UniqueConstraint("profile_id", "name", name="uq_autostart_entries_profile_name"),
     )
-    op.create_index(
-        "ix_autostart_entries_profile_id", "autostart_entries", ["profile_id"]
-    )
+    op.create_index("ix_autostart_entries_profile_id", "autostart_entries", ["profile_id"])
 
     op.create_table(
         "xdg_user_dirs",
@@ -125,13 +119,9 @@ def upgrade() -> None:
         ),
         sa.Column("dir_name", sa.String(32), nullable=False),
         sa.Column("path", sa.String(256), nullable=False),
-        sa.UniqueConstraint(
-            "profile_id", "dir_name", name="uq_xdg_user_dirs_profile_dir"
-        ),
+        sa.UniqueConstraint("profile_id", "dir_name", name="uq_xdg_user_dirs_profile_dir"),
     )
-    op.create_index(
-        "ix_xdg_user_dirs_profile_id", "xdg_user_dirs", ["profile_id"]
-    )
+    op.create_index("ix_xdg_user_dirs_profile_id", "xdg_user_dirs", ["profile_id"])
 
     # Seed MIME type definitions
     from osfabricum.db.seed_data import MIME_TYPE_DEFINITIONS  # noqa: PLC0415
@@ -145,10 +135,7 @@ def upgrade() -> None:
         sa.column("display_order", sa.Integer),
     )
     existing = {
-        row[0]
-        for row in bind.execute(
-            sa.text("SELECT name FROM mime_type_definitions")
-        ).fetchall()
+        row[0] for row in bind.execute(sa.text("SELECT name FROM mime_type_definitions")).fetchall()
     }
     for name, description, parent, icon, display_order in MIME_TYPE_DEFINITIONS:
         if name in existing:

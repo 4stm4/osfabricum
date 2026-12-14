@@ -1,7 +1,9 @@
 """M53 — Hardware probe import API."""
 
 from __future__ import annotations
+
 from typing import Any
+
 from fastapi import APIRouter, Request
 
 from osfabricum import probe
@@ -19,8 +21,15 @@ def _db(req: Request) -> str | None:
 def list_source_kinds(req: Request) -> list[dict]:
     with sync_session(_db(req)) as s:
         kinds = probe.list_probe_source_kinds(s)
-    return [{"kind": k.kind, "label": k.label, "description": k.description,
-              "display_order": k.display_order} for k in kinds]
+    return [
+        {
+            "kind": k.kind,
+            "label": k.label,
+            "description": k.description,
+            "display_order": k.display_order,
+        }
+        for k in kinds
+    ]
 
 
 @router.get("/hardware-probes")
@@ -45,6 +54,7 @@ def import_probe(req: Request, body: dict) -> dict:
             return _probe_dict(p)
         except (ValueError, KeyError) as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
@@ -56,6 +66,7 @@ def get_probe(req: Request, probe_id: str) -> dict:
             return _probe_dict(p)
         except KeyError as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
@@ -68,14 +79,19 @@ def delete_probe(req: Request, probe_id: str) -> dict:
             return {"deleted": probe_id}
         except KeyError as exc:
             from fastapi import HTTPException  # noqa: PLC0415
+
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-def _probe_dict( p: Any) -> dict:
+def _probe_dict(p: Any) -> dict:
     return {
-        "id": p.id, "name": p.name, "board_id": p.board_id,
+        "id": p.id,
+        "name": p.name,
+        "board_id": p.board_id,
         "probe_source": p.probe_source,
-        "cpu_arch": p.cpu_arch, "cpu_model": p.cpu_model, "mem_mb": p.mem_mb,
+        "cpu_arch": p.cpu_arch,
+        "cpu_model": p.cpu_model,
+        "mem_mb": p.mem_mb,
         "content_hash": p.content_hash,
         "probed_at": p.probed_at.isoformat() if p.probed_at else None,
         "created_at": p.created_at.isoformat(),

@@ -13,8 +13,13 @@ from collections import deque
 from pathlib import Path, PurePosixPath
 
 _DRIVERS = {
-    "brcmfmac", "hci_uart", "btusb", "snd_bcm2835", "snd_usb_audio",
-    "cdc_ether", "rndis_host",
+    "brcmfmac",
+    "hci_uart",
+    "btusb",
+    "snd_bcm2835",
+    "snd_usb_audio",
+    "cdc_ether",
+    "rndis_host",
 }
 _MODULE_NAME = re.compile(r"(.+)\.ko(?:\.(xz|gz))?$")
 _BUILTIN_METADATA = {"modules.builtin", "modules.builtin.modinfo", "modules.order"}
@@ -34,8 +39,12 @@ def install_device_modules(archive: Path, stage: Path) -> int:
         with tarfile.open(archive, "r|gz") as tar:
             for member in tar:
                 path = PurePosixPath(member.name)
-                if (not member.isfile() or path.parts[:2] != ("lib", "modules")
-                        or len(path.parts) < 4 or ".." in path.parts):
+                if (
+                    not member.isfile()
+                    or path.parts[:2] != ("lib", "modules")
+                    or len(path.parts) < 4
+                    or ".." in path.parts
+                ):
                     continue
                 name = _module_name(path)
                 if (not name or name in files) and path.name not in _BUILTIN_METADATA:
@@ -47,8 +56,11 @@ def install_device_modules(archive: Path, stage: Path) -> int:
                     raise ValueError("expected a single kernel module release")
                 version = path.parts[2]
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                with tar.extractfile(member) as source, dest.open("wb") as output:
-                    shutil.copyfileobj(source, output)
+                member_stream = tar.extractfile(member)
+                if member_stream is None:
+                    raise ValueError(f"cannot read kernel module archive member {member.name!r}")
+                with member_stream, dest.open("wb") as output:
+                    shutil.copyfileobj(member_stream, output)
                 if name:
                     files[name] = dest
                 else:
@@ -57,12 +69,14 @@ def install_device_modules(archive: Path, stage: Path) -> int:
         if not version:
             raise ValueError("TinyDesk kernel archive contains no modules")
         builtins: set[str] = set()
-        for source, dest in metadata:
+        for metadata_file, dest in metadata:
             dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, dest)
-            if source.name == "modules.builtin":
-                builtins.update(_module_name(PurePosixPath(line))
-                                for line in source.read_text().splitlines())
+            shutil.copyfile(metadata_file, dest)
+            if metadata_file.name == "modules.builtin":
+                builtins.update(
+                    _module_name(PurePosixPath(line))
+                    for line in metadata_file.read_text().splitlines()
+                )
 
         todo = deque(sorted(_DRIVERS))
         installed: set[str] = set()
@@ -93,9 +107,12 @@ def install_device_modules(archive: Path, stage: Path) -> int:
         # Only keep references to modules actually shipped in this image.
         order = stage / "lib/modules" / version / "modules.order"
         if order.exists():
-            order.write_text("".join(
-                f"{line}\n" for line in order.read_text().splitlines()
-                if _module_name(PurePosixPath(line)) in installed
-            ))
+            order.write_text(
+                "".join(
+                    f"{line}\n"
+                    for line in order.read_text().splitlines()
+                    if _module_name(PurePosixPath(line)) in installed
+                )
+            )
         subprocess.run(["depmod", "-b", stage, version], check=True, capture_output=True, text=True)
         return len(installed)

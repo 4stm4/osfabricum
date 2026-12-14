@@ -317,6 +317,7 @@ def test_pack_rootfs_deterministic_same_output(tmp_path: Path, spec: RootfsSpec)
     archive1 = pack_rootfs_deterministic(tmp_path)
     archive2 = pack_rootfs_deterministic(tmp_path)
     assert archive1 == archive2
+    assert archive1[4:8] == b"\0" * 4  # gzip header mtime, separate from the tar entries
 
 
 # ---------------------------------------------------------------------------

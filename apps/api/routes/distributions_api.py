@@ -154,6 +154,7 @@ def clone_distribution(
 # Distribution config values (M50)
 # ---------------------------------------------------------------------------
 
+
 @router.get("/{dist_id}/config")
 def get_distribution_config(dist_id: str, request: Request) -> list[dict]:
     """Return all config key-value entries for a distribution.
@@ -162,6 +163,7 @@ def get_distribution_config(dist_id: str, request: Request) -> list[dict]:
     UI can render a proper form without hardcoding key names.
     """
     from sqlalchemy import select as _sel  # noqa: PLC0415
+
     from osfabricum.config.distro_config import CONFIG_SCHEMA, get_config_values  # noqa: PLC0415
     from osfabricum.db.models import Distribution  # noqa: PLC0415
     from osfabricum.db.session import sync_session  # noqa: PLC0415
@@ -177,13 +179,15 @@ def get_distribution_config(dist_id: str, request: Request) -> list[dict]:
 
     result = []
     for key, meta in CONFIG_SCHEMA.items():
-        result.append({
-            "key": key,
-            "value": vals.get(key),
-            "label": meta["label"],
-            "description": meta["description"],
-            "default": meta["default"],
-        })
+        result.append(
+            {
+                "key": key,
+                "value": vals.get(key),
+                "label": meta["label"],
+                "description": meta["description"],
+                "default": meta["default"],
+            }
+        )
     return result
 
 
@@ -201,8 +205,11 @@ def put_distribution_config(
     Returns the full updated config list.
     """
     from sqlalchemy import select as _sel  # noqa: PLC0415
+
     from osfabricum.config.distro_config import (  # noqa: PLC0415
-        CONFIG_SCHEMA, get_config_values, set_config_value,
+        CONFIG_SCHEMA,
+        get_config_values,
+        set_config_value,
     )
     from osfabricum.db.models import Distribution  # noqa: PLC0415
     from osfabricum.db.session import sync_session  # noqa: PLC0415
@@ -225,11 +232,13 @@ def put_distribution_config(
 
     result = []
     for key, meta in CONFIG_SCHEMA.items():
-        result.append({
-            "key": key,
-            "value": vals.get(key),
-            "label": meta["label"],
-            "description": meta["description"],
-            "default": meta["default"],
-        })
+        result.append(
+            {
+                "key": key,
+                "value": vals.get(key),
+                "label": meta["label"],
+                "description": meta["description"],
+                "default": meta["default"],
+            }
+        )
     return result

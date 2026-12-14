@@ -432,28 +432,43 @@ def test_compose_rootfs_package_present_in_tar(
 
 
 def test_compose_tinydesk_configures_openbox(
-    db_url: str, store_root: Path, base_rootfs_artifact: Artifact,
+    db_url: str,
+    store_root: Path,
+    base_rootfs_artifact: Artifact,
 ) -> None:
     menus = ("etc/xdg/openbox/menu.xml", "root/.config/openbox/menu.xml")
     configs = ("etc/xdg/openbox/rc.xml", "root/.config/openbox/rc.xml")
     startup = {"etc/xdg/openbox/autostart": _AUTOSTART, "root/.xinitrc": _XINITRC}
     theme = "usr/share/themes/Clearlooks/openbox-3/themerc"
     package = ingest_blob(
-        data=_make_ofpkg("desktop-test", "1", "aarch64", {
-            **dict.fromkeys(menus, _MENU_XML.encode()),
-            **dict.fromkeys(configs, _RC_XML.encode()),
-            **{path: script.encode() for path, script in startup.items()},
-            theme: b"padding.width: 3\npadding.height: 2\n",
-            "usr/bin/xcalc": b"calculator",
-            "usr/bin/xli": b"image viewer",
-            "usr/bin/nnn": b"file manager",
-            "usr/bin/dillo": b"web browser",
-        }),
-        store_root=store_root, store_key="packages/desktop-test", kind="package",
-        name="desktop-test", db_url=db_url,
+        data=_make_ofpkg(
+            "desktop-test",
+            "1",
+            "aarch64",
+            {
+                **dict.fromkeys(menus, _MENU_XML.encode()),
+                **dict.fromkeys(configs, _RC_XML.encode()),
+                **{path: script.encode() for path, script in startup.items()},
+                theme: b"padding.width: 3\npadding.height: 2\n",
+                "usr/bin/xcalc": b"calculator",
+                "usr/bin/xli": b"image viewer",
+                "usr/bin/nnn": b"file manager",
+                "usr/bin/dillo": b"web browser",
+            },
+        ),
+        store_root=store_root,
+        store_key="packages/desktop-test",
+        kind="package",
+        name="desktop-test",
+        db_url=db_url,
     )
     spec = RootfsComposeSpec(
-        "tinydesk", "test", "rpi-zero-2w", "aarch64", base_rootfs_artifact.id, [package.id],
+        "tinydesk",
+        "test",
+        "rpi-zero-2w",
+        "aarch64",
+        base_rootfs_artifact.id,
+        [package.id],
     )
     result = compose_rootfs(spec, store_root=store_root, db_url=db_url)
     assert result.success, result.error
@@ -479,7 +494,10 @@ def test_compose_tinydesk_configures_openbox(
         style = tar.extractfile(theme)
         assert style is not None
         assert style.read().splitlines() == [
-            b"padding.width: 3", b"padding.height: 2", b"", b"window.button.width: 28",
+            b"padding.width: 3",
+            b"padding.height: 2",
+            b"",
+            b"window.button.width: 28",
         ]
         for path in menus:
             stream = tar.extractfile(path)
@@ -490,26 +508,40 @@ def test_compose_tinydesk_configures_openbox(
             assert menu.get("label") == "Applications"
             labels = [item.get("label") for item in root.findall("./{*}menu/{*}item")]
             assert labels == [
-                "Terminal", "Calculator (xcalc)", "File Manager (nnn)", "Web Browser (Dillo)",
+                "Terminal",
+                "Calculator (xcalc)",
+                "File Manager (nnn)",
+                "Web Browser (Dillo)",
                 "Restart",
             ]
             assert menu[-1].tag == "{http://openbox.org/3.4/menu}item"
-            assert root.findtext(
-                "./{*}menu/{*}item[@label='Web Browser (Dillo)']/{*}action/{*}command",
-            ) == "/usr/bin/dillo"
+            assert (
+                root.findtext(
+                    "./{*}menu/{*}item[@label='Web Browser (Dillo)']/{*}action/{*}command",
+                )
+                == "/usr/bin/dillo"
+            )
         for path in configs:
             stream = tar.extractfile(path)
             assert stream is not None
             root = ET.parse(stream)
-            assert root.findtext(
-                "./{*}mouse/{*}context[@name='Root']/{*}mousebind[@button='Right'][@action='Press']"
-                "/{*}action[@name='ShowMenu']/{*}menu",
-            ) == "root-menu"
-            assert root.findtext(
-                "./{*}keyboard/{*}keybind[@key='A-F1']/{*}action[@name='ShowMenu']/{*}menu",
-            ) == "root-menu"
+            assert (
+                root.findtext(
+                    "./{*}mouse/{*}context[@name='Root']/{*}mousebind[@button='Right'][@action='Press']"
+                    "/{*}action[@name='ShowMenu']/{*}menu",
+                )
+                == "root-menu"
+            )
+            assert (
+                root.findtext(
+                    "./{*}keyboard/{*}keybind[@key='A-F1']/{*}action[@name='ShowMenu']/{*}menu",
+                )
+                == "root-menu"
+            )
             for name, action in (
-                ("Iconify", "Iconify"), ("Maximize", "ToggleMaximize"), ("Close", "Close"),
+                ("Iconify", "Iconify"),
+                ("Maximize", "ToggleMaximize"),
+                ("Close", "Close"),
             ):
                 binding = root.find(
                     f"./{{*}}mouse/{{*}}context[@name='{name}']"

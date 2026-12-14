@@ -85,9 +85,7 @@ def get_profile(profile_id: str, req: Request) -> dict:
 
 
 @router.patch("/v1/network-profiles/{profile_id}")
-def update_profile(
-    profile_id: str, body: UpdateProfileBody, req: Request, _: WriteAuthDep
-) -> dict:
+def update_profile(profile_id: str, body: UpdateProfileBody, req: Request, _: WriteAuthDep) -> dict:
     try:
         return net.update_network_profile(
             profile_id, name=body.name, hostname=body.hostname, db_url=_db(req)
@@ -117,9 +115,7 @@ class AddInterfaceBody(BaseModel):
 
 
 @router.post("/v1/network-profiles/{profile_id}/interfaces")
-def add_interface(
-    profile_id: str, body: AddInterfaceBody, req: Request, _: WriteAuthDep
-) -> dict:
+def add_interface(profile_id: str, body: AddInterfaceBody, req: Request, _: WriteAuthDep) -> dict:
     try:
         return net.add_interface(
             profile_id,
@@ -154,9 +150,7 @@ class AddDnsBody(BaseModel):
 
 
 @router.post("/v1/network-profiles/{profile_id}/dns")
-def add_dns(
-    profile_id: str, body: AddDnsBody, req: Request, _: WriteAuthDep
-) -> dict:
+def add_dns(profile_id: str, body: AddDnsBody, req: Request, _: WriteAuthDep) -> dict:
     try:
         return net.add_dns_entry(
             profile_id,
@@ -184,9 +178,7 @@ class AddRouteBody(BaseModel):
 
 
 @router.post("/v1/network-profiles/{profile_id}/routes")
-def add_route(
-    profile_id: str, body: AddRouteBody, req: Request, _: WriteAuthDep
-) -> dict:
+def add_route(profile_id: str, body: AddRouteBody, req: Request, _: WriteAuthDep) -> dict:
     try:
         return net.add_route(
             profile_id,

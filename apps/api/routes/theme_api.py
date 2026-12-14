@@ -32,9 +32,7 @@ def _db(req: Request) -> str | None:
 
 
 def _guard(exc: ValueError) -> HTTPException:
-    return HTTPException(
-        status_code=404 if "not found" in str(exc) else 400, detail=str(exc)
-    )
+    return HTTPException(status_code=404 if "not found" in str(exc) else 400, detail=str(exc))
 
 
 # ---------------------------------------------------------------------------
@@ -107,9 +105,7 @@ def list_profiles(req: Request, distribution_id: str | None = None) -> list[dict
 
 
 @router.post("/v1/theme-profiles", status_code=201)
-def create_profile(
-    body: CreateProfileRequest, req: Request, _auth: WriteAuthDep
-) -> dict:
+def create_profile(body: CreateProfileRequest, req: Request, _auth: WriteAuthDep) -> dict:
     try:
         return th.create_theme_profile(
             body.name,

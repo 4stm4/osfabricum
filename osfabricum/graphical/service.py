@@ -113,9 +113,7 @@ def list_compositor_backends(*, db_url: str | None = None) -> list[dict[str, Any
                 "protocol": b.protocol,
                 "package_name": b.package_name,
             }
-            for b in s.scalars(
-                select(CompositorBackend).order_by(CompositorBackend.name)
-            ).all()
+            for b in s.scalars(select(CompositorBackend).order_by(CompositorBackend.name)).all()
         ]
 
 
@@ -269,9 +267,7 @@ def get_graphical_profile(profile_id: str, *, db_url: str | None = None) -> dict
                 "desktop_entry": sess.desktop_entry,
             }
             for sess in s.scalars(
-                select(GraphicalSession).where(
-                    GraphicalSession.graphical_profile_id == profile_id
-                )
+                select(GraphicalSession).where(GraphicalSession.graphical_profile_id == profile_id)
             ).all()
         ]
         return result
@@ -295,8 +291,7 @@ def add_component(
     """Add a component package to a graphical profile."""
     if component_kind not in COMPONENT_KINDS:
         raise ValueError(
-            f"unknown component_kind {component_kind!r}; "
-            f"valid: {', '.join(COMPONENT_KINDS)}"
+            f"unknown component_kind {component_kind!r}; valid: {', '.join(COMPONENT_KINDS)}"
         )
     with sync_session(db_url) as s:
         if s.get(GraphicalProfile, profile_id) is None:
@@ -364,9 +359,7 @@ def add_session(
             )
         ).first()
         if existing is not None:
-            raise ValueError(
-                f"session {name!r} already exists on profile {profile_id!r}"
-            )
+            raise ValueError(f"session {name!r} already exists on profile {profile_id!r}")
 
         exec_base = (exec_cmd or "").split()[0] if exec_cmd else ""
         desktop_entry = _SESSION_DESKTOP_TEMPLATE.format(
@@ -414,19 +407,14 @@ def update_session(
             )
         ).first()
         if sess is None:
-            raise ValueError(
-                f"session {session_name!r} not found on profile {profile_id!r}"
-            )
+            raise ValueError(f"session {session_name!r} not found on profile {profile_id!r}")
         if exec_cmd is not None:
             sess.exec_cmd = exec_cmd
             exec_base = exec_cmd.split()[0] if exec_cmd else ""
             p = s.get(GraphicalProfile, profile_id)
             sess.desktop_entry = _SESSION_DESKTOP_TEMPLATE.format(
                 name=sess.name,
-                description=(
-                    f"A {sess.session_type} session "
-                    f"({p.compositor if p else 'generic'})"
-                ),
+                description=(f"A {sess.session_type} session ({p.compositor if p else 'generic'})"),
                 exec_cmd=exec_cmd,
                 exec_base=exec_base,
                 desktop_names=sess.name.upper().replace(" ", "-"),
@@ -462,9 +450,7 @@ def render_session_config(profile_id: str, *, db_url: str | None = None) -> dict
             raise ValueError(f"graphical profile not found: {profile_id!r}")
 
         sessions = s.scalars(
-            select(GraphicalSession).where(
-                GraphicalSession.graphical_profile_id == profile_id
-            )
+            select(GraphicalSession).where(GraphicalSession.graphical_profile_id == profile_id)
         ).all()
 
         default_sess = next((sess for sess in sessions if sess.is_default), None)
@@ -476,8 +462,7 @@ def render_session_config(profile_id: str, *, db_url: str | None = None) -> dict
             desktop = _SESSION_DESKTOP_TEMPLATE.format(
                 name=default_sess.name,
                 description=(
-                    f"A {default_sess.session_type} session "
-                    f"({p.compositor or 'generic'})"
+                    f"A {default_sess.session_type} session ({p.compositor or 'generic'})"
                 ),
                 exec_cmd=default_sess.exec_cmd or "",
                 exec_base=exec_base,

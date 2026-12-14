@@ -14,6 +14,7 @@ PROFILE_ID = "prof-uuid-0061"
 @pytest.fixture()
 def db_engine(tmp_path):
     from sqlalchemy import create_engine
+
     url = f"sqlite:///{tmp_path}/test_upgrade.db"
     engine = create_engine(url)
     Base.metadata.create_all(engine)
@@ -23,6 +24,7 @@ def db_engine(tmp_path):
 @pytest.fixture()
 def session(db_engine):
     from sqlalchemy.orm import Session
+
     with Session(db_engine) as s:
         yield s
 
@@ -30,6 +32,7 @@ def session(db_engine):
 # ---------------------------------------------------------------------------
 # create_upgrade_request
 # ---------------------------------------------------------------------------
+
 
 def test_create_request_defaults(session):
     req = upg_svc.create_upgrade_request(session, distribution_id=DIST_ID)
@@ -60,6 +63,7 @@ def test_create_request_no_dist(session):
 # list_upgrade_requests
 # ---------------------------------------------------------------------------
 
+
 def test_list_empty(session):
     assert upg_svc.list_upgrade_requests(session) == []
 
@@ -88,6 +92,7 @@ def test_list_filter_by_status(session):
 # get_upgrade_request
 # ---------------------------------------------------------------------------
 
+
 def test_get_existing(session):
     req = upg_svc.create_upgrade_request(session, distribution_id=DIST_ID)
     session.commit()
@@ -103,6 +108,7 @@ def test_get_missing_raises(session):
 # ---------------------------------------------------------------------------
 # update_upgrade_status
 # ---------------------------------------------------------------------------
+
 
 def test_update_status_to_running(session):
     req = upg_svc.create_upgrade_request(session, distribution_id=DIST_ID)
@@ -135,11 +141,14 @@ def test_update_status_failed(session):
 # record_upgrade_result
 # ---------------------------------------------------------------------------
 
+
 def test_record_result(session):
     req = upg_svc.create_upgrade_request(session, distribution_id=DIST_ID)
     session.commit()
     result = upg_svc.record_upgrade_result(
-        session, upgrade_id=req.id, status="success",
+        session,
+        upgrade_id=req.id,
+        status="success",
         error_message=None,
     )
     session.commit()
@@ -151,7 +160,9 @@ def test_record_result(session):
 def test_record_result_updates_request_status(session):
     req = upg_svc.create_upgrade_request(session, distribution_id=DIST_ID)
     session.commit()
-    upg_svc.record_upgrade_result(session, upgrade_id=req.id, status="failed", error_message="timeout")
+    upg_svc.record_upgrade_result(
+        session, upgrade_id=req.id, status="failed", error_message="timeout"
+    )
     session.commit()
     assert req.status == "failed"
 

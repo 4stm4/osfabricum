@@ -20,8 +20,12 @@ def list_explain_trace_kinds(req: Request) -> list[dict]:
     with sync_session(_db(req)) as s:
         kinds = explain_svc.list_explain_trace_kinds(s)
     return [
-        {"kind": k.kind, "label": k.label, "description": k.description,
-         "display_order": k.display_order}
+        {
+            "kind": k.kind,
+            "label": k.label,
+            "description": k.description,
+            "display_order": k.display_order,
+        }
         for k in kinds
     ]
 
@@ -43,7 +47,8 @@ def add_trace(req: Request, body: dict) -> dict:
             s.refresh(t)
         except (KeyError, ValueError) as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return _trace_dict(t)
 
 
@@ -69,8 +74,12 @@ def explain_item(
     with sync_session(_db(req)) as s:
         traces = explain_svc.explain_item(s, target_key, target_kind, build_id)
         text = explain_svc.render_explain_text(traces)
-    return {"target_key": target_key, "trace_count": len(traces), "rendered": text,
-            "traces": [_trace_dict(t) for t in traces]}
+    return {
+        "target_key": target_key,
+        "trace_count": len(traces),
+        "rendered": text,
+        "traces": [_trace_dict(t) for t in traces],
+    }
 
 
 @router.get("/builds/{build_id}/explain")
@@ -78,8 +87,12 @@ def explain_build(req: Request, build_id: str) -> dict:
     with sync_session(_db(req)) as s:
         traces = explain_svc.explain_build(s, build_id)
         text = explain_svc.render_explain_text(traces)
-    return {"build_id": build_id, "trace_count": len(traces), "rendered": text,
-            "traces": [_trace_dict(t) for t in traces]}
+    return {
+        "build_id": build_id,
+        "trace_count": len(traces),
+        "rendered": text,
+        "traces": [_trace_dict(t) for t in traces],
+    }
 
 
 def _trace_dict(t) -> dict:

@@ -23,7 +23,7 @@ def list_lockfiles(
 ) -> list[dict]:
     with sync_session(_db(req)) as s:
         lfs = lf_svc.list_lockfiles(s, distribution_id, build_id)
-    return [_lf_dict(l) for l in lfs]
+    return [_lf_dict(lockfile) for lockfile in lfs]
 
 
 @router.post("/plan/lock", dependencies=[require_write_auth])
@@ -49,7 +49,8 @@ def get_lockfile(req: Request, lockfile_id: str) -> dict:
             lf = lf_svc.get_lockfile(s, lockfile_id)
         except KeyError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=404, detail=str(exc))
+
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     return _lf_dict(lf, include_rendered=True)
 
 
@@ -58,7 +59,8 @@ def add_entry(req: Request, lockfile_id: str, body: dict) -> dict:
     with sync_session(_db(req)) as s:
         try:
             e = lf_svc.add_lockfile_entry(
-                s, lockfile_id,
+                s,
+                lockfile_id,
                 entry_kind=body["entry_kind"],
                 entry_key=body["entry_key"],
                 version=body.get("version", ""),
@@ -69,11 +71,15 @@ def add_entry(req: Request, lockfile_id: str, body: dict) -> dict:
             s.refresh(e)
         except (KeyError, ValueError) as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=422, detail=str(exc))
+
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {
-        "id": e.id, "lockfile_id": e.lockfile_id,
-        "entry_kind": e.entry_kind, "entry_key": e.entry_key,
-        "version": e.version, "source_hash": e.source_hash,
+        "id": e.id,
+        "lockfile_id": e.lockfile_id,
+        "entry_kind": e.entry_kind,
+        "entry_key": e.entry_key,
+        "version": e.version,
+        "source_hash": e.source_hash,
     }
 
 
@@ -86,7 +92,8 @@ def render_lockfile(req: Request, lockfile_id: str) -> dict:
             s.refresh(lf)
         except KeyError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=404, detail=str(exc))
+
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     return _lf_dict(lf, include_rendered=True)
 
 
@@ -97,15 +104,19 @@ def diff_lockfiles(req: Request, body: dict) -> dict:
             result = lf_svc.diff_lockfiles(s, body["lockfile_a_id"], body["lockfile_b_id"])
         except KeyError as exc:
             from fastapi import HTTPException
-            raise HTTPException(status_code=404, detail=str(exc))
+
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
     return result
 
 
 def _lf_dict(lf, include_rendered: bool = False) -> dict:
     d: dict = {
-        "id": lf.id, "distribution_id": lf.distribution_id,
-        "profile_id": lf.profile_id, "build_id": lf.build_id,
-        "lock_version": lf.lock_version, "content_hash": lf.content_hash,
+        "id": lf.id,
+        "distribution_id": lf.distribution_id,
+        "profile_id": lf.profile_id,
+        "build_id": lf.build_id,
+        "lock_version": lf.lock_version,
+        "content_hash": lf.content_hash,
         "created_at": lf.created_at.isoformat() if lf.created_at else None,
     }
     if include_rendered:

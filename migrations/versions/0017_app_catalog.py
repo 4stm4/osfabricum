@@ -52,9 +52,7 @@ def upgrade() -> None:
         sa.Column("rendered_at", sa.DateTime, nullable=True),
         sa.Column("created_at", sa.DateTime, nullable=False),
         sa.Column("updated_at", sa.DateTime, nullable=False),
-        sa.UniqueConstraint(
-            "distribution_id", "name", name="uq_app_catalog_profiles_dist_name"
-        ),
+        sa.UniqueConstraint("distribution_id", "name", name="uq_app_catalog_profiles_dist_name"),
     )
     op.create_index(
         "ix_app_catalog_profiles_distribution_id",
@@ -82,13 +80,9 @@ def upgrade() -> None:
         sa.Column("is_optional", sa.Boolean, nullable=False, default=False),
         sa.Column("tags", sa.JSON, nullable=False, default=list),
         sa.Column("created_at", sa.DateTime, nullable=False),
-        sa.UniqueConstraint(
-            "catalog_profile_id", "name", name="uq_catalog_apps_profile_name"
-        ),
+        sa.UniqueConstraint("catalog_profile_id", "name", name="uq_catalog_apps_profile_name"),
     )
-    op.create_index(
-        "ix_catalog_apps_profile_id", "catalog_apps", ["catalog_profile_id"]
-    )
+    op.create_index("ix_catalog_apps_profile_id", "catalog_apps", ["catalog_profile_id"])
 
     op.create_table(
         "app_groups",
@@ -103,13 +97,9 @@ def upgrade() -> None:
         sa.Column("description", sa.Text, nullable=True),
         sa.Column("is_default", sa.Boolean, nullable=False, default=False),
         sa.Column("created_at", sa.DateTime, nullable=False),
-        sa.UniqueConstraint(
-            "catalog_profile_id", "name", name="uq_app_groups_profile_name"
-        ),
+        sa.UniqueConstraint("catalog_profile_id", "name", name="uq_app_groups_profile_name"),
     )
-    op.create_index(
-        "ix_app_groups_profile_id", "app_groups", ["catalog_profile_id"]
-    )
+    op.create_index("ix_app_groups_profile_id", "app_groups", ["catalog_profile_id"])
 
     op.create_table(
         "app_group_members",
@@ -127,13 +117,9 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("position", sa.Integer, nullable=False, default=0),
-        sa.UniqueConstraint(
-            "group_id", "catalog_app_id", name="uq_app_group_members_group_app"
-        ),
+        sa.UniqueConstraint("group_id", "catalog_app_id", name="uq_app_group_members_group_app"),
     )
-    op.create_index(
-        "ix_app_group_members_group_id", "app_group_members", ["group_id"]
-    )
+    op.create_index("ix_app_group_members_group_id", "app_group_members", ["group_id"])
 
     op.create_table(
         "default_app_roles",
@@ -148,9 +134,7 @@ def upgrade() -> None:
         sa.Column("app_name", sa.String(64), nullable=False),
         sa.Column("package_name", sa.String(128), nullable=False),
         sa.Column("created_at", sa.DateTime, nullable=False),
-        sa.UniqueConstraint(
-            "catalog_profile_id", "role", name="uq_default_app_roles_profile_role"
-        ),
+        sa.UniqueConstraint("catalog_profile_id", "role", name="uq_default_app_roles_profile_role"),
     )
     op.create_index(
         "ix_default_app_roles_profile_id",
@@ -169,8 +153,7 @@ def upgrade() -> None:
         sa.column("display_order", sa.Integer),
     )
     existing_cats = {
-        row[0]
-        for row in bind.execute(sa.text("SELECT name FROM app_categories")).fetchall()
+        row[0] for row in bind.execute(sa.text("SELECT name FROM app_categories")).fetchall()
     }
     for name, description, icon, display_order in APP_CATEGORIES:
         if name in existing_cats:

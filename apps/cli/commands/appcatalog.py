@@ -11,9 +11,7 @@ from rich.table import Table
 
 from osfabricum import appcatalog as ac
 
-appcatalog_app = typer.Typer(
-    help="Manage application catalog profiles (M41)", no_args_is_help=True
-)
+appcatalog_app = typer.Typer(help="Manage application catalog profiles (M41)", no_args_is_help=True)
 
 _DbUrl = Annotated[
     str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL", help="DB URL override")
@@ -82,9 +80,7 @@ def list_profiles(
 @appcatalog_app.command("create")
 def create_profile(
     name: Annotated[str, typer.Argument(help="Profile name")],
-    distribution_id: Annotated[
-        str | None, typer.Option("--distribution-id", "-d")
-    ] = None,
+    distribution_id: Annotated[str | None, typer.Option("--distribution-id", "-d")] = None,
     description: Annotated[str | None, typer.Option("--description")] = None,
     db_url: _DbUrl = None,
 ) -> None:
@@ -145,9 +141,7 @@ def app_add(
     package_name: Annotated[str, typer.Option("--package", "-p")],
     category: Annotated[str, typer.Option("--category", "-c")] = "utilities",
     description: Annotated[str | None, typer.Option("--description")] = None,
-    version_constraint: Annotated[
-        str | None, typer.Option("--version-constraint")
-    ] = None,
+    version_constraint: Annotated[str | None, typer.Option("--version-constraint")] = None,
     icon_name: Annotated[str | None, typer.Option("--icon")] = None,
     no_default: Annotated[
         bool, typer.Option("--no-default", help="Do not mark as default install")

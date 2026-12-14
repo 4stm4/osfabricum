@@ -11,9 +11,7 @@ from rich.table import Table
 
 from osfabricum import desktopint as di
 
-desktopint_app = typer.Typer(
-    help="Manage desktop integration profiles (M42)", no_args_is_help=True
-)
+desktopint_app = typer.Typer(help="Manage desktop integration profiles (M42)", no_args_is_help=True)
 
 _DbUrl = Annotated[
     str | None, typer.Option("--db-url", envvar="OSFABRICUM_DB_URL", help="DB URL override")
@@ -88,9 +86,7 @@ def list_profiles(
 @desktopint_app.command("create")
 def create_profile(
     name: Annotated[str, typer.Argument(help="Profile name")],
-    distribution_id: Annotated[
-        str | None, typer.Option("--distribution-id", "-d")
-    ] = None,
+    distribution_id: Annotated[str | None, typer.Option("--distribution-id", "-d")] = None,
     db_url: _DbUrl = None,
 ) -> None:
     """Create a new desktop integration profile."""
@@ -214,9 +210,7 @@ def autostart_add(
 @desktopint_app.command("userdir-set")
 def userdir_set(
     profile_id: Annotated[str, typer.Argument(help="Profile ID")],
-    dir_name: Annotated[
-        str, typer.Option("--dir", "-d", help="DESKTOP|DOWNLOAD|DOCUMENTS|…")
-    ],
+    dir_name: Annotated[str, typer.Option("--dir", "-d", help="DESKTOP|DOWNLOAD|DOCUMENTS|…")],
     path: Annotated[str, typer.Option("--path", "-p")],
     db_url: _DbUrl = None,
 ) -> None:

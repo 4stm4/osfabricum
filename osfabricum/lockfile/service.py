@@ -18,7 +18,7 @@ VALID_ENTRY_KINDS: frozenset[str] = frozenset(
 
 
 def create_lockfile(
-    session: "Session",
+    session: Session,
     distribution_id: str | None = None,
     profile_id: str | None = None,
     build_id: str | None = None,
@@ -40,7 +40,7 @@ def create_lockfile(
 
 
 def list_lockfiles(
-    session: "Session",
+    session: Session,
     distribution_id: str | None = None,
     build_id: str | None = None,
 ) -> list[Lockfile]:
@@ -52,7 +52,7 @@ def list_lockfiles(
     return list(session.scalars(q).all())
 
 
-def get_lockfile(session: "Session", lockfile_id: str) -> Lockfile:
+def get_lockfile(session: Session, lockfile_id: str) -> Lockfile:
     lf = session.get(Lockfile, lockfile_id)
     if lf is None:
         raise KeyError(f"Lockfile {lockfile_id!r} not found")
@@ -60,7 +60,7 @@ def get_lockfile(session: "Session", lockfile_id: str) -> Lockfile:
 
 
 def add_lockfile_entry(
-    session: "Session",
+    session: Session,
     lockfile_id: str,
     entry_kind: str,
     entry_key: str,
@@ -69,9 +69,7 @@ def add_lockfile_entry(
     extra_json: str | None = None,
 ) -> LockfileEntry:
     if entry_kind not in VALID_ENTRY_KINDS:
-        raise ValueError(
-            f"Invalid entry_kind {entry_kind!r}. Valid: {sorted(VALID_ENTRY_KINDS)}"
-        )
+        raise ValueError(f"Invalid entry_kind {entry_kind!r}. Valid: {sorted(VALID_ENTRY_KINDS)}")
     existing = session.scalars(
         select(LockfileEntry).where(
             LockfileEntry.lockfile_id == lockfile_id,
@@ -85,9 +83,13 @@ def add_lockfile_entry(
         existing.extra_json = extra_json
     else:
         existing = LockfileEntry(
-            id=_uuid(), lockfile_id=lockfile_id,
-            entry_kind=entry_kind, entry_key=entry_key,
-            version=version, source_hash=source_hash, extra_json=extra_json,
+            id=_uuid(),
+            lockfile_id=lockfile_id,
+            entry_kind=entry_kind,
+            entry_key=entry_key,
+            version=version,
+            source_hash=source_hash,
+            extra_json=extra_json,
         )
         session.add(existing)
     lf = session.get(Lockfile, lockfile_id)
@@ -98,17 +100,19 @@ def add_lockfile_entry(
 
 
 def list_lockfile_entries(
-    session: "Session", lockfile_id: str, entry_kind: str | None = None
+    session: Session, lockfile_id: str, entry_kind: str | None = None
 ) -> list[LockfileEntry]:
-    q = select(LockfileEntry).where(LockfileEntry.lockfile_id == lockfile_id).order_by(
-        LockfileEntry.entry_kind, LockfileEntry.entry_key
+    q = (
+        select(LockfileEntry)
+        .where(LockfileEntry.lockfile_id == lockfile_id)
+        .order_by(LockfileEntry.entry_kind, LockfileEntry.entry_key)
     )
     if entry_kind is not None:
         q = q.where(LockfileEntry.entry_kind == entry_kind)
     return list(session.scalars(q).all())
 
 
-def render_lockfile(session: "Session", lockfile_id: str) -> Lockfile:
+def render_lockfile(session: Session, lockfile_id: str) -> Lockfile:
     lf = get_lockfile(session, lockfile_id)
     entries = list_lockfile_entries(session, lockfile_id)
 
@@ -142,16 +146,12 @@ def render_lockfile(session: "Session", lockfile_id: str) -> Lockfile:
     return lf
 
 
-def diff_lockfiles(
-    session: "Session", lockfile_a_id: str, lockfile_b_id: str
-) -> dict[str, Any]:
+def diff_lockfiles(session: Session, lockfile_a_id: str, lockfile_b_id: str) -> dict[str, Any]:
     entries_a = {
-        (e.entry_kind, e.entry_key): e
-        for e in list_lockfile_entries(session, lockfile_a_id)
+        (e.entry_kind, e.entry_key): e for e in list_lockfile_entries(session, lockfile_a_id)
     }
     entries_b = {
-        (e.entry_kind, e.entry_key): e
-        for e in list_lockfile_entries(session, lockfile_b_id)
+        (e.entry_kind, e.entry_key): e for e in list_lockfile_entries(session, lockfile_b_id)
     }
     added = [k for k in entries_b if k not in entries_a]
     removed = [k for k in entries_a if k not in entries_b]
@@ -159,12 +159,19 @@ def diff_lockfiles(
         k for k in entries_a if k in entries_b and entries_a[k].version != entries_b[k].version
     ]
     return {
-        "added": [{"kind": k, "key": key, "version": entries_b[(k, key)].version}
-                  for k, key in added],
-        "removed": [{"kind": k, "key": key, "version": entries_a[(k, key)].version}
-                    for k, key in removed],
-        "changed": [{"kind": k, "key": key,
-                     "from": entries_a[(k, key)].version,
-                     "to": entries_b[(k, key)].version}
-                    for k, key in changed],
+        "added": [
+            {"kind": k, "key": key, "version": entries_b[(k, key)].version} for k, key in added
+        ],
+        "removed": [
+            {"kind": k, "key": key, "version": entries_a[(k, key)].version} for k, key in removed
+        ],
+        "changed": [
+            {
+                "kind": k,
+                "key": key,
+                "from": entries_a[(k, key)].version,
+                "to": entries_b[(k, key)].version,
+            }
+            for k, key in changed
+        ],
     }

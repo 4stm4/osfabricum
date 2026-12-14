@@ -8,11 +8,11 @@ from sqlalchemy.orm import Session
 from osfabricum.db.seed_data import (
     seed_architectures_from_yaml,
     seed_boards_from_yaml,
-    seed_toolchains_from_yaml,
-    seed_kernels_from_yaml,
-    seed_distributions_from_yaml,
     seed_distribution_classes,
+    seed_distributions_from_yaml,
+    seed_kernels_from_yaml,
     seed_tinydesk_reference,
+    seed_toolchains_from_yaml,
 )
 
 revision = "0051"

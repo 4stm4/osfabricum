@@ -26,6 +26,7 @@ inputs (same :class:`RootfsSpec`, same code version).
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import io
 import tarfile
@@ -99,10 +100,13 @@ class RootfsSpec:
     nameservers: list[str] = field(default_factory=lambda: ["8.8.8.8", "1.1.1.1"])
     extra_dirs: list[str] = field(default_factory=list)
     extra_etc: dict[str, bytes] = field(default_factory=dict)
+    build_id: str | None = None
 
     def store_key(self) -> str:
         """Return the canonical artifact store key for this spec."""
-        return f"rootfs/{self.distribution}/{self.profile}/{self.board}/base.tar.gz"
+        prefix = f"rootfs/{self.distribution}/{self.profile}/{self.board}"
+        directory = f"{prefix}/{self.build_id}" if self.build_id else prefix
+        return f"{directory}/base.tar.gz"
 
 
 @dataclass
@@ -228,7 +232,10 @@ def pack_rootfs_deterministic(stage_dir: Path) -> bytes:
     Returns raw bytes of the ``.tar.gz`` archive.
     """
     buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+    with (
+        gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as output,
+        tarfile.open(fileobj=output, mode="w:") as tar,
+    ):
         # Collect all paths, sort for determinism
         all_paths = sorted(stage_dir.rglob("*"), key=lambda p: str(p.relative_to(stage_dir)))
 
@@ -386,7 +393,9 @@ def fetch_upstream_rootfs(
     except Exception as exc:
         return RootfsBuildResult(success=False, error=f"download failed: {exc}", logs=logs)
 
-    logs.append(f"[rootfs] downloaded {len(data)} bytes (sha256={hashlib.sha256(data).hexdigest()[:12]})")
+    logs.append(
+        f"[rootfs] downloaded {len(data)} bytes (sha256={hashlib.sha256(data).hexdigest()[:12]})"
+    )
 
     try:
         artifact = ingest_blob(

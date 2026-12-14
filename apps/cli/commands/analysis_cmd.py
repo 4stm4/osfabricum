@@ -9,7 +9,9 @@ import typer
 from osfabricum import analysis as an_svc
 from osfabricum.db.session import sync_session
 
-analysis_app = typer.Typer(help="Build analysis reports (time, size, cache, warnings)", no_args_is_help=True)
+analysis_app = typer.Typer(
+    help="Build analysis reports (time, size, cache, warnings)", no_args_is_help=True
+)
 
 _DB = typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
 
@@ -17,11 +19,14 @@ _DB = typer.Option("--db-url", envvar="OSFABRICUM_DB_URL")
 @analysis_app.command("run")
 def run_analysis(
     build_id: Annotated[str, typer.Argument(help="Build ID")],
-    kind: Annotated[str, typer.Option("--kind", help="time|size|critical-path|cache|warnings")] = "time",
+    kind: Annotated[
+        str, typer.Option("--kind", help="time|size|critical-path|cache|warnings")
+    ] = "time",
     db_url: Annotated[str | None, _DB] = None,
 ) -> None:
     """Analyze a build."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         try:
@@ -31,7 +36,9 @@ def run_analysis(
         except ValueError as exc:
             typer.echo(f"ERROR: {exc}", err=True)
             raise typer.Exit(1) from None
-    typer.echo(f"analysis: {report.id}  kind={report.analysis_kind}  hash={report.content_hash or '—'}")
+    typer.echo(
+        f"analysis: {report.id}  kind={report.analysis_kind}  hash={report.content_hash or '—'}"
+    )
     if report.rendered_report:
         typer.echo(report.rendered_report)
 
@@ -43,6 +50,7 @@ def list_analyses(
 ) -> None:
     """List analyses for a build."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         analyses = an_svc.list_build_analyses(s, build_id=build_id)
@@ -60,6 +68,7 @@ def show_analysis(
 ) -> None:
     """Show analysis report."""
     from osfabricum.settings import load_settings
+
     url = db_url or load_settings().database.url
     with sync_session(url) as s:
         try:
