@@ -1,0 +1,11 @@
+# Activate compressed swap before post-fs-data starts the Android services.
+on post-fs
+    wait /dev/block/zram0 5
+    swapon_all /product/etc/osfabricum-zram.fstab
+    write /proc/sys/vm/swappiness 120
+
+# Cuttlefish starts a continuous logcat forwarder from the vendor partition.
+service seriallogging /system/bin/true
+    override
+    disabled
+    oneshot

@@ -107,6 +107,7 @@ def download_artifact(artifact_id: str, request: Request) -> FileResponse:
             "application/gzip": ".img.gz",
             "application/x-xz": ".img.xz",
             "application/x-tar": ".tar",
+            "application/zip": ".zip",
         }
         ext = _ext.get(art.media_type or "", "")
         build_prefix = art.producer_build_id[:8] if art.producer_build_id else artifact_id[:8]

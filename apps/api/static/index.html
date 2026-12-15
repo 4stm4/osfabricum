@@ -376,6 +376,7 @@ function runningStepLabel(name) {
     'rootfs.compose': 'Assembling filesystem',
     'image.compose': 'Creating disk image',
     'aosp.build': 'Building and packaging Android',
+    'aosp.repack': 'Repacking Cuttlefish Lite',
   };
   const label = labels[kind] || `Running ${kind}`;
   return item ? `${label} · ${item}` : label;
@@ -672,7 +673,7 @@ async function renderBuildDetail(buildId, target) {
       ${status ? `<p>${escapeHtml(status)}</p>` : ''}
       ${elapsed ? `<p class="detail-sub">Build time ${elapsed}</p>` : ''}
       <div class="detail-actions">
-        ${image ? `<a class="act primary" href="/v1/artifacts/${encodeURIComponent(image.id)}/download">${image.media_type === 'application/x-tar' ? 'Download bundle' : 'Download image'}${image.size_bytes == null ? '' : ` (${fmtSize(image.size_bytes)})`}</a>` : ''}
+        ${image ? `<a class="act primary" href="/v1/artifacts/${encodeURIComponent(image.id)}/download">${image.media_type === 'application/x-tar' ? 'Download bundle' : image.media_type === 'application/zip' ? 'Download ZIP' : 'Download image'}${image.size_bytes == null ? '' : ` (${fmtSize(image.size_bytes)})`}</a>` : ''}
         ${canRebuild ? `<button id="rebuild-build" class="act primary" onclick="rebuildBuild()"${rebuilding ? ' disabled' : ''}>${rebuilding ? 'Queuing…' : 'Rebuild'}</button>` : ''}
         ${active
           ? '<button class="cancel-btn" onclick="cancelBuild(selectedBuildId)">Cancel build</button>'

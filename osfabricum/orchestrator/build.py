@@ -31,6 +31,7 @@ from osfabricum.queue.backend import OSF_RETRY_POLICY_KEY, JobView, enqueue_in_t
 from osfabricum.queue.worker import WorkerLoop
 
 BUILD_JOB_KIND = "build.run"
+REPACK_JOB_KIND = "build.aosp-repack"
 
 _DEFAULT_STORE_ROOT = "/var/lib/osfabricum/store"
 
@@ -63,9 +64,10 @@ def create_build(
         "overrides": overrides,
         "store_root": store_root,
     }
+    repack = aosp.REPACK_STEP in plan["required_jobs"]
     worker_tags = [f"arch:{plan['arch']}"]
     if plan["boot_scheme"] == aosp.BOOT_SCHEME:
-        worker_tags.append(aosp.WORKER_TAG)
+        worker_tags.append(aosp.REPACK_WORKER_TAG if repack else aosp.WORKER_TAG)
     plan_event = {
         "resolution_hash": plan["resolution_hash"],
         "required_jobs": plan["required_jobs"],
@@ -93,7 +95,7 @@ def create_build(
         if enqueue:
             job_id = enqueue_in_transaction(
                 session,
-                BUILD_JOB_KIND,
+                REPACK_JOB_KIND if repack else BUILD_JOB_KIND,
                 {"build_id": build_id, **request},
                 required_tags=worker_tags,
             )
@@ -132,7 +134,7 @@ def cancel_build(build_id: str, *, db_url: str | None = None) -> str | None:
         session.execute(
             update(JobTasks)
             .where(
-                JobTasks.c.kind == BUILD_JOB_KIND,
+                JobTasks.c.kind.in_((BUILD_JOB_KIND, REPACK_JOB_KIND)),
                 JobTasks.c.status.in_(("queued", "running")),
                 JobTasks.c.payload["build_id"].as_string() == build_id,
             )
@@ -204,7 +206,7 @@ def run_queued_build(
 def register_build_handler(
     loop: WorkerLoop, *, db_url: str | None = None, store_root: str | None = None
 ) -> None:
-    """Register the ``build.run`` handler on *loop* (called by the worker)."""
+    """Register the build handlers on the worker loop."""
 
     def _handler(job: JobView) -> None:
         retry = job.attempt < job.max_attempts and job.payload.get(OSF_RETRY_POLICY_KEY) != "manual"
@@ -219,6 +221,7 @@ def register_build_handler(
             raise RuntimeError(result["error"] or "pipeline failed")
 
     loop.register(BUILD_JOB_KIND, _handler)
+    loop.register(REPACK_JOB_KIND, _handler)
 
 
 def _latest_request(build_id: str, db_url: str | None) -> dict[str, Any]:

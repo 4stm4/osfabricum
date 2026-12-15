@@ -35,6 +35,32 @@ services:
       retries: 5
       start_period: 30s
 
+  aosp-repack-worker:
+    profiles: ["aosp-repack"]
+    build:
+      context: .
+      target: aosp-repack
+    command: ["osfabricum-worker", "--worker-id", "aosp-repack-arm64", "--kinds", "build.aosp-repack", "--tags", "arch:aarch64,build:aosp-repack"]
+    restart: unless-stopped
+    cpus: 2.0
+    mem_limit: 3g
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      OSFABRICUM_DB_URL: "${OSFABRICUM_AOSP_REPACK_DB_URL:-postgresql+asyncpg://osfabricum:osfabricum@postgres/osfabricum}"
+      OSFABRICUM_AOSP_REPACK_INPUT_DIR: /aosp-repack-inputs
+    volumes:
+      - app_store:/var/lib/osfabricum
+      - type: bind
+        source: "${OSFABRICUM_AOSP_REPACK_INPUTS:-./aosp-repack-inputs}"
+        target: /aosp-repack-inputs
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      app:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   app_store:

@@ -11,6 +11,14 @@ sets:
         board: cuttlefish-arm64
         lock_board: true
         inputs: {build_system: aosp}
+      - name: cuttlefish-arm64-lite-userdebug
+        board: cuttlefish-arm64
+        lock_board: true
+        inputs: {build_system: aosp, aosp_variant: lite}
+      - name: cuttlefish-arm64-lite-repack
+        board: cuttlefish-arm64
+        lock_board: true
+        inputs: {build_system: aosp, aosp_variant: lite-repack}
       - name: cuttlefish-userdebug
         board: cuttlefish-x86_64
         lock_board: true

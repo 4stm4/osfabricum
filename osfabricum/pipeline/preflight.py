@@ -24,6 +24,16 @@ def build_blockers(
             ]
         if plan.profile_inputs.get("build_system") != "aosp":
             return [BuildBlocker("board", "The Cuttlefish target requires an AOSP profile")]
+        variant = plan.profile_inputs.get("aosp_variant")
+        supported = (
+            plan.arch == "aarch64"
+            if variant == aosp.REPACK_VARIANT
+            else aosp.product_for(plan.arch, variant) is not None
+        )
+        if not supported:
+            return [
+                BuildBlocker("board", f"Unsupported Cuttlefish variant {variant!r} for {plan.arch}")
+            ]
         if skip_image or has_boot_image:
             return [BuildBlocker("board", "AOSP always builds and packages its own boot images")]
         return []

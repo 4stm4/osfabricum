@@ -328,17 +328,21 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
 
     if plan.boot_scheme == aosp.BOOT_SCHEME:
         from osfabricum.aosp.build import build_cuttlefish  # noqa: PLC0415
+        from osfabricum.aosp.repack import repack_cuttlefish  # noqa: PLC0415
 
         if build_id is None:
             return _fail("could not record the AOSP build")
+        repack = aosp.REPACK_STEP in plan.required_jobs
+        step = aosp.REPACK_STEP if repack else aosp.BUILD_STEP
         try:
             result = _run_step(
                 build_id,
-                aosp.BUILD_STEP,
+                step,
                 partial(
-                    build_cuttlefish,
+                    repack_cuttlefish if repack else build_cuttlefish,
                     build_id=build_id,
                     arch=plan.arch,
+                    variant=plan.profile_inputs.get("aosp_variant"),
                     jobs=spec.jobs,
                     store_root=spec.store_root,
                     db_url=spec.db_url,
@@ -350,16 +354,16 @@ def _run_pipeline(spec: PipelineSpec) -> PipelineResult:
         except _BuildInterrupted:
             raise
         except Exception as exc:
-            return _fail(str(exc), aosp.BUILD_STEP)
+            return _fail(str(exc), step)
         if result.artifact_id is None:
-            return _fail("AOSP build produced no Cuttlefish bundle", aosp.BUILD_STEP)
+            return _fail("AOSP build produced no Cuttlefish image", step)
         _publish([result.artifact_id])
         return PipelineResult(
             success=True,
             build_id=build_id,
             plan=plan,
             image_artifact_id=result.artifact_id,
-            steps_completed=[aosp.BUILD_STEP],
+            steps_completed=[step],
             logs=logs,
         )
 

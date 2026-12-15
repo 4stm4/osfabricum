@@ -14,11 +14,12 @@ import zipfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
+from importlib.resources import files
 from pathlib import Path
 from tempfile import TemporaryDirectory, TemporaryFile
 from typing import BinaryIO
 
-from osfabricum.aosp import BRANCH, MANIFEST, PRODUCTS, lunch_target
+from osfabricum.aosp import BRANCH, LITE_PRODUCT, MANIFEST, lunch_target, product_for
 from osfabricum.store.ingest import ingest_file
 
 
@@ -51,9 +52,10 @@ def _command(
     *,
     env: dict[str, str] | None = None,
     output: BinaryIO | None = None,
+    label: str | None = None,
 ) -> None:
     check_running()
-    label = " ".join(args[:2]) if args[0] == "repo" else "AOSP build"
+    label = label or (" ".join(args[:2]) if args[0] == "repo" else "AOSP build")
     logs.append(f"[aosp] {label}")
     with TemporaryFile() as command_log:
         with subprocess.Popen(
@@ -116,10 +118,26 @@ def _bundle_outputs(dist: Path, manifest: Path, output: Path, product: str) -> N
             archive.add(source, arcname=name, recursive=False)
 
 
+def _install_lite_product(checkout: Path) -> None:
+    recipe = files("osfabricum.aosp").joinpath("lite")
+    destination = checkout / "device" / "osfabricum" / "cuttlefish_lite"
+    destination.mkdir(parents=True, exist_ok=True)
+    # Write the product registration after the files it references.
+    for name in ("Android.bp", "osfabricum-lite.conf", f"{LITE_PRODUCT}.mk", "AndroidProducts.mk"):
+        target = destination / name
+        content = recipe.joinpath(name).read_bytes()
+        if target.is_file() and target.read_bytes() == content:
+            continue
+        temporary = target.with_suffix(target.suffix + ".tmp")
+        temporary.write_bytes(content)
+        temporary.replace(target)
+
+
 def build_cuttlefish(
     *,
     build_id: str,
     arch: str,
+    variant: object = None,
     jobs: int,
     store_root: Path,
     db_url: str | None,
@@ -127,9 +145,11 @@ def build_cuttlefish(
 ) -> CuttlefishResult:
     """Sync a dedicated checkout, build AOSP, and publish the image bundle."""
     logs: list[str] = []
-    product = PRODUCTS.get(arch)
+    product = product_for(arch, variant)
     if product is None:
-        return CuttlefishResult(logs=logs, error=f"Unsupported Cuttlefish architecture {arch!r}")
+        return CuttlefishResult(
+            logs=logs, error=f"Unsupported Cuttlefish target for {arch!r} with variant {variant!r}"
+        )
     machine = platform.machine().lower()
     host_arch = {"arm64": "aarch64", "amd64": "x86_64"}.get(machine, machine)
     if platform.system() != "Linux" or host_arch != arch:
@@ -177,6 +197,11 @@ def build_cuttlefish(
             )
             with manifest.open("wb") as output:
                 _command(["repo", "manifest", "-r"], checkout, logs, check_running, output=output)
+            build_output = checkout / "out"
+            if product == LITE_PRODUCT:
+                _install_lite_product(checkout)
+                # The lite product inherits the standard product's device.
+                build_output = checkout / "out-lite"
             _command(
                 [
                     "bash",
@@ -189,7 +214,7 @@ def build_cuttlefish(
                 checkout,
                 logs,
                 check_running,
-                env={**os.environ, "DIST_DIR": str(dist), "OUT_DIR": str(checkout / "out")},
+                env={**os.environ, "DIST_DIR": str(dist), "OUT_DIR": str(build_output)},
             )
             check_running()
             bundle = work / "aosp-cuttlefish.tar"

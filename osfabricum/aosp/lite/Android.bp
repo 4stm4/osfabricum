@@ -1,0 +1,15 @@
+prebuilt_etc {
+    name: "osfabricum_cuttlefish_lite_config",
+    src: "osfabricum-lite.conf",
+    filename_from_src: true,
+    product_specific: true,
+    overrides: [
+        "Calendar",
+        "Camera2",
+        "DeskClock",
+        "DeviceAsWebcam",
+        "Gallery2",
+        "Music",
+        "PrintSpooler",
+    ],
+}

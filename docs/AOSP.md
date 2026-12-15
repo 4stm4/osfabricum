@@ -6,11 +6,18 @@ matching Cuttlefish board.
 | Profile | Board | Product | Worker tags |
 | --- | --- | --- | --- |
 | `cuttlefish-arm64-userdebug` | `cuttlefish-arm64` | `aosp_cf_arm64_phone_pgagnostic` | `arch:aarch64,build:aosp` |
+| `cuttlefish-arm64-lite-userdebug` | `cuttlefish-arm64` | `osfabricum_cf_arm64_lite` | `arch:aarch64,build:aosp` |
 | `cuttlefish-userdebug` | `cuttlefish-x86_64` | `aosp_cf_x86_64_only_phone` | `arch:x86_64,build:aosp` |
 
-Both profiles use the Android build system and the upstream
+The profiles use the Android build system and the upstream
 `android-latest-release` manifest. The build records the resolved manifest
 revisions in its downloadable bundle.
+
+The ARM64 Lite product inherits the Cuttlefish phone image with WebView,
+Launcher3, SystemUI, Settings, and ADB. Its product configuration excludes
+Calendar, Camera2, DeskClock, DeviceAsWebcam, Gallery2, Music, and PrintSpooler.
+It uses a separate `out-lite` directory in the worker's AOSP checkout so
+incremental builds use the files installed for the selected product.
 
 ## Worker
 
@@ -33,6 +40,52 @@ export OSFABRICUM_AOSP_WORK_DIR=/srv/aosp
 osfabricum-worker --config /etc/osfabricum/worker.toml \
   --worker-id cuttlefish-arm-01 --kinds build.run --tags arch:aarch64,build:aosp
 ```
+
+## Repack an Android CI image
+
+Select `aosp / cuttlefish-arm64-lite-repack` to produce a Cuttlefish ZIP from
+[Android CI build 17174557](https://ci.android.com/builds/submitted/17174557/aosp_cf_arm64_only_phone-userdebug/latest).
+The worker removes the same seven apps as ARM64 Lite along with WebView,
+Chromium WebView Shell, Quick Search Box, Contacts, Messaging, Dialer,
+TeleService, SIM Toolkit, the on-screen keyboard, and the `logcat` command.
+It also removes the system contact picker, the telephony provider, carrier,
+SIM dialog, satellite and IMS apps, and Cell Broadcast. The image suppresses
+telephony features in Package Manager and retains the framework modules used
+by Android's boot and system-server classpaths.
+A small native Home activity replaces Quickstep and lists the installed apps.
+The image enables Android low-RAM mode, uses a dark default and a black
+wallpaper, and disables the boot animation and serial log streaming. It
+activates compressed swap before starting Android services.
+The worker rebuilds the modified EROFS partitions and verifies the new AVB
+hashtrees. The build card provides **Download ZIP**.
+
+Place the image archive as `images.zip`, the matching
+`cvd-host_package.tar.gz`, and the public AOSP development
+[RSA4096 test key](https://android.googlesource.com/platform/external/avb/+/refs/heads/main/test/data/testkey_rsa4096.pem)
+as `aosp-testkey-rsa4096.pem` in a dedicated directory. The worker checks the
+SHA-256 of each file against the pinned inputs before processing them.
+
+```sh
+export OSFABRICUM_AOSP_REPACK_INPUTS=/srv/aosp-repack-inputs
+docker compose --profile aosp-repack up -d --build aosp-repack-worker
+```
+
+For a custom database URL, set `OSFABRICUM_AOSP_REPACK_DB_URL` to the same
+database used by the app. The worker shares the app's artifact volume.
+To launch the repacked ZIP, extract it with the host package from the pinned
+Android CI build.
+
+The repack booted on Raspberry Pi 5 with 768 MiB of guest RAM and two vCPUs.
+The VM used `gfxstream` at 540×1012 and 30 Hz, with these Cuttlefish flags:
+
+```text
+--memory_mb=768 --enable_minimal_mode=true --enable_audio=false
+--enable_modem_simulator=false --enable_wifi=false
+```
+
+Five consecutive launches of Settings and Home completed without a
+`system_server` restart. The 512 MiB test reached the Android framework in
+minimal mode and stalled before the desktop.
 
 ## Download and boot
 

@@ -283,6 +283,11 @@
       const panel = $("plan");
       const hash = plan.resolution_hash.replace("sha256:", "").slice(0, 16);
       if (plan.boot_scheme === "cuttlefish") {
+        if (plan.required_jobs.includes("aosp.repack")) {
+          appendText(panel, "p", `Hash ${hash} · Cuttlefish ARM64 Lite ZIP`, "kv");
+          appendText(panel, "p", "Minimal Android with a dark home screen. Removes WebView, Quickstep, the on-screen keyboard, and bundled phone apps. Requires an ARM64 repack worker.", "kv");
+          return;
+        }
         appendText(panel, "p", `Hash ${hash} · Android for Cuttlefish · ${plan.arch}`, "kv");
         const workerArch = plan.arch === "aarch64" ? "ARM64" : plan.arch;
         appendText(panel, "p", `Requires a Linux ${workerArch} AOSP worker.`, "kv");

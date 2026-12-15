@@ -235,15 +235,24 @@ def resolve_plan(
         if board.boot_scheme == aosp.BOOT_SCHEME:
             if override.keys() & {"kernel_id", "package_set_id", "toolchain_id", "packages"}:
                 raise ValueError("AOSP provides its own kernel, toolchain and packages")
-            product = aosp.PRODUCTS.get(arch_name)
+            variant = merged_inputs.get("aosp_variant")
+            repack = variant == aosp.REPACK_VARIANT
+            product = aosp.product_for(arch_name, variant)
+            source = (
+                {"ci_build": aosp.REPACK_BASE_BUILD, "inputs": aosp.REPACK_INPUTS}
+                if repack
+                else {
+                    "manifest": aosp.MANIFEST,
+                    "branch": aosp.BRANCH,
+                    "target": aosp.lunch_target(product) if product else None,
+                }
+            )
             resolution_hash = _compute_resolution_hash(
                 {
                     "distribution_id": dist.id,
                     "profile_id": profile.id,
                     "board_id": board.id,
-                    "manifest": aosp.MANIFEST,
-                    "branch": aosp.BRANCH,
-                    "target": aosp.lunch_target(product) if product else None,
+                    **source,
                 }
             )
             return BuildPlan(
@@ -256,7 +265,7 @@ def resolve_plan(
                 profile_id=profile.id,
                 board_id=board.id,
                 arch_id=arch.id,
-                required_jobs=[aosp.BUILD_STEP],
+                required_jobs=[aosp.REPACK_STEP if repack else aosp.BUILD_STEP],
                 profile_inputs=merged_inputs,
                 boot_scheme=board.boot_scheme,
             )
